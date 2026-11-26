@@ -188,6 +188,8 @@ object BackupSerializer {
         root.put("showStatusLabel", s.showStatusLabel)
         root.put("showCardArrow", s.showCardArrow)
         root.put("singleLineTitle", s.singleLineTitle)
+        root.put("cardScale", s.cardScale.toDouble())
+        root.put("libraryTitleScale", s.libraryTitleScale.toDouble())
         root.put("centerAppBarTitle", s.centerAppBarTitle)
         root.put("libTitleBook", s.customLibraryTitle)
         root.put(
@@ -298,6 +300,17 @@ object BackupSerializer {
         val printNames = obj.optBoolean("formatCompactPrintNames", current.formatCompactPrintNames)
         val mergePrint = if (printNames) false else obj.optBoolean("formatCompactMergePrint", current.formatCompactMergePrint)
 
+        val cardScale = if (obj.has("cardScale") && obj.opt("cardScale") is Number) {
+            AppSettings.clampCardScale((obj.opt("cardScale") as Number).toFloat())
+        } else {
+            current.cardScale
+        }
+        val libraryTitleScale = if (obj.has("libraryTitleScale") && obj.opt("libraryTitleScale") is Number) {
+            AppSettings.clampLibraryTitleScale((obj.opt("libraryTitleScale") as Number).toFloat())
+        } else {
+            current.libraryTitleScale
+        }
+
         return AppSettings(
             themeMode = themeMode,
             statsMode = statsMode,
@@ -306,6 +319,8 @@ object BackupSerializer {
             showStatusLabel = obj.optBoolean("showStatusLabel", current.showStatusLabel),
             showCardArrow = obj.optBoolean("showCardArrow", current.showCardArrow),
             singleLineTitle = obj.optBoolean("singleLineTitle", current.singleLineTitle),
+            cardScale = cardScale,
+            libraryTitleScale = libraryTitleScale,
             centerAppBarTitle = obj.optBoolean("centerAppBarTitle", current.centerAppBarTitle),
             customLibraryTitle = obj.optString("libTitleBook", current.customLibraryTitle).trim(),
             analyticsSections = sections,

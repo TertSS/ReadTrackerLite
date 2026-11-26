@@ -41,25 +41,30 @@ import androidx.compose.ui.unit.sp
 import com.example.data.model.BookFormat
 import com.example.data.model.BookItem
 import com.example.ui.theme.LocalAppDesign
-import com.example.ui.theme.TabularNumberStyle
+import com.example.ui.theme.NumberTextStyle
+import com.example.ui.theme.PlusJakartaSansFontFamily
 
 @Composable
 fun FormatBadge(
     label: String,
     color: Color,
     modifier: Modifier = Modifier,
+    scale: Float = 1.0f,
 ) {
-    val shape = RoundedCornerShape(5.dp)
+    val shape = RoundedCornerShape((5f * scale).dp)
     Box(
         modifier = modifier
             .clip(shape)
             .background(color.copy(alpha = 0.14f))
-            .padding(horizontal = 6.dp, vertical = 2.dp),
+            .padding(
+                horizontal = (6f * scale).dp,
+                vertical = (2f * scale).dp,
+            ),
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 10.sp,
+                fontSize = (10f * scale).sp,
                 fontWeight = FontWeight.Bold,
             ),
             color = color,
@@ -75,6 +80,7 @@ fun BookCardCompact(
     showStatusLabel: Boolean,
     showCardArrow: Boolean = true,
     singleLineTitle: Boolean = false,
+    cardScale: Float = 1.0f,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -85,12 +91,14 @@ fun BookCardCompact(
     val shape = RoundedCornerShape(design.cardRadius)
     val volLabel = book.volumeLabel()
     val chLabel = book.chapterLabel()
+    val metaFontSize = (11f * cardScale).sp
+    val metaIconSize = (11f * cardScale).dp
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 3.dp)
+            .padding(horizontal = 16.dp, vertical = (3f * cardScale).dp)
             .testTag("book_card_${book.id}")
             .clip(shape)
             .background(design.cardColor)
@@ -105,16 +113,19 @@ fun BookCardCompact(
                 onClick = onClick,
                 onLongClick = onLongClick,
             )
-            .padding(horizontal = 12.dp, vertical = 11.dp),
+            .padding(
+                horizontal = (12f * cardScale).dp,
+                vertical = (11f * cardScale).dp,
+            ),
     ) {
         Box(
             modifier = Modifier
-                .width(3.dp)
-                .height(40.dp)
+                .width((3f * cardScale).coerceAtLeast(2.5f).dp)
+                .height((40f * cardScale).dp)
                 .clip(RoundedCornerShape(2.dp))
                 .background(statusColor),
         )
-        Spacer(modifier = Modifier.width(11.dp))
+        Spacer(modifier = Modifier.width((11f * cardScale).dp))
         Column(modifier = Modifier.weight(1f)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -123,8 +134,8 @@ fun BookCardCompact(
                 Text(
                     text = book.title,
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = 14.sp,
-                        lineHeight = 18.sp,
+                        fontSize = (14f * cardScale).sp,
+                        lineHeight = (18f * cardScale).sp,
                         fontWeight = FontWeight.Bold,
                     ),
                     color = design.foregroundColor,
@@ -132,22 +143,23 @@ fun BookCardCompact(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width((6f * cardScale).dp))
                 FormatBadge(
                     label = book.format.badgeLabel,
                     color = tagColor,
+                    scale = cardScale,
                 )
             }
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height((4f * cardScale).dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy((8f * cardScale).dp),
             ) {
                 if (showStatusLabel) {
                     Text(
                         text = book.status.label,
                         style = MaterialTheme.typography.labelMedium.copy(
-                            fontSize = 11.sp,
+                            fontSize = metaFontSize,
                             fontWeight = FontWeight.Bold,
                         ),
                         color = statusColor,
@@ -155,18 +167,18 @@ fun BookCardCompact(
                 }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy((3f * cardScale).dp),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.TextFields,
                         contentDescription = null,
                         tint = design.mutedTextColor,
-                        modifier = Modifier.size(11.dp),
+                        modifier = Modifier.size(metaIconSize),
                     )
                     Text(
                         text = "${fmtNum(book.effectiveWords)} сл.",
-                        style = TabularNumberStyle.copy(
-                            fontSize = 11.sp,
+                        style = NumberTextStyle.copy(
+                            fontSize = metaFontSize,
                             fontWeight = FontWeight.Normal,
                         ),
                         color = design.mutedTextColor,
@@ -175,18 +187,18 @@ fun BookCardCompact(
                 if (volLabel.isNotEmpty()) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy((3f * cardScale).dp),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Layers,
                             contentDescription = null,
                             tint = design.mutedTextColor,
-                            modifier = Modifier.size(11.dp),
+                            modifier = Modifier.size(metaIconSize),
                         )
                         Text(
                             text = volLabel,
-                            style = TabularNumberStyle.copy(
-                                fontSize = 11.sp,
+                            style = NumberTextStyle.copy(
+                                fontSize = metaFontSize,
                                 fontWeight = FontWeight.Normal,
                             ),
                             color = design.mutedTextColor,
@@ -196,18 +208,18 @@ fun BookCardCompact(
                 if (book.format == BookFormat.WEB && chLabel.isNotEmpty()) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy((3f * cardScale).dp),
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.FormatListBulleted,
                             contentDescription = null,
                             tint = design.mutedTextColor,
-                            modifier = Modifier.size(11.dp),
+                            modifier = Modifier.size(metaIconSize),
                         )
                         Text(
                             text = chLabel,
-                            style = TabularNumberStyle.copy(
-                                fontSize = 11.sp,
+                            style = NumberTextStyle.copy(
+                                fontSize = metaFontSize,
                                 fontWeight = FontWeight.Normal,
                             ),
                             color = design.mutedTextColor,
@@ -217,12 +229,12 @@ fun BookCardCompact(
             }
         }
         if (showCardArrow) {
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width((6f * cardScale).dp))
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                 contentDescription = null,
                 tint = design.mutedTextColor.copy(alpha = 0.7f),
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size((18f * cardScale).dp),
             )
         }
     }
@@ -234,6 +246,7 @@ fun BookCardMinimal(
     book: BookItem,
     showStatusLabel: Boolean,
     singleLineTitle: Boolean = false,
+    cardScale: Float = 1.0f,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -241,6 +254,7 @@ fun BookCardMinimal(
     val design = LocalAppDesign.current
     val statusColor = design.statusColor(book.status)
     val tagColor = design.tagColor(book.format)
+    val metaFontSize = (11f * cardScale).sp
 
     val metricParts = buildList {
         add("${fmtNum(book.effectiveWords)} сл.")
@@ -266,36 +280,37 @@ fun BookCardMinimal(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 11.dp),
+                .padding(vertical = (11f * cardScale).dp),
         ) {
             Box(
                 modifier = Modifier
-                    .size(9.dp)
+                    .size((9f * cardScale).dp)
                     .clip(CircleShape)
                     .background(statusColor),
             )
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width((12f * cardScale).dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = book.title,
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = 14.sp,
-                        lineHeight = 18.sp,
+                        fontSize = (14f * cardScale).sp,
+                        lineHeight = (18f * cardScale).sp,
                         fontWeight = FontWeight.Bold,
                     ),
                     color = design.foregroundColor,
                     maxLines = if (singleLineTitle) 1 else 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(modifier = Modifier.height(3.dp))
+                Spacer(modifier = Modifier.height((3f * cardScale).dp))
                 Text(
                     text = buildAnnotatedString {
                         if (showStatusLabel) {
                             withStyle(
                                 SpanStyle(
                                     color = statusColor,
+                                    fontFamily = PlusJakartaSansFontFamily,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 11.sp,
+                                    fontSize = metaFontSize,
                                 ),
                             ) {
                                 append(book.status.label)
@@ -303,7 +318,8 @@ fun BookCardMinimal(
                             withStyle(
                                 SpanStyle(
                                     color = design.mutedTextColor,
-                                    fontSize = 11.sp,
+                                    fontFamily = PlusJakartaSansFontFamily,
+                                    fontSize = metaFontSize,
                                 ),
                             ) {
                                 append("  ·  ")
@@ -312,8 +328,9 @@ fun BookCardMinimal(
                         withStyle(
                             SpanStyle(
                                 color = design.mutedTextColor,
-                                fontSize = 11.sp,
-                                fontFeatureSettings = "tnum",
+                                fontFamily = PlusJakartaSansFontFamily,
+                                fontWeight = FontWeight.Normal,
+                                fontSize = metaFontSize,
                             ),
                         ) {
                             append(metricParts)
@@ -323,10 +340,11 @@ fun BookCardMinimal(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width((10f * cardScale).dp))
             FormatBadge(
                 label = book.format.badgeLabel,
                 color = tagColor,
+                scale = cardScale,
             )
         }
         HorizontalDivider(

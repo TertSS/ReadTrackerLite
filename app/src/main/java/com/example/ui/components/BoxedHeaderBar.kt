@@ -80,14 +80,21 @@ fun AppHeaderBar(
     centered: Boolean,
     modifier: Modifier = Modifier,
     isLibraryHeader: Boolean = false,
+    titleScale: Float = 1.0f,
     leading: (@Composable () -> Unit)? = null,
     actions: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val design = LocalAppDesign.current
-    val barHeight = 48.dp
-    val titleSize = if (isLibraryHeader) 24.sp else 20.sp
+    val effectiveScale = if (isLibraryHeader) titleScale else 1.0f
+    val barHeight = (48f * (1f + ((effectiveScale - 1f).coerceAtLeast(0f) * 0.45f))).dp
+    val baseTitleSize = if (isLibraryHeader) 24f else 20f
+    val titleSize = (baseTitleSize * effectiveScale).sp
     val titleWeight = if (isLibraryHeader) FontWeight.Black else FontWeight.ExtraBold
-    val titleTracking = if (isLibraryHeader) (-0.6).sp else (-0.3).sp
+    val titleTracking = when {
+        isLibraryHeader && effectiveScale > 1.25f -> (-0.9).sp
+        isLibraryHeader -> (-0.6).sp
+        else -> (-0.3).sp
+    }
 
     Surface(
         color = design.backgroundColor,
@@ -113,6 +120,7 @@ fun AppHeaderBar(
                     text = title,
                     style = MaterialTheme.typography.titleLarge.copy(
                         fontSize = titleSize,
+                        lineHeight = (baseTitleSize * effectiveScale * 1.15f).sp,
                         fontWeight = titleWeight,
                         letterSpacing = titleTracking,
                     ),
@@ -148,6 +156,7 @@ fun AppHeaderBar(
                         text = title,
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontSize = titleSize,
+                            lineHeight = (baseTitleSize * effectiveScale * 1.15f).sp,
                             fontWeight = titleWeight,
                             letterSpacing = titleTracking,
                         ),

@@ -126,7 +126,6 @@ fun ReadTrackerLiteApp(viewModel: MainViewModel = viewModel()) {
                     metrics = analyticsMetrics,
                     settings = settings,
                     onBack = { navController.popBackStack() },
-                    onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                     onOpenBook = { bookId -> navController.navigate(Routes.detail(bookId)) },
                 )
             }

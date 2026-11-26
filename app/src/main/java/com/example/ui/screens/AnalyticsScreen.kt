@@ -27,13 +27,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.CollectionsBookmark
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Layers
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -70,7 +68,7 @@ import com.example.ui.components.SectionLabel
 import com.example.ui.components.StyledCardContainer
 import com.example.ui.components.fmtNum
 import com.example.ui.theme.LocalAppDesign
-import com.example.ui.theme.TabularNumberStyle
+import com.example.ui.theme.NumberTextStyle
 import kotlin.math.roundToInt
 
 private data class CompactFormatEntry(
@@ -86,7 +84,6 @@ fun AnalyticsScreen(
     metrics: AnalyticsMetrics,
     settings: AppSettings,
     onBack: () -> Unit,
-    onOpenSettings: () -> Unit,
     onOpenBook: (String) -> Unit,
 ) {
     val design = LocalAppDesign.current
@@ -104,14 +101,6 @@ fun AnalyticsScreen(
                         contentDescription = stringResource(R.string.cd_back),
                         onClick = onBack,
                         testTag = "analytics_back_button",
-                    )
-                },
-                actions = {
-                    BoxedIconButton(
-                        icon = Icons.Rounded.Settings,
-                        contentDescription = stringResource(R.string.cd_settings),
-                        onClick = onOpenSettings,
-                        testTag = "analytics_settings_button",
                     )
                 },
             )
@@ -222,7 +211,7 @@ fun AnalyticsScreen(
                                     )
                                     Text(
                                         text = fmtNum(metrics.totalWords),
-                                        style = TabularNumberStyle.copy(
+                                        style = NumberTextStyle.copy(
                                             fontSize = 22.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                         ),
@@ -251,7 +240,6 @@ fun AnalyticsScreen(
                         AnalyticsSectionId.GOALS -> GoalsSection(
                             metrics = metrics,
                             settings = settings,
-                            onOpenSettings = onOpenSettings,
                         )
                     }
                 }
@@ -292,7 +280,7 @@ private fun SummaryMetricCard(
             Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = value,
-                style = TabularNumberStyle.copy(
+                style = NumberTextStyle.copy(
                     fontSize = 28.sp,
                     lineHeight = 31.sp,
                     fontWeight = FontWeight.ExtraBold,
@@ -450,8 +438,8 @@ private fun FormatCompactDetailSection(
                             )
                             Text(
                                 text = "${fmtNum(wordsSum)} сл.",
-                                style = TabularNumberStyle.copy(
-                                    fontSize = 11.5.sp,
+                                style = NumberTextStyle.copy(
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
                                 ),
                                 color = design.mutedTextColor,
@@ -472,9 +460,10 @@ private fun FormatCompactDetailSection(
                                     ) {
                                         Text(
                                             text = totalCount.toString(),
-                                            style = TabularNumberStyle.copy(
-                                                fontSize = 14.sp,
-                                                fontWeight = FontWeight.ExtraBold,
+                                            style = NumberTextStyle.copy(
+                                                fontSize = 15.sp,
+                                                lineHeight = 15.sp,
+                                                fontWeight = FontWeight.Black,
                                             ),
                                             color = entry.color,
                                         )
@@ -482,9 +471,10 @@ private fun FormatCompactDetailSection(
                                 } else {
                                     Text(
                                         text = totalCount.toString(),
-                                        style = TabularNumberStyle.copy(
-                                            fontSize = 16.sp,
-                                            fontWeight = FontWeight.ExtraBold,
+                                        style = NumberTextStyle.copy(
+                                            fontSize = 17.sp,
+                                            lineHeight = 17.sp,
+                                            fontWeight = FontWeight.Black,
                                         ),
                                         color = entry.color,
                                     )
@@ -537,8 +527,8 @@ private fun FormatCompactDetailSection(
                                         )
                                         Text(
                                             text = "$cnt ${st.label.lowercase()}",
-                                            style = TabularNumberStyle.copy(
-                                                fontSize = 11.sp,
+                                            style = NumberTextStyle.copy(
+                                                fontSize = 10.5.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                             ),
                                             color = design.mutedTextColor,
@@ -576,16 +566,19 @@ private fun TopWordsSection(
                     ) {
                         Text(
                             text = "${idx + 1}",
-                            style = TabularNumberStyle.copy(
+                            style = NumberTextStyle.copy(
                                 fontSize = 15.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontWeight = FontWeight.Black,
                             ),
                             color = if (idx == 0) design.accent else design.mutedTextColor,
                             modifier = Modifier.width(24.dp),
                         )
                         Text(
                             text = book.title,
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
                             color = design.foregroundColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -594,8 +587,8 @@ private fun TopWordsSection(
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
                             text = "${fmtNum(book.effectiveWords)} сл.",
-                            style = TabularNumberStyle.copy(
-                                fontSize = 12.5.sp,
+                            style = NumberTextStyle.copy(
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                             ),
                             color = design.mutedTextColor,
@@ -648,18 +641,28 @@ private fun StatusBreakdownSection(
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
                                 text = status.label,
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
                                 color = design.foregroundColor,
                                 modifier = Modifier.weight(1f),
                             )
-                            Text(
-                                text = fmtNum(count),
-                                style = TabularNumberStyle.copy(
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                ),
-                                color = sc,
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(design.smallRadius))
+                                    .background(sc.copy(alpha = 0.12f))
+                                    .padding(horizontal = 10.dp, vertical = 3.dp),
+                            ) {
+                                Text(
+                                    text = fmtNum(count),
+                                    style = NumberTextStyle.copy(
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                    ),
+                                    color = sc,
+                                )
+                            }
                         }
                         Spacer(modifier = Modifier.height(7.dp))
                         LinearProgressIndicator(
@@ -689,7 +692,6 @@ private fun StatusBreakdownSection(
 private fun GoalsSection(
     metrics: AnalyticsMetrics,
     settings: AppSettings,
-    onOpenSettings: () -> Unit,
 ) {
     val design = LocalAppDesign.current
     val activeGoals = GoalKey.entries.filter { (settings.goals[it] ?: 0) > 0 }
@@ -697,9 +699,7 @@ private fun GoalsSection(
     Column {
         SectionLabel("Цели")
         if (activeGoals.isEmpty()) {
-            StyledCardContainer(
-                modifier = Modifier.clickable(onClick = onOpenSettings),
-            ) {
+            StyledCardContainer {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
@@ -707,16 +707,10 @@ private fun GoalsSection(
                         .padding(horizontal = 16.dp, vertical = 13.dp),
                 ) {
                     Text(
-                        text = "Цели не заданы — нажмите, чтобы указать ориентиры",
+                        text = "Цели не заданы — укажите ориентиры в настройках",
                         style = MaterialTheme.typography.bodySmall,
                         color = design.mutedTextColor,
                         modifier = Modifier.weight(1f),
-                    )
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = design.mutedTextColor,
-                        modifier = Modifier.size(18.dp),
                     )
                 }
             }
@@ -744,15 +738,18 @@ private fun GoalsSection(
                         ) {
                             Text(
                                 text = goal.label,
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
                                 color = design.foregroundColor,
                                 modifier = Modifier.weight(1f),
                             )
                             Text(
                                 text = "${fmtNum(current)} / ${fmtNum(target)}",
-                                style = TabularNumberStyle.copy(
+                                style = NumberTextStyle.copy(
                                     fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
+                                    fontWeight = FontWeight.Normal,
                                 ),
                                 color = design.mutedTextColor,
                             )
@@ -765,8 +762,8 @@ private fun GoalsSection(
                             ) {
                                 Text(
                                     text = if (done) "100%" else "$pct%",
-                                    style = TabularNumberStyle.copy(
-                                        fontSize = 11.sp,
+                                    style = NumberTextStyle.copy(
+                                        fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
                                     ),
                                     color = color,

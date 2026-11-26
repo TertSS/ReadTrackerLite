@@ -5,10 +5,12 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import kotlin.math.roundToInt
 import com.example.data.model.BookFormat
 import com.example.data.model.BookStatus
 import kotlinx.coroutines.flow.Flow
@@ -131,6 +133,8 @@ data class AppSettings(
     val showStatusLabel: Boolean = true,
     val showCardArrow: Boolean = true,
     val singleLineTitle: Boolean = false,
+    val cardScale: Float = 1.0f,
+    val libraryTitleScale: Float = 1.0f,
     val centerAppBarTitle: Boolean = false,
     val customLibraryTitle: String = "",
     val analyticsSections: List<AnalyticsSectionId> = AnalyticsSectionId.defaultOrder,
@@ -156,6 +160,25 @@ data class AppSettings(
 ) {
     val effectiveLibraryTitle: String
         get() = customLibraryTitle.trim().ifEmpty { "Библиотека" }
+
+    companion object {
+        const val CARD_SCALE_MIN = 0.80f
+        const val CARD_SCALE_MAX = 1.30f
+        const val LIBRARY_TITLE_SCALE_MIN = 0.75f
+        const val LIBRARY_TITLE_SCALE_MAX = 1.50f
+
+        fun clampCardScale(value: Float): Float {
+            if (!value.isFinite()) return 1.0f
+            val clamped = value.coerceIn(CARD_SCALE_MIN, CARD_SCALE_MAX)
+            return ((clamped * 20f).roundToInt() / 20f)
+        }
+
+        fun clampLibraryTitleScale(value: Float): Float {
+            if (!value.isFinite()) return 1.0f
+            val clamped = value.coerceIn(LIBRARY_TITLE_SCALE_MIN, LIBRARY_TITLE_SCALE_MAX)
+            return ((clamped * 20f).roundToInt() / 20f)
+        }
+    }
 
     fun colorForStatus(status: BookStatus): Long = when (status) {
         BookStatus.PLANNED -> plannedColor
@@ -203,6 +226,8 @@ class SettingsRepository(private val context: Context) {
         val SHOW_STATUS_LABEL = booleanPreferencesKey("show_status_label")
         val SHOW_CARD_ARROW = booleanPreferencesKey("show_card_arrow")
         val SINGLE_LINE_TITLE = booleanPreferencesKey("single_line_title")
+        val CARD_SCALE = floatPreferencesKey("card_scale")
+        val LIBRARY_TITLE_SCALE = floatPreferencesKey("library_title_scale")
         val CENTER_APPBAR_TITLE = booleanPreferencesKey("center_appbar_title")
         val CUSTOM_LIBRARY_TITLE = stringPreferencesKey("custom_library_title")
         val ANALYTICS_SECTIONS = stringPreferencesKey("analytics_sections")
@@ -269,6 +294,8 @@ class SettingsRepository(private val context: Context) {
             showStatusLabel = prefs[Keys.SHOW_STATUS_LABEL] ?: true,
             showCardArrow = prefs[Keys.SHOW_CARD_ARROW] ?: true,
             singleLineTitle = prefs[Keys.SINGLE_LINE_TITLE] ?: false,
+            cardScale = AppSettings.clampCardScale(prefs[Keys.CARD_SCALE] ?: 1.0f),
+            libraryTitleScale = AppSettings.clampLibraryTitleScale(prefs[Keys.LIBRARY_TITLE_SCALE] ?: 1.0f),
             centerAppBarTitle = prefs[Keys.CENTER_APPBAR_TITLE] ?: false,
             customLibraryTitle = prefs[Keys.CUSTOM_LIBRARY_TITLE] ?: "",
             analyticsSections = parsedSections,
@@ -322,6 +349,14 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun updateSingleLineTitle(singleLine: Boolean) {
         context.settingsDataStore.edit { it[Keys.SINGLE_LINE_TITLE] = singleLine }
+    }
+
+    suspend fun updateCardScale(scale: Float) {
+        context.settingsDataStore.edit { it[Keys.CARD_SCALE] = AppSettings.clampCardScale(scale) }
+    }
+
+    suspend fun updateLibraryTitleScale(scale: Float) {
+        context.settingsDataStore.edit { it[Keys.LIBRARY_TITLE_SCALE] = AppSettings.clampLibraryTitleScale(scale) }
     }
 
     suspend fun updateCenterAppBarTitle(center: Boolean) {
@@ -426,6 +461,8 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.SHOW_STATUS_LABEL] = settings.showStatusLabel
             prefs[Keys.SHOW_CARD_ARROW] = settings.showCardArrow
             prefs[Keys.SINGLE_LINE_TITLE] = settings.singleLineTitle
+            prefs[Keys.CARD_SCALE] = AppSettings.clampCardScale(settings.cardScale)
+            prefs[Keys.LIBRARY_TITLE_SCALE] = AppSettings.clampLibraryTitleScale(settings.libraryTitleScale)
             prefs[Keys.CENTER_APPBAR_TITLE] = settings.centerAppBarTitle
             prefs[Keys.CUSTOM_LIBRARY_TITLE] = settings.customLibraryTitle.trim()
 

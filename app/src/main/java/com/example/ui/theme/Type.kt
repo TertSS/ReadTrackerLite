@@ -90,7 +90,7 @@ val AppTypography = Typography(
     ),
 )
 
-val TabularNumberStyle = TextStyle(
+val NumberTextStyle = TextStyle(
     fontFamily = PlusJakartaSansFontFamily,
-    fontFeatureSettings = "tnum",
 )
+

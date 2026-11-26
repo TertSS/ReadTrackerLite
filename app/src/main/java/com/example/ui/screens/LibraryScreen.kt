@@ -79,6 +79,7 @@ fun LibraryScreen(
                     title = settings.effectiveLibraryTitle,
                     centered = settings.centerAppBarTitle,
                     isLibraryHeader = true,
+                    titleScale = settings.libraryTitleScale,
                     actions = {
                         BoxedIconButton(
                             icon = Icons.Rounded.Insights,
@@ -189,6 +190,7 @@ fun LibraryScreen(
                                 showStatusLabel = settings.showStatusLabel,
                                 showCardArrow = settings.showCardArrow,
                                 singleLineTitle = settings.singleLineTitle,
+                                cardScale = settings.cardScale,
                                 onClick = { onOpenBook(book.id) },
                                 onLongClick = { pendingDelete = book },
                             )
@@ -196,6 +198,7 @@ fun LibraryScreen(
                                 book = book,
                                 showStatusLabel = settings.showStatusLabel,
                                 singleLineTitle = settings.singleLineTitle,
+                                cardScale = settings.cardScale,
                                 onClick = { onOpenBook(book.id) },
                                 onLongClick = { pendingDelete = book },
                             )

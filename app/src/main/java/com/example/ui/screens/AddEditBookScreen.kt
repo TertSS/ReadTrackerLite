@@ -84,7 +84,7 @@ import com.example.ui.components.StyledCardContainer
 import com.example.ui.components.fmtNum
 import com.example.ui.components.fmtVolumeNum
 import com.example.ui.theme.LocalAppDesign
-import com.example.ui.theme.TabularNumberStyle
+import com.example.ui.theme.NumberTextStyle
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -1043,7 +1043,7 @@ private fun StepReadingDataSection(
                             )
                             Text(
                                 text = "${fmtNum(totalChWords)} сл. · $uniqueChaps гл.",
-                                style = TabularNumberStyle.copy(
+                                style = NumberTextStyle.copy(
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                 ),
@@ -1052,7 +1052,7 @@ private fun StepReadingDataSection(
                         }
                         Text(
                             text = "${chapterRows.size} зап.",
-                            style = TabularNumberStyle.copy(
+                            style = NumberTextStyle.copy(
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                             ),
@@ -1187,7 +1187,7 @@ private fun StepReadingDataSection(
                                 ) {
                                     Text(
                                         text = row.displayLabel(),
-                                        style = TabularNumberStyle.copy(
+                                        style = NumberTextStyle.copy(
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.Bold,
                                         ),
@@ -1196,7 +1196,7 @@ private fun StepReadingDataSection(
                                     )
                                     Text(
                                         text = "${fmtNum(row.words)} сл.",
-                                        style = TabularNumberStyle.copy(
+                                        style = NumberTextStyle.copy(
                                             fontSize = 13.5.sp,
                                             fontWeight = FontWeight.SemiBold,
                                         ),
@@ -1339,7 +1339,7 @@ private fun StepReadingDataSection(
                             )
                             Text(
                                 text = "${fmtNum(sumWords)} сл. · ${volumeRows.size} т.",
-                                style = TabularNumberStyle.copy(
+                                style = NumberTextStyle.copy(
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                 ),
@@ -1526,7 +1526,7 @@ private fun AppNumberField(
         },
         label = { Text(label) },
         singleLine = true,
-        textStyle = TabularNumberStyle.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
+        textStyle = NumberTextStyle.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         shape = shape,
         colors = OutlinedTextFieldDefaults.colors(
@@ -1563,7 +1563,7 @@ private fun AppDecimalField(
         },
         label = { Text(label) },
         singleLine = true,
-        textStyle = TabularNumberStyle.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
+        textStyle = NumberTextStyle.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         shape = shape,
         colors = OutlinedTextFieldDefaults.colors(

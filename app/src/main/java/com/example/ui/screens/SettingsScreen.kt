@@ -32,11 +32,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material3.AlertDialog
@@ -44,12 +46,15 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
@@ -92,14 +97,16 @@ import com.example.ui.components.SectionLabel
 import com.example.ui.components.StyledCardContainer
 import com.example.ui.components.fmtNum
 import com.example.ui.theme.LocalAppDesign
+import com.example.ui.theme.NumberTextStyle
 import com.example.ui.theme.PresetColorSwatches
-import com.example.ui.theme.TabularNumberStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @Composable
 fun SettingsScreen(
@@ -306,6 +313,28 @@ fun SettingsScreen(
                                 checked = settings.singleLineTitle,
                                 onCheckedChange = viewModel::setSingleLineTitle,
                                 testTag = "switch_single_line_title",
+                            )
+                            SettingsDivider()
+                            ScaleSettingRow(
+                                title = "Размер карточек",
+                                subtitle = "Уменьшить или увеличить карточки тайтлов",
+                                value = settings.cardScale,
+                                min = AppSettings.CARD_SCALE_MIN,
+                                max = AppSettings.CARD_SCALE_MAX,
+                                step = 0.05f,
+                                onValueChange = viewModel::setCardScale,
+                                testTagPrefix = "card_scale",
+                            )
+                            SettingsDivider()
+                            ScaleSettingRow(
+                                title = "Размер слова «Библиотека»",
+                                subtitle = "Уменьшить или увеличить заголовок в шапке",
+                                value = settings.libraryTitleScale,
+                                min = AppSettings.LIBRARY_TITLE_SCALE_MIN,
+                                max = AppSettings.LIBRARY_TITLE_SCALE_MAX,
+                                step = 0.05f,
+                                onValueChange = viewModel::setLibraryTitleScale,
+                                testTagPrefix = "library_title_scale",
                             )
                             SettingsDivider()
                             CardStyle.entries.forEachIndexed { idx, style ->
@@ -676,7 +705,7 @@ fun SettingsScreen(
                     onValueChange = { raw -> text = raw.filter { it.isDigit() } },
                     singleLine = true,
                     label = { Text("Целевое значение (0 — убрать)") },
-                    textStyle = TabularNumberStyle.copy(fontSize = 15.sp),
+                    textStyle = NumberTextStyle.copy(fontSize = 15.sp),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = design.accent,
@@ -1075,6 +1104,119 @@ private fun RadioOptionRow(
                 style = MaterialTheme.typography.bodySmall,
                 color = design.mutedTextColor,
             )
+        }
+    }
+}
+
+@Composable
+private fun ScaleSettingRow(
+    title: String,
+    subtitle: String,
+    value: Float,
+    min: Float,
+    max: Float,
+    step: Float,
+    onValueChange: (Float) -> Unit,
+    testTagPrefix: String,
+) {
+    val design = LocalAppDesign.current
+    val pct = (value * 100f).roundToInt()
+    val isDefault = abs(value - 1.0f) < 0.01f
+    val stepsCount = (((max - min) / step).roundToInt() - 1).coerceAtLeast(0)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = design.foregroundColor,
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = design.mutedTextColor,
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(
+                        if (isDefault) design.boxButtonColor else design.accent.copy(alpha = 0.14f),
+                    )
+                    .then(
+                        if (!isDefault) {
+                            Modifier.clickable { onValueChange(1.0f) }
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .testTag("badge_${testTagPrefix}_reset")
+                    .padding(horizontal = 9.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    text = if (isDefault) "$pct%" else "$pct% · сброс",
+                    style = NumberTextStyle.copy(
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    color = if (isDefault) design.mutedTextColor else design.accent,
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            IconButton(
+                onClick = { onValueChange((value - step).coerceIn(min, max)) },
+                enabled = value > min + 0.005f,
+                modifier = Modifier.testTag("btn_${testTagPrefix}_minus"),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Remove,
+                    contentDescription = "Уменьшить: $title",
+                    tint = if (value > min + 0.005f) design.foregroundColor else design.mutedTextColor.copy(alpha = 0.35f),
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            Slider(
+                value = value.coerceIn(min, max),
+                onValueChange = onValueChange,
+                valueRange = min..max,
+                steps = stepsCount,
+                colors = SliderDefaults.colors(
+                    thumbColor = design.accent,
+                    activeTrackColor = design.accent,
+                    inactiveTrackColor = design.dividerColor,
+                    activeTickColor = Color.Transparent,
+                    inactiveTickColor = Color.Transparent,
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("slider_$testTagPrefix"),
+            )
+            IconButton(
+                onClick = { onValueChange((value + step).coerceIn(min, max)) },
+                enabled = value < max - 0.005f,
+                modifier = Modifier.testTag("btn_${testTagPrefix}_plus"),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = "Увеличить: $title",
+                    tint = if (value < max - 0.005f) design.foregroundColor else design.mutedTextColor.copy(alpha = 0.35f),
+                    modifier = Modifier.size(18.dp),
+                )
+            }
         }
     }
 }

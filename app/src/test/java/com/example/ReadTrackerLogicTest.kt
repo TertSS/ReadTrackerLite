@@ -90,5 +90,20 @@ class ReadTrackerLogicTest {
         assertEquals(WordsCardStyle.ORIGINAL, WordsCardStyle.fromName("UNKNOWN"))
         assertEquals(true, defaults.showCardArrow)
         assertEquals(false, defaults.singleLineTitle)
+        assertEquals(1.0f, defaults.cardScale, 0.001f)
+        assertEquals(1.0f, defaults.libraryTitleScale, 0.001f)
+    }
+
+    @Test
+    fun cardAndLibraryTitleScaleClamping() {
+        assertEquals(AppSettings.CARD_SCALE_MIN, AppSettings.clampCardScale(0.2f), 0.001f)
+        assertEquals(AppSettings.CARD_SCALE_MAX, AppSettings.clampCardScale(2.5f), 0.001f)
+        assertEquals(0.85f, AppSettings.clampCardScale(0.84f), 0.001f)
+        assertEquals(1.0f, AppSettings.clampCardScale(Float.NaN), 0.001f)
+
+        assertEquals(AppSettings.LIBRARY_TITLE_SCALE_MIN, AppSettings.clampLibraryTitleScale(0.1f), 0.001f)
+        assertEquals(AppSettings.LIBRARY_TITLE_SCALE_MAX, AppSettings.clampLibraryTitleScale(3.0f), 0.001f)
+        assertEquals(1.35f, AppSettings.clampLibraryTitleScale(1.36f), 0.001f)
+        assertEquals(1.0f, AppSettings.clampLibraryTitleScale(Float.POSITIVE_INFINITY), 0.001f)
     }
 }

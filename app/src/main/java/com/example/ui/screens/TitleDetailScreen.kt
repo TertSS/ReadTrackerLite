@@ -62,7 +62,7 @@ import com.example.ui.components.StyledCardContainer
 import com.example.ui.components.fmtNum
 import com.example.ui.components.fmtVolumeNum
 import com.example.ui.theme.LocalAppDesign
-import com.example.ui.theme.TabularNumberStyle
+import com.example.ui.theme.NumberTextStyle
 
 private data class BreakdownTileEntry(
     val title: String,
@@ -360,7 +360,7 @@ private fun SimpleInfoRow(
         Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = value,
-            style = TabularNumberStyle.copy(
+            style = NumberTextStyle.copy(
                 fontSize = 13.5.sp,
                 fontWeight = FontWeight.Bold,
             ),
@@ -408,7 +408,7 @@ private fun TilesBreakdownCard(
                 ) {
                     Text(
                         text = entries.size.toString(),
-                        style = TabularNumberStyle.copy(
+                        style = NumberTextStyle.copy(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                         ),
@@ -419,7 +419,7 @@ private fun TilesBreakdownCard(
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = "Всего ${fmtNum(total)} слов · в среднем ${fmtNum(avg)} на $perWord",
-                style = TabularNumberStyle.copy(
+                style = NumberTextStyle.copy(
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                 ),
@@ -447,7 +447,7 @@ private fun TilesBreakdownCard(
                     ) {
                         Text(
                             text = entry.title,
-                            style = TabularNumberStyle.copy(
+                            style = NumberTextStyle.copy(
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                             ),
@@ -457,7 +457,7 @@ private fun TilesBreakdownCard(
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = if (entry.words > 0) fmtNum(entry.words) else "—",
-                            style = TabularNumberStyle.copy(
+                            style = NumberTextStyle.copy(
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.ExtraBold,
                             ),

@@ -168,6 +168,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsRepository.updateSingleLineTitle(singleLine) }
     }
 
+    fun setCardScale(scale: Float) {
+        viewModelScope.launch { settingsRepository.updateCardScale(scale) }
+    }
+
+    fun setLibraryTitleScale(scale: Float) {
+        viewModelScope.launch { settingsRepository.updateLibraryTitleScale(scale) }
+    }
+
     fun setCenterAppBarTitle(center: Boolean) {
         viewModelScope.launch { settingsRepository.updateCenterAppBarTitle(center) }
     }
