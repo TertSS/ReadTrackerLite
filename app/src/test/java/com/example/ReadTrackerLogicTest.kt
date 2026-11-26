@@ -88,5 +88,7 @@ class ReadTrackerLogicTest {
         assertEquals(WordsCardStyle.ORIGINAL, defaults.wordsCardStyle)
         assertEquals(WordsCardStyle.INLINE, WordsCardStyle.fromName("INLINE"))
         assertEquals(WordsCardStyle.ORIGINAL, WordsCardStyle.fromName("UNKNOWN"))
+        assertEquals(true, defaults.showCardArrow)
+        assertEquals(false, defaults.singleLineTitle)
     }
 }

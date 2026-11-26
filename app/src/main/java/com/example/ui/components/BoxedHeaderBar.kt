@@ -84,7 +84,7 @@ fun AppHeaderBar(
     actions: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val design = LocalAppDesign.current
-    val barHeight = if (isLibraryHeader) 42.dp else 48.dp
+    val barHeight = 48.dp
     val titleSize = if (isLibraryHeader) 24.sp else 20.sp
     val titleWeight = if (isLibraryHeader) FontWeight.Black else FontWeight.ExtraBold
     val titleTracking = if (isLibraryHeader) (-0.6).sp else (-0.3).sp
@@ -98,7 +98,10 @@ fun AppHeaderBar(
                 .fillMaxWidth()
                 .statusBarsPadding()
                 .height(barHeight)
-                .padding(horizontal = if (isLibraryHeader) 16.dp else 12.dp),
+                .padding(
+                    start = if (leading != null) 10.dp else 16.dp,
+                    end = if (actions != null) 10.dp else 16.dp,
+                ),
         ) {
             if (centered) {
                 if (leading != null) {
@@ -119,12 +122,12 @@ fun AppHeaderBar(
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .align(Alignment.Center)
-                        .padding(horizontal = 56.dp),
+                        .padding(horizontal = if (isLibraryHeader) 88.dp else 52.dp),
                 )
                 if (actions != null) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy((-4).dp),
                         modifier = Modifier.align(Alignment.CenterEnd),
                         content = actions,
                     )
@@ -132,11 +135,14 @@ fun AppHeaderBar(
             } else {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.align(Alignment.CenterStart),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(barHeight)
+                        .align(Alignment.CenterStart),
                 ) {
                     if (leading != null) {
                         leading()
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                     }
                     Text(
                         text = title,
@@ -151,10 +157,10 @@ fun AppHeaderBar(
                         modifier = Modifier.weight(1f),
                     )
                     if (actions != null) {
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy((-4).dp),
                             content = actions,
                         )
                     }

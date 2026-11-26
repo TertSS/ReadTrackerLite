@@ -129,6 +129,8 @@ data class AppSettings(
     val wordsCardStyle: WordsCardStyle = WordsCardStyle.ORIGINAL,
     val cardStyle: CardStyle = CardStyle.COMPACT,
     val showStatusLabel: Boolean = true,
+    val showCardArrow: Boolean = true,
+    val singleLineTitle: Boolean = false,
     val centerAppBarTitle: Boolean = false,
     val customLibraryTitle: String = "",
     val analyticsSections: List<AnalyticsSectionId> = AnalyticsSectionId.defaultOrder,
@@ -199,6 +201,8 @@ class SettingsRepository(private val context: Context) {
         val WORDS_CARD_STYLE = stringPreferencesKey("words_card_style")
         val CARD_STYLE = stringPreferencesKey("card_style")
         val SHOW_STATUS_LABEL = booleanPreferencesKey("show_status_label")
+        val SHOW_CARD_ARROW = booleanPreferencesKey("show_card_arrow")
+        val SINGLE_LINE_TITLE = booleanPreferencesKey("single_line_title")
         val CENTER_APPBAR_TITLE = booleanPreferencesKey("center_appbar_title")
         val CUSTOM_LIBRARY_TITLE = stringPreferencesKey("custom_library_title")
         val ANALYTICS_SECTIONS = stringPreferencesKey("analytics_sections")
@@ -263,6 +267,8 @@ class SettingsRepository(private val context: Context) {
             wordsCardStyle = WordsCardStyle.fromName(prefs[Keys.WORDS_CARD_STYLE]),
             cardStyle = CardStyle.fromName(prefs[Keys.CARD_STYLE]),
             showStatusLabel = prefs[Keys.SHOW_STATUS_LABEL] ?: true,
+            showCardArrow = prefs[Keys.SHOW_CARD_ARROW] ?: true,
+            singleLineTitle = prefs[Keys.SINGLE_LINE_TITLE] ?: false,
             centerAppBarTitle = prefs[Keys.CENTER_APPBAR_TITLE] ?: false,
             customLibraryTitle = prefs[Keys.CUSTOM_LIBRARY_TITLE] ?: "",
             analyticsSections = parsedSections,
@@ -308,6 +314,14 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun updateShowStatusLabel(show: Boolean) {
         context.settingsDataStore.edit { it[Keys.SHOW_STATUS_LABEL] = show }
+    }
+
+    suspend fun updateShowCardArrow(show: Boolean) {
+        context.settingsDataStore.edit { it[Keys.SHOW_CARD_ARROW] = show }
+    }
+
+    suspend fun updateSingleLineTitle(singleLine: Boolean) {
+        context.settingsDataStore.edit { it[Keys.SINGLE_LINE_TITLE] = singleLine }
     }
 
     suspend fun updateCenterAppBarTitle(center: Boolean) {
@@ -410,6 +424,8 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.WORDS_CARD_STYLE] = settings.wordsCardStyle.name
             prefs[Keys.CARD_STYLE] = settings.cardStyle.name
             prefs[Keys.SHOW_STATUS_LABEL] = settings.showStatusLabel
+            prefs[Keys.SHOW_CARD_ARROW] = settings.showCardArrow
+            prefs[Keys.SINGLE_LINE_TITLE] = settings.singleLineTitle
             prefs[Keys.CENTER_APPBAR_TITLE] = settings.centerAppBarTitle
             prefs[Keys.CUSTOM_LIBRARY_TITLE] = settings.customLibraryTitle.trim()
 

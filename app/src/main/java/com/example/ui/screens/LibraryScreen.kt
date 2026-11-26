@@ -187,12 +187,15 @@ fun LibraryScreen(
                             CardStyle.COMPACT -> BookCardCompact(
                                 book = book,
                                 showStatusLabel = settings.showStatusLabel,
+                                showCardArrow = settings.showCardArrow,
+                                singleLineTitle = settings.singleLineTitle,
                                 onClick = { onOpenBook(book.id) },
                                 onLongClick = { pendingDelete = book },
                             )
                             CardStyle.MINIMAL -> BookCardMinimal(
                                 book = book,
                                 showStatusLabel = settings.showStatusLabel,
+                                singleLineTitle = settings.singleLineTitle,
                                 onClick = { onOpenBook(book.id) },
                                 onLongClick = { pendingDelete = book },
                             )

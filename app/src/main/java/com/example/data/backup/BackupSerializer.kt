@@ -186,6 +186,8 @@ object BackupSerializer {
         root.put("wordsCardStyle", s.wordsCardStyle.name)
         root.put("cardStyle", s.cardStyle.name)
         root.put("showStatusLabel", s.showStatusLabel)
+        root.put("showCardArrow", s.showCardArrow)
+        root.put("singleLineTitle", s.singleLineTitle)
         root.put("centerAppBarTitle", s.centerAppBarTitle)
         root.put("libTitleBook", s.customLibraryTitle)
         root.put(
@@ -302,6 +304,8 @@ object BackupSerializer {
             wordsCardStyle = wordsCardStyle,
             cardStyle = cardStyle,
             showStatusLabel = obj.optBoolean("showStatusLabel", current.showStatusLabel),
+            showCardArrow = obj.optBoolean("showCardArrow", current.showCardArrow),
+            singleLineTitle = obj.optBoolean("singleLineTitle", current.singleLineTitle),
             centerAppBarTitle = obj.optBoolean("centerAppBarTitle", current.centerAppBarTitle),
             customLibraryTitle = obj.optString("libTitleBook", current.customLibraryTitle).trim(),
             analyticsSections = sections,

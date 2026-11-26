@@ -107,7 +107,7 @@ private data class EditableChapterRow(
     }
 }
 
-private val stepTitles = listOf("Тайтл", "Статус", "Данные")
+private val stepTitles = listOf("Тайтл и статус", "Данные")
 
 @Composable
 fun AddEditBookScreen(
@@ -152,7 +152,7 @@ fun AddEditBookScreen(
     }
 
     var useDetailedVolumes by remember(existingBook) {
-        mutableStateOf(existingBook?.useDetailedVolumes == true && existingBook.format != BookFormat.WEB)
+        mutableStateOf(existingBook?.useDetailedVolumes == true && existingBook.format == BookFormat.SERIES)
     }
     var useDetailedChapters by remember(existingBook) {
         mutableStateOf(existingBook?.useDetailedChapters == true && existingBook.format == BookFormat.WEB)
@@ -222,6 +222,7 @@ fun AddEditBookScreen(
             }
             BookFormat.SINGLE -> {
                 countVolumes = true
+                useDetailedVolumes = false
                 useDetailedChapters = false
                 if ((manualVolumesText.toIntOrNull() ?: 0) == 0) {
                     manualVolumesText = "1"
@@ -300,7 +301,8 @@ fun AddEditBookScreen(
             )
             onSaveBook(book)
         } else {
-            val currentVols = if (useDetailedVolumes) {
+            val detailedVols = format == BookFormat.SERIES && useDetailedVolumes
+            val currentVols = if (detailedVols) {
                 volumeRows.size
             } else {
                 manualVolumesText.toIntOrNull() ?: 0
@@ -310,7 +312,7 @@ fun AddEditBookScreen(
                 showError("Указано томов больше, чем всего томов")
                 return
             }
-            val parsedVols = if (useDetailedVolumes) {
+            val parsedVols = if (detailedVols) {
                 volumeRows.mapIndexed { idx, row ->
                     VolumeEntry(
                         volumeNumber = row.volumeText.replace(',', '.').toDoubleOrNull() ?: (idx + 1).toDouble(),
@@ -320,7 +322,7 @@ fun AddEditBookScreen(
             } else {
                 emptyList()
             }
-            val totalWords = if (useDetailedVolumes) {
+            val totalWords = if (detailedVols) {
                 parsedVols.sumOf { it.wordCount }
             } else {
                 (manualWordsText.toIntOrNull() ?: 0).coerceAtLeast(0)
@@ -338,7 +340,7 @@ fun AddEditBookScreen(
                 totalVolumes = totalVols,
                 manualWebChapters = 0,
                 totalWebChapters = null,
-                useDetailedVolumes = useDetailedVolumes,
+                useDetailedVolumes = detailedVols,
                 useDetailedChapters = false,
                 volumeEntries = parsedVols,
                 chapterEntries = emptyList(),
@@ -408,7 +410,7 @@ fun AddEditBookScreen(
                 ) {
                     Button(
                         onClick = {
-                            if (step < 2) {
+                            if (step < 1) {
                                 step += 1
                             } else {
                                 validateAndSave()
@@ -427,7 +429,7 @@ fun AddEditBookScreen(
                             .testTag("step_next_button"),
                     ) {
                         Text(
-                            text = if (step < 2) "Далее" else "Добавить",
+                            text = if (step < 1) "Далее" else "Добавить",
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontSize = 15.5.sp,
                                 fontWeight = FontWeight.Bold,
@@ -435,7 +437,7 @@ fun AddEditBookScreen(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Icon(
-                            imageVector = if (step < 2) Icons.AutoMirrored.Rounded.ArrowForward else Icons.Rounded.Check,
+                            imageVector = if (step < 1) Icons.AutoMirrored.Rounded.ArrowForward else Icons.Rounded.Check,
                             contentDescription = null,
                             modifier = Modifier.size(19.dp),
                         )
@@ -577,18 +579,20 @@ fun AddEditBookScreen(
                     Spacer(modifier = Modifier.height(24.dp))
                 } else {
                     when (step) {
-                        0 -> StepTitleSection(
-                            title = title,
-                            onTitleChange = { title = it },
-                        )
-                        1 -> StepStatusAndFormatSection(
-                            status = status,
-                            onStatusChange = { status = it },
-                            format = format,
-                            onFormatRequest = ::requestFormatChange,
-                            countVolumes = countVolumes,
-                            onCountVolumesChange = { countVolumes = it },
-                        )
+                        0 -> {
+                            StepTitleSection(
+                                title = title,
+                                onTitleChange = { title = it },
+                            )
+                            StepStatusAndFormatSection(
+                                status = status,
+                                onStatusChange = { status = it },
+                                format = format,
+                                onFormatRequest = ::requestFormatChange,
+                                countVolumes = countVolumes,
+                                onCountVolumesChange = { countVolumes = it },
+                            )
+                        }
                         else -> StepReadingDataSection(
                             format = format,
                             countVolumes = countVolumes,
@@ -878,7 +882,7 @@ private fun StepStatusAndFormatSection(
                                 selected = selected,
                                 onClick = { onFormatRequest(fmt) },
                                 colors = RadioButtonDefaults.colors(
-                                    selectedColor = design.formatColor(fmt),
+                                    selectedColor = design.tagColor(fmt),
                                     unselectedColor = design.mutedTextColor,
                                 ),
                             )
@@ -1043,7 +1047,7 @@ private fun StepReadingDataSection(
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                 ),
-                                color = design.formatColor(BookFormat.WEB),
+                                color = design.tagColor(BookFormat.WEB),
                             )
                         }
                         Text(
@@ -1196,7 +1200,7 @@ private fun StepReadingDataSection(
                                             fontSize = 13.5.sp,
                                             fontWeight = FontWeight.SemiBold,
                                         ),
-                                        color = design.formatColor(BookFormat.WEB),
+                                        color = design.tagColor(BookFormat.WEB),
                                     )
                                     IconButton(onClick = { onRemoveChapterRow(idx) }) {
                                         Icon(
@@ -1285,38 +1289,40 @@ private fun StepReadingDataSection(
             }
         } else {
             // SERIES or SINGLE
-            StyledCardContainer {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Расчёт по томам",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                            color = design.foregroundColor,
-                        )
-                        Text(
-                            text = "Указывайте слова для каждого тома — сумма считается сама",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = design.mutedTextColor,
+            if (format == BookFormat.SERIES) {
+                StyledCardContainer {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Расчёт по томам",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                color = design.foregroundColor,
+                            )
+                            Text(
+                                text = "Указывайте слова для каждого тома — сумма считается сама",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = design.mutedTextColor,
+                            )
+                        }
+                        Switch(
+                            checked = useDetailedVolumes,
+                            onCheckedChange = onToggleDetailedVolumes,
+                            modifier = Modifier.testTag("switch_detailed_volumes"),
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = design.accent,
+                            ),
                         )
                     }
-                    Switch(
-                        checked = useDetailedVolumes,
-                        onCheckedChange = onToggleDetailedVolumes,
-                        modifier = Modifier.testTag("switch_detailed_volumes"),
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
-                            checkedTrackColor = design.accent,
-                        ),
-                    )
                 }
             }
 
-            if (useDetailedVolumes) {
+            if (format == BookFormat.SERIES && useDetailedVolumes) {
                 val sumWords = volumeRows.sumOf { it.wordsText.toIntOrNull() ?: 0 }
                 StyledCardContainer {
                     Row(
@@ -1337,7 +1343,7 @@ private fun StepReadingDataSection(
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                 ),
-                                color = design.formatColor(format),
+                                color = design.tagColor(format),
                             )
                         }
                     }

@@ -74,10 +74,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (tab == LibraryTab.ALL) {
             filtered.sortedWith(
                 compareBy<BookItem> { it.status.sortPriority }
-                    .thenByDescending { it.updatedAt },
+                    .thenByDescending { it.createdAt }
+                    .thenBy { it.id },
             )
         } else {
-            filtered.sortedByDescending { it.updatedAt }
+            filtered.sortedWith(
+                compareByDescending<BookItem> { it.createdAt }
+                    .thenBy { it.id },
+            )
         }
     }.stateIn(
         scope = viewModelScope,
@@ -154,6 +158,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setShowStatusLabel(show: Boolean) {
         viewModelScope.launch { settingsRepository.updateShowStatusLabel(show) }
+    }
+
+    fun setShowCardArrow(show: Boolean) {
+        viewModelScope.launch { settingsRepository.updateShowCardArrow(show) }
+    }
+
+    fun setSingleLineTitle(singleLine: Boolean) {
+        viewModelScope.launch { settingsRepository.updateSingleLineTitle(singleLine) }
     }
 
     fun setCenterAppBarTitle(center: Boolean) {

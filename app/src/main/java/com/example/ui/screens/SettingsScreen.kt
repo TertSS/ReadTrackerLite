@@ -292,6 +292,22 @@ fun SettingsScreen(
                                 testTag = "switch_show_status_label",
                             )
                             SettingsDivider()
+                            SwitchRow(
+                                title = "Стрелка в карточке",
+                                subtitle = if (settings.showCardArrow) "Показывать стрелку > справа" else "Стрелка справа скрыта",
+                                checked = settings.showCardArrow,
+                                onCheckedChange = viewModel::setShowCardArrow,
+                                testTag = "switch_show_card_arrow",
+                            )
+                            SettingsDivider()
+                            SwitchRow(
+                                title = "Название в одну строку",
+                                subtitle = if (settings.singleLineTitle) "Длинное название обрезается с ..." else "До двух строк в карточке",
+                                checked = settings.singleLineTitle,
+                                onCheckedChange = viewModel::setSingleLineTitle,
+                                testTag = "switch_single_line_title",
+                            )
+                            SettingsDivider()
                             CardStyle.entries.forEachIndexed { idx, style ->
                                 RadioOptionRow(
                                     title = "Карточки: ${style.label}",

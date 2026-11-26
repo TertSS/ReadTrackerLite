@@ -140,7 +140,7 @@ fun BookItem.toEntity(): BookEntity = BookEntity(
 @Dao
 interface BookDao {
     @Transaction
-    @Query("SELECT * FROM books ORDER BY updatedAt DESC")
+    @Query("SELECT * FROM books ORDER BY createdAt DESC")
     fun observeAllBooks(): Flow<List<BookWithEntries>>
 
     @Transaction
@@ -148,7 +148,7 @@ interface BookDao {
     fun observeBookById(id: String): Flow<BookWithEntries?>
 
     @Transaction
-    @Query("SELECT * FROM books ORDER BY updatedAt DESC")
+    @Query("SELECT * FROM books ORDER BY createdAt DESC")
     suspend fun getAllBooksSnapshot(): List<BookWithEntries>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

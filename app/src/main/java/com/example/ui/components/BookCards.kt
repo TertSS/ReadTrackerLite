@@ -73,6 +73,8 @@ fun FormatBadge(
 fun BookCardCompact(
     book: BookItem,
     showStatusLabel: Boolean,
+    showCardArrow: Boolean = true,
+    singleLineTitle: Boolean = false,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -126,7 +128,7 @@ fun BookCardCompact(
                         fontWeight = FontWeight.Bold,
                     ),
                     color = design.foregroundColor,
-                    maxLines = 2,
+                    maxLines = if (singleLineTitle) 1 else 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
@@ -214,13 +216,15 @@ fun BookCardCompact(
                 }
             }
         }
-        Spacer(modifier = Modifier.width(6.dp))
-        Icon(
-            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-            contentDescription = null,
-            tint = design.mutedTextColor.copy(alpha = 0.7f),
-            modifier = Modifier.size(18.dp),
-        )
+        if (showCardArrow) {
+            Spacer(modifier = Modifier.width(6.dp))
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = design.mutedTextColor.copy(alpha = 0.7f),
+                modifier = Modifier.size(18.dp),
+            )
+        }
     }
 }
 
@@ -229,6 +233,7 @@ fun BookCardCompact(
 fun BookCardMinimal(
     book: BookItem,
     showStatusLabel: Boolean,
+    singleLineTitle: Boolean = false,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -279,7 +284,7 @@ fun BookCardMinimal(
                         fontWeight = FontWeight.Bold,
                     ),
                     color = design.foregroundColor,
-                    maxLines = 2,
+                    maxLines = if (singleLineTitle) 1 else 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(modifier = Modifier.height(3.dp))
