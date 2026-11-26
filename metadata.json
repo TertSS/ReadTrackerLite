@@ -1,0 +1,6 @@
+{
+  "name": "ReadTrackerLite",
+  "description": "Lite tracker for reading series, web novels, and single volumes with per-volume and chapter-range analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

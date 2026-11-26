@@ -1,0 +1,92 @@
+package com.example
+
+import com.example.data.model.BookFormat
+import com.example.data.model.BookItem
+import com.example.data.model.BookStatus
+import com.example.data.model.ChapterEntry
+import com.example.data.model.VolumeEntry
+import com.example.data.settings.AppSettings
+import com.example.data.settings.DefaultColors
+import com.example.data.settings.StatsMode
+import com.example.data.settings.WordsCardStyle
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class ReadTrackerLogicTest {
+
+    @Test
+    fun webChapterRangeAndSingleChapterCalculation() {
+        val entries = listOf(
+            ChapterEntry(startChapter = 1, endChapter = 100, wordCount = 203_971, sortOrder = 0),
+            ChapterEntry(startChapter = 101, endChapter = 101, wordCount = 2_100, sortOrder = 1),
+        )
+        val book = BookItem(
+            id = "web-1",
+            title = "Web Test",
+            status = BookStatus.READING,
+            format = BookFormat.WEB,
+            useDetailedChapters = true,
+            chapterEntries = entries,
+            isOngoing = true,
+        )
+
+        assertEquals(206_071, book.effectiveWords)
+        assertEquals(101, book.effectiveWebChapters)
+        assertEquals("101/? гл.", book.chapterLabel())
+        assertEquals("Гл. 1–100", entries[0].tileTitle())
+        assertEquals("Гл. 101", entries[1].tileTitle())
+    }
+
+    @Test
+    fun webOverlappingRangesCountUniqueChapters() {
+        val entries = listOf(
+            ChapterEntry(startChapter = 1, endChapter = 50, wordCount = 100_000),
+            ChapterEntry(startChapter = 40, endChapter = 80, wordCount = 60_000),
+            ChapterEntry(startChapter = 100, endChapter = 100, wordCount = 2_000),
+        )
+        assertEquals(81, BookItem.countUniqueChapters(entries))
+    }
+
+    @Test
+    fun seriesVolumeCalculationAndOngoingLabel() {
+        val book = BookItem(
+            id = "ser-1",
+            title = "Series Test",
+            status = BookStatus.READING,
+            format = BookFormat.SERIES,
+            countVolumes = true,
+            isOngoing = true,
+            useDetailedVolumes = true,
+            volumeEntries = listOf(
+                VolumeEntry(volumeNumber = 1.0, wordCount = 52_000),
+                VolumeEntry(volumeNumber = 2.0, wordCount = 48_500),
+                VolumeEntry(volumeNumber = 3.0, wordCount = 51_000),
+                VolumeEntry(volumeNumber = 4.0, wordCount = 49_000),
+                VolumeEntry(volumeNumber = 5.0, wordCount = 53_200),
+            ),
+        )
+
+        assertEquals(253_700, book.effectiveWords)
+        assertEquals(5, book.effectiveVolumes)
+        assertEquals("5/? т.", book.volumeLabel())
+    }
+
+    @Test
+    fun statsModeCodeMappingMatchesFlutter() {
+        assertEquals(StatsMode.SERIES_VOLUMES, StatsMode.fromCode(0))
+        assertEquals(StatsMode.SERIES_WEB, StatsMode.fromCode(1))
+        assertEquals(StatsMode.ALL, StatsMode.fromCode(2))
+        assertEquals(StatsMode.ALL, StatsMode.fromCode(3))
+    }
+
+    @Test
+    fun tagColorsAndWordsCardStyleMatchDartDefaults() {
+        val defaults = AppSettings()
+        assertEquals(DefaultColors.TAG_SERIES, defaults.colorForTag(BookFormat.SERIES))
+        assertEquals(DefaultColors.TAG_WEB, defaults.colorForTag(BookFormat.WEB))
+        assertEquals(DefaultColors.TAG_SINGLE, defaults.colorForTag(BookFormat.SINGLE))
+        assertEquals(WordsCardStyle.ORIGINAL, defaults.wordsCardStyle)
+        assertEquals(WordsCardStyle.INLINE, WordsCardStyle.fromName("INLINE"))
+        assertEquals(WordsCardStyle.ORIGINAL, WordsCardStyle.fromName("UNKNOWN"))
+    }
+}

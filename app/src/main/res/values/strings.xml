@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">ReadTrackerLite</string>
+    <string name="default_library_title">Библиотека</string>
+    <string name="cd_analytics">Аналитика</string>
+    <string name="cd_settings">Настройки</string>
+    <string name="cd_back">Назад</string>
+    <string name="cd_close">Закрыть</string>
+    <string name="cd_add_title">Добавить тайтл</string>
+    <string name="cd_edit_title">Редактировать</string>
+    <string name="cd_save">Сохранить</string>
+</resources>
