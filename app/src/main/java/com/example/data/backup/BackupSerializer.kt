@@ -259,7 +259,6 @@ object BackupSerializer {
                     is String -> CardStyle.fromName(raw)
                     is Number -> when (raw.toInt()) {
                         4, 24 -> CardStyle.MINIMAL
-                        5, 9, 10, 11 -> CardStyle.RING
                         8, 15, 16 -> CardStyle.NUMBERS
                         else -> CardStyle.COMPACT
                     }

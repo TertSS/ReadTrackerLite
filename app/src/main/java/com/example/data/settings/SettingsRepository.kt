@@ -49,7 +49,6 @@ enum class StatsMode(val code: Int, val label: String, val subtitle: String) {
 enum class CardStyle(val label: String, val subtitle: String) {
     COMPACT("Компактный", "Полоса статуса слева, аккуратный блок"),
     MINIMAL("Минимал", "Плоская строка, точка статуса и разделитель"),
-    RING("Кольцо", "Кольцо прогресса слева, чипы статуса и формата"),
     NUMBERS("Цифры", "Крупное число слов справа и полоса прогресса");
 
     companion object {

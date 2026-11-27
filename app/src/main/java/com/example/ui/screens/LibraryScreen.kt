@@ -58,7 +58,6 @@ import com.example.ui.components.AppHeaderBar
 import com.example.ui.components.BookCardCompact
 import com.example.ui.components.BookCardMinimal
 import com.example.ui.components.BookCardNumbers
-import com.example.ui.components.BookCardRing
 import com.example.ui.components.BoxedIconButton
 import com.example.ui.components.UnderlineStatusTabs
 import com.example.ui.theme.LocalAppDesign
@@ -253,15 +252,6 @@ fun LibraryScreen(
                                     onLongClick = { pendingDelete = book },
                                 )
                                 CardStyle.MINIMAL -> BookCardMinimal(
-                                    book = book,
-                                    showStatusLabel = settings.showStatusLabel,
-                                    showCardArrow = settings.showCardArrow,
-                                    singleLineTitle = settings.singleLineTitle,
-                                    cardScale = settings.cardScale,
-                                    onClick = { onOpenBook(book.id) },
-                                    onLongClick = { pendingDelete = book },
-                                )
-                                CardStyle.RING -> BookCardRing(
                                     book = book,
                                     showStatusLabel = settings.showStatusLabel,
                                     showCardArrow = settings.showCardArrow,

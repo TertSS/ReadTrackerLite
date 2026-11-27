@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -76,10 +75,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -1272,70 +1268,6 @@ private fun CardStyleMiniPreview(
             }
         }
 
-        CardStyle.RING -> {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                Canvas(modifier = Modifier.size(16.dp)) {
-                    val strokePx = 2.4.dp.toPx()
-                    val inset = strokePx / 2f
-                    val arcSize = size.copy(
-                        width = size.width - strokePx,
-                        height = size.height - strokePx,
-                    )
-                    drawArc(
-                        color = lineColor.copy(alpha = 0.45f),
-                        startAngle = 0f,
-                        sweepAngle = 360f,
-                        useCenter = false,
-                        topLeft = Offset(inset, inset),
-                        size = arcSize,
-                        style = Stroke(width = strokePx),
-                    )
-                    drawArc(
-                        color = accentColor,
-                        startAngle = -90f,
-                        sweepAngle = 235f,
-                        useCenter = false,
-                        topLeft = Offset(inset, inset),
-                        size = arcSize,
-                        style = Stroke(width = strokePx, cap = StrokeCap.Round),
-                    )
-                }
-                Spacer(modifier = Modifier.width(4.dp))
-                Column(
-                    verticalArrangement = Arrangement.Center,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(4.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(lineColor),
-                    )
-                    Spacer(modifier = Modifier.height(3.5.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Box(
-                            modifier = Modifier
-                                .width(8.dp)
-                                .height(3.5.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(accentColor.copy(alpha = 0.65f)),
-                        )
-                        Box(
-                            modifier = Modifier
-                                .width(7.dp)
-                                .height(3.5.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(lineColor),
-                        )
-                    }
-                }
-            }
-        }
-
         CardStyle.NUMBERS -> {
             Column(
                 verticalArrangement = Arrangement.SpaceBetween,
@@ -1373,14 +1305,27 @@ private fun CardStyleMiniPreview(
                                 .background(lineColor),
                         )
                     }
-                    Spacer(modifier = Modifier.width(3.dp))
-                    Box(
-                        modifier = Modifier
-                            .width(12.dp)
-                            .height(13.dp)
-                            .clip(RoundedCornerShape(3.dp))
-                            .background(accentColor.copy(alpha = 0.35f)),
-                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(10.dp)
+                                .height(5.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(accentColor),
+                        )
+                        Spacer(modifier = Modifier.height(2.5.dp))
+                        Box(
+                            modifier = Modifier
+                                .width(8.dp)
+                                .height(3.dp)
+                                .clip(RoundedCornerShape(1.5.dp))
+                                .background(lineColor),
+                        )
+                    }
                 }
                 Box(
                     modifier = Modifier

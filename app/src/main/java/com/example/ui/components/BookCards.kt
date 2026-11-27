@@ -1,6 +1,5 @@
 package com.example.ui.components
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,12 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.AutoStories
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Layers
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -40,9 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -58,7 +49,6 @@ import com.example.data.model.BookItem
 import com.example.data.model.BookStatus
 import com.example.ui.theme.LocalAppDesign
 import com.example.ui.theme.NumberTextStyle
-import kotlin.math.roundToInt
 
 @Composable
 fun FormatBadge(
@@ -81,34 +71,6 @@ fun FormatBadge(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(
                 fontSize = (10f * scale).sp,
-                fontWeight = FontWeight.Bold,
-            ),
-            color = color,
-            maxLines = 1,
-        )
-    }
-}
-
-@Composable
-private fun StatusChip(
-    label: String,
-    color: Color,
-    scale: Float,
-) {
-    val shape = RoundedCornerShape((5f * scale).dp)
-    Box(
-        modifier = Modifier
-            .clip(shape)
-            .background(color.copy(alpha = 0.14f))
-            .padding(
-                horizontal = (6.5f * scale).dp,
-                vertical = (2f * scale).dp,
-            ),
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = (10.5f * scale).sp,
                 fontWeight = FontWeight.Bold,
             ),
             color = color,
@@ -414,170 +376,6 @@ fun BookCardMinimal(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
-@Composable
-fun BookCardRing(
-    book: BookItem,
-    showStatusLabel: Boolean,
-    showCardArrow: Boolean = true,
-    singleLineTitle: Boolean = false,
-    cardScale: Float = 1.0f,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val design = LocalAppDesign.current
-    val statusColor = design.statusColor(book.status)
-    val tagColor = design.tagColor(book.format)
-    val shape = RoundedCornerShape(design.cardRadius)
-    val explicitProgress = remember(book) { book.progressFraction() }
-    val ringFraction = explicitProgress ?: if (book.status == BookStatus.COMPLETED) 1f else 0f
-    val metricParts = remember(book) { buildCompactMetricsLine(book) }
-    val cardBg = remember(statusColor, design.cardColor) {
-        statusColor.copy(alpha = 0.06f).compositeOver(design.cardColor)
-    }
-    val borderColor = remember(statusColor) { statusColor.copy(alpha = 0.22f) }
-    val ringSize = (46f * cardScale).dp
-
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = (3.5f * cardScale).dp)
-            .testTag("book_card_${book.id}")
-            .clip(shape)
-            .background(cardBg)
-            .border(0.8.dp, borderColor, shape)
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick,
-            )
-            .padding((12f * cardScale).dp),
-    ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.size(ringSize),
-        ) {
-            Canvas(modifier = Modifier.matchParentSize()) {
-                val strokePx = (3.8f * cardScale).dp.toPx()
-                val inset = strokePx / 2f
-                val arcSize = size.copy(
-                    width = size.width - strokePx,
-                    height = size.height - strokePx,
-                )
-                drawArc(
-                    color = statusColor.copy(alpha = 0.16f),
-                    startAngle = 0f,
-                    sweepAngle = 360f,
-                    useCenter = false,
-                    topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
-                    size = arcSize,
-                    style = Stroke(width = strokePx),
-                )
-                if (ringFraction > 0f) {
-                    drawArc(
-                        color = statusColor,
-                        startAngle = -90f,
-                        sweepAngle = 360f * ringFraction,
-                        useCenter = false,
-                        topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
-                        size = arcSize,
-                        style = Stroke(width = strokePx, cap = StrokeCap.Round),
-                    )
-                }
-            }
-            if (explicitProgress != null) {
-                Text(
-                    text = "${(ringFraction * 100f).roundToInt()}%",
-                    style = NumberTextStyle.copy(
-                        fontSize = (10.5f * cardScale).sp,
-                        fontWeight = FontWeight.ExtraBold,
-                    ),
-                    color = design.foregroundColor,
-                    maxLines = 1,
-                )
-            } else {
-                val statusIcon = when (book.status) {
-                    BookStatus.PLANNED -> Icons.Rounded.Schedule
-                    BookStatus.READING -> Icons.Rounded.AutoStories
-                    BookStatus.PAUSED -> Icons.Rounded.Pause
-                    BookStatus.COMPLETED -> Icons.Rounded.Check
-                    BookStatus.DROPPED -> Icons.Rounded.Close
-                }
-                Icon(
-                    imageVector = statusIcon,
-                    contentDescription = null,
-                    tint = statusColor,
-                    modifier = Modifier.size((18f * cardScale).dp),
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.width((12f * cardScale).dp))
-
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = book.title,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontSize = (14f * cardScale).sp,
-                    lineHeight = (18f * cardScale).sp,
-                    fontWeight = FontWeight.Bold,
-                ),
-                color = design.foregroundColor,
-                maxLines = if (singleLineTitle) 1 else 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(modifier = Modifier.height((5f * cardScale).dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy((5f * cardScale).dp),
-                verticalArrangement = Arrangement.spacedBy((4f * cardScale).dp),
-            ) {
-                if (showStatusLabel) {
-                    StatusChip(
-                        label = book.status.label,
-                        color = statusColor,
-                        scale = cardScale,
-                    )
-                }
-                FormatBadge(
-                    label = book.format.badgeLabel,
-                    color = tagColor,
-                    scale = cardScale,
-                )
-                if (book.isOngoing) {
-                    FormatBadge(
-                        label = "Онг.",
-                        color = design.accent,
-                        scale = cardScale,
-                    )
-                }
-            }
-            if (metricParts.isNotEmpty()) {
-                Spacer(modifier = Modifier.height((5f * cardScale).dp))
-                Text(
-                    text = metricParts,
-                    style = NumberTextStyle.copy(
-                        fontSize = (11f * cardScale).sp,
-                        fontWeight = FontWeight.Normal,
-                    ),
-                    color = design.mutedTextColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-
-        if (showCardArrow) {
-            Spacer(modifier = Modifier.width((4f * cardScale).dp))
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = null,
-                tint = design.mutedTextColor.copy(alpha = 0.7f),
-                modifier = Modifier.size((18f * cardScale).dp),
-            )
-        }
-    }
-}
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -625,13 +423,13 @@ fun BookCardNumbers(
                 onLongClick = onLongClick,
             ),
     ) {
-        Row(
+            Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
                     start = (12f * cardScale).dp,
-                    end = (10f * cardScale).dp,
+                    end = (if (showCardArrow) 10f else 14f).let { (it * cardScale).dp },
                     top = (11f * cardScale).dp,
                     bottom = (11f * cardScale).dp,
                 ),
@@ -694,21 +492,14 @@ fun BookCardNumbers(
 
             Column(
                 horizontalAlignment = Alignment.End,
-                modifier = Modifier
-                    .widthIn(min = (68f * cardScale).dp, max = (112f * cardScale).dp)
-                    .clip(RoundedCornerShape((design.smallRadius.value * cardScale).dp))
-                    .background(design.accent.copy(alpha = 0.11f))
-                    .padding(
-                        horizontal = (9f * cardScale).dp,
-                        vertical = (6f * cardScale).dp,
-                    ),
+                modifier = Modifier.widthIn(min = (56f * cardScale).dp, max = (112f * cardScale).dp),
             ) {
                 Text(
                     text = wordsFormatted,
                     style = NumberTextStyle.copy(
-                        fontSize = (15.5f * cardScale).sp,
+                        fontSize = (17f * cardScale).sp,
                         fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = (-0.3).sp,
+                        letterSpacing = (-0.4).sp,
                     ),
                     color = design.accent,
                     maxLines = 1,
@@ -717,7 +508,7 @@ fun BookCardNumbers(
                 Text(
                     text = if (secondaryStat.isNotEmpty()) secondaryStat else "слов",
                     style = NumberTextStyle.copy(
-                        fontSize = (10f * cardScale).sp,
+                        fontSize = (10.5f * cardScale).sp,
                         fontWeight = FontWeight.Medium,
                     ),
                     color = design.mutedTextColor,
@@ -728,7 +519,7 @@ fun BookCardNumbers(
             }
 
             if (showCardArrow) {
-                Spacer(modifier = Modifier.width((4f * cardScale).dp))
+                Spacer(modifier = Modifier.width((6f * cardScale).dp))
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                     contentDescription = null,
