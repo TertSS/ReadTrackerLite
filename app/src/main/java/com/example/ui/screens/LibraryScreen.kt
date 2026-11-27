@@ -1,5 +1,11 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +22,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.PagerSnapDistance
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -25,7 +33,6 @@ import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -42,6 +49,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -58,9 +66,15 @@ import com.example.ui.components.BookCardCompact
 import com.example.ui.components.BookCardMinimal
 import com.example.ui.components.BookCardNumbers
 import com.example.ui.components.BoxedIconButton
+import com.example.ui.components.PhysicsVerticalOverscrollContainer
 import com.example.ui.components.UnderlineStatusTabs
+import com.example.ui.components.springPressScale
 import com.example.ui.theme.LocalAppDesign
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+private val TabSlideEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
 @Composable
 fun LibraryScreen(
@@ -99,10 +113,42 @@ fun LibraryScreen(
     }
 
     LaunchedEffect(selectedTab) {
-        if (pagerState.currentPage != selectedTab.ordinal &&
-            pagerState.targetPage != selectedTab.ordinal
+        val targetPage = selectedTab.ordinal
+        if (pagerState.currentPage != targetPage ||
+            abs(pagerState.currentPageOffsetFraction) > 0.001f
         ) {
-            pagerState.animateScrollToPage(selectedTab.ordinal)
+            if (!settings.smoothPhysics) {
+                pagerState.scrollToPage(targetPage)
+            } else {
+                val pageSizePx = pagerState.layoutInfo.pageSize + pagerState.layoutInfo.pageSpacing
+                if (pageSizePx > 0) {
+                    val currentPos = pagerState.currentPage + pagerState.currentPageOffsetFraction
+                    val deltaPages = targetPage - currentPos
+                    if (abs(deltaPages) > 0.001f) {
+                        val duration = (280 + 40 * abs(deltaPages).roundToInt()).coerceIn(300, 440)
+                        pagerState.animateScrollBy(
+                            value = deltaPages * pageSizePx,
+                            animationSpec = tween(
+                                durationMillis = duration,
+                                easing = TabSlideEasing,
+                            ),
+                        )
+                    }
+                    if (pagerState.currentPage != targetPage ||
+                        abs(pagerState.currentPageOffsetFraction) > 0.001f
+                    ) {
+                        pagerState.scrollToPage(targetPage)
+                    }
+                } else {
+                    pagerState.animateScrollToPage(
+                        page = targetPage,
+                        animationSpec = tween(
+                            durationMillis = 340,
+                            easing = TabSlideEasing,
+                        ),
+                    )
+                }
+            }
         }
     }
 
@@ -135,6 +181,7 @@ fun LibraryScreen(
                     selectedTab = selectedTab,
                     onSelectTab = onSelectTab,
                     dividerPosition = settings.statusDividerPosition,
+                    smoothPhysics = settings.smoothPhysics,
                     pagerPositionProvider = {
                         pagerState.currentPage + pagerState.currentPageOffsetFraction
                     },
@@ -142,19 +189,20 @@ fun LibraryScreen(
             }
         },
         floatingActionButton = {
+            val fabInteractionSource = remember { MutableInteractionSource() }
             FloatingActionButton(
                 onClick = onAddBook,
+                interactionSource = fabInteractionSource,
                 containerColor = design.accent,
                 contentColor = Color.White,
-                elevation = FloatingActionButtonDefaults.elevation(
-                    defaultElevation = 0.dp,
-                    pressedElevation = 0.dp,
-                    focusedElevation = 0.dp,
-                    hoveredElevation = 0.dp,
-                ),
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .navigationBarsPadding()
+                    .springPressScale(
+                        interactionSource = fabInteractionSource,
+                        enabled = settings.smoothPhysics,
+                        pressedScale = 0.92f,
+                    )
                     .testTag("add_book_fab"),
             ) {
                 Icon(
@@ -164,9 +212,22 @@ fun LibraryScreen(
             }
         },
     ) { innerPadding ->
+        val flingBehavior = if (settings.smoothPhysics) {
+            PagerDefaults.flingBehavior(
+                state = pagerState,
+                pagerSnapDistance = PagerSnapDistance.atMost(1),
+                snapAnimationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = 240f,
+                ),
+            )
+        } else {
+            PagerDefaults.flingBehavior(state = pagerState)
+        }
         HorizontalPager(
             state = pagerState,
-            beyondViewportPageCount = 1,
+            beyondViewportPageCount = (tabs.size - 1).coerceAtLeast(1),
+            flingBehavior = flingBehavior,
             key = { tabs[it].name },
             modifier = Modifier
                 .fillMaxSize()
@@ -178,7 +239,24 @@ fun LibraryScreen(
 
             Box(
                 contentAlignment = Alignment.TopCenter,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        if (settings.smoothPhysics) {
+                            val pageOffset = abs(
+                                (pagerState.currentPage - pageIndex) +
+                                    pagerState.currentPageOffsetFraction,
+                            ).coerceIn(0f, 1f)
+                            alpha = 1f - 0.30f * pageOffset
+                            val scale = 1f - 0.02f * pageOffset
+                            scaleX = scale
+                            scaleY = scale
+                        } else {
+                            alpha = 1f
+                            scaleX = 1f
+                            scaleY = 1f
+                        }
+                    },
             ) {
                 if (pageBooks.isEmpty()) {
                     Column(
@@ -186,7 +264,7 @@ fun LibraryScreen(
                         verticalArrangement = Arrangement.Center,
                         modifier = Modifier
                             .fillMaxSize()
-                            .widthIn(max = 420.dp)
+                            .widthIn(max = 400.dp)
                             .padding(horizontal = 32.dp)
                             .navigationBarsPadding(),
                     ) {
@@ -212,11 +290,7 @@ fun LibraryScreen(
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = if (allBooks.isEmpty()) {
-                                "Нажмите +, чтобы пошагово добавить серию, веб-новеллу или одиночный том"
-                            } else {
-                                "Свайпните влево или вправо либо нажмите +, чтобы добавить тайтл"
-                            },
+                            text = "Нажмите +, чтобы добавить новую серию, веб-новеллу или отдельный том",
                             style = MaterialTheme.typography.bodySmall,
                             color = design.mutedTextColor,
                             textAlign = TextAlign.Center,
@@ -224,47 +298,72 @@ fun LibraryScreen(
                     }
                 } else {
                     val listState = rememberLazyListState()
-                    LazyColumn(
-                        state = listState,
-                        contentPadding = PaddingValues(top = 6.dp, bottom = 96.dp),
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .widthIn(max = 680.dp)
-                            .navigationBarsPadding(),
+                    PhysicsVerticalOverscrollContainer(
+                        enabled = settings.smoothPhysics,
+                        modifier = Modifier.fillMaxSize(),
                     ) {
-                        items(
-                            items = pageBooks,
-                            key = { it.id },
-                            contentType = { settings.cardStyle },
-                        ) { book ->
-                            when (settings.cardStyle) {
-                                CardStyle.COMPACT -> BookCardCompact(
-                                    book = book,
-                                    showStatusLabel = settings.showStatusLabel,
-                                    showCardArrow = settings.showCardArrow,
-                                    singleLineTitle = settings.singleLineTitle,
-                                    cardScale = settings.cardScale,
-                                    onClick = { onOpenBook(book.id) },
-                                    onLongClick = { pendingDelete = book },
-                                )
-                                CardStyle.MINIMAL -> BookCardMinimal(
-                                    book = book,
-                                    showStatusLabel = settings.showStatusLabel,
-                                    showCardArrow = settings.showCardArrow,
-                                    singleLineTitle = settings.singleLineTitle,
-                                    cardScale = settings.cardScale,
-                                    onClick = { onOpenBook(book.id) },
-                                    onLongClick = { pendingDelete = book },
-                                )
-                                CardStyle.NUMBERS -> BookCardNumbers(
-                                    book = book,
-                                    showStatusLabel = settings.showStatusLabel,
-                                    showCardArrow = settings.showCardArrow,
-                                    singleLineTitle = settings.singleLineTitle,
-                                    cardScale = settings.cardScale,
-                                    onClick = { onOpenBook(book.id) },
-                                    onLongClick = { pendingDelete = book },
-                                )
+                        Box(
+                            contentAlignment = Alignment.TopCenter,
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            LazyColumn(
+                                state = listState,
+                                contentPadding = PaddingValues(top = 6.dp, bottom = 96.dp),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .widthIn(max = 680.dp)
+                                    .navigationBarsPadding(),
+                            ) {
+                                items(
+                                    items = pageBooks,
+                                    key = { it.id },
+                                    contentType = { settings.cardStyle },
+                                ) { book ->
+                                    val itemMod = if (settings.smoothPhysics) {
+                                        Modifier.animateItem(
+                                            fadeInSpec = spring(stiffness = 450f),
+                                            placementSpec = spring(
+                                                dampingRatio = 0.82f,
+                                                stiffness = 420f,
+                                            ),
+                                            fadeOutSpec = spring(stiffness = 450f),
+                                        )
+                                    } else {
+                                        Modifier
+                                    }
+                                    when (settings.cardStyle) {
+                                        CardStyle.COMPACT -> BookCardCompact(
+                                            book = book,
+                                            showStatusLabel = settings.showStatusLabel,
+                                            showCardArrow = settings.showCardArrow,
+                                            singleLineTitle = settings.singleLineTitle,
+                                            cardScale = settings.cardScale,
+                                            onClick = { onOpenBook(book.id) },
+                                            onLongClick = { pendingDelete = book },
+                                            modifier = itemMod,
+                                        )
+                                        CardStyle.MINIMAL -> BookCardMinimal(
+                                            book = book,
+                                            showStatusLabel = settings.showStatusLabel,
+                                            showCardArrow = settings.showCardArrow,
+                                            singleLineTitle = settings.singleLineTitle,
+                                            cardScale = settings.cardScale,
+                                            onClick = { onOpenBook(book.id) },
+                                            onLongClick = { pendingDelete = book },
+                                            modifier = itemMod,
+                                        )
+                                        CardStyle.NUMBERS -> BookCardNumbers(
+                                            book = book,
+                                            showStatusLabel = settings.showStatusLabel,
+                                            showCardArrow = settings.showCardArrow,
+                                            singleLineTitle = settings.singleLineTitle,
+                                            cardScale = settings.cardScale,
+                                            onClick = { onOpenBook(book.id) },
+                                            onLongClick = { pendingDelete = book },
+                                            modifier = itemMod,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

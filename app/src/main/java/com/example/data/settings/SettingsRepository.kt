@@ -48,7 +48,7 @@ enum class StatsMode(val code: Int, val label: String, val subtitle: String) {
 
 enum class CardStyle(val label: String, val subtitle: String) {
     COMPACT("Компактный", "Полоса статуса слева, аккуратный блок"),
-    MINIMAL("Минимал", "Плоская строка, точка статуса и разделитель"),
+    MINIMAL("Минимал", "Без лишних деталей: точка статуса и строка данных"),
     NUMBERS("Цифры", "Крупное число слов справа и компактная строка");
 
     companion object {
@@ -150,6 +150,7 @@ data class AppSettings(
     val libraryTitleScale: Float = 1.0f,
     val statusDividerPosition: StatusDividerPosition = StatusDividerPosition.BOTTOM,
     val centerAppBarTitle: Boolean = false,
+    val smoothPhysics: Boolean = true,
     val customLibraryTitle: String = "",
     val analyticsSections: List<AnalyticsSectionId> = AnalyticsSectionId.defaultOrder,
     val formatCompactHideIcons: Boolean = false,
@@ -244,6 +245,7 @@ class SettingsRepository(private val context: Context) {
         val LIBRARY_TITLE_SCALE = floatPreferencesKey("library_title_scale")
         val STATUS_DIVIDER_POSITION = stringPreferencesKey("status_divider_position")
         val CENTER_APPBAR_TITLE = booleanPreferencesKey("center_appbar_title")
+        val SMOOTH_PHYSICS = booleanPreferencesKey("smooth_physics")
         val CUSTOM_LIBRARY_TITLE = stringPreferencesKey("custom_library_title")
         val ANALYTICS_SECTIONS = stringPreferencesKey("analytics_sections")
         val FMT_HIDE_ICONS = booleanPreferencesKey("fmt_hide_icons")
@@ -313,6 +315,7 @@ class SettingsRepository(private val context: Context) {
             libraryTitleScale = AppSettings.clampLibraryTitleScale(prefs[Keys.LIBRARY_TITLE_SCALE] ?: 1.0f),
             statusDividerPosition = StatusDividerPosition.fromName(prefs[Keys.STATUS_DIVIDER_POSITION]),
             centerAppBarTitle = prefs[Keys.CENTER_APPBAR_TITLE] ?: false,
+            smoothPhysics = prefs[Keys.SMOOTH_PHYSICS] ?: true,
             customLibraryTitle = prefs[Keys.CUSTOM_LIBRARY_TITLE] ?: "",
             analyticsSections = parsedSections,
             formatCompactHideIcons = prefs[Keys.FMT_HIDE_ICONS] ?: false,
@@ -381,6 +384,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun updateCenterAppBarTitle(center: Boolean) {
         context.settingsDataStore.edit { it[Keys.CENTER_APPBAR_TITLE] = center }
+    }
+
+    suspend fun updateSmoothPhysics(enabled: Boolean) {
+        context.settingsDataStore.edit { it[Keys.SMOOTH_PHYSICS] = enabled }
     }
 
     suspend fun updateCustomLibraryTitle(title: String) {
@@ -485,6 +492,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.LIBRARY_TITLE_SCALE] = AppSettings.clampLibraryTitleScale(settings.libraryTitleScale)
             prefs[Keys.STATUS_DIVIDER_POSITION] = settings.statusDividerPosition.name
             prefs[Keys.CENTER_APPBAR_TITLE] = settings.centerAppBarTitle
+            prefs[Keys.SMOOTH_PHYSICS] = settings.smoothPhysics
             prefs[Keys.CUSTOM_LIBRARY_TITLE] = settings.customLibraryTitle.trim()
 
             val arr = JSONArray()

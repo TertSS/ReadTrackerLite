@@ -4,9 +4,13 @@ import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -99,9 +103,11 @@ import com.example.data.settings.WordsCardStyle
 import com.example.ui.MainViewModel
 import com.example.ui.components.AppHeaderBar
 import com.example.ui.components.BoxedIconButton
+import com.example.ui.components.PhysicsVerticalOverscrollContainer
 import com.example.ui.components.SectionLabel
 import com.example.ui.components.StyledCardContainer
 import com.example.ui.components.fmtNum
+import com.example.ui.components.springPressScale
 import com.example.ui.theme.LocalAppDesign
 import com.example.ui.theme.NumberTextStyle
 import com.example.ui.theme.PresetColorSwatches
@@ -221,21 +227,25 @@ fun SettingsScreen(
             )
         },
     ) { innerPadding ->
-        Box(
-            contentAlignment = Alignment.TopCenter,
+        PhysicsVerticalOverscrollContainer(
+            enabled = settings.smoothPhysics,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
-            LazyColumn(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(design.sectionGap),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .widthIn(max = 640.dp)
-                    .navigationBarsPadding()
-                    .imePadding(),
+            Box(
+                contentAlignment = Alignment.TopCenter,
+                modifier = Modifier.fillMaxSize(),
             ) {
+                LazyColumn(
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(design.sectionGap),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = 640.dp)
+                        .navigationBarsPadding()
+                        .imePadding(),
+                ) {
                 // 1. Themes (AMOLED / Dark / Light)
                 item(key = "theme") {
                     Column {
@@ -297,7 +307,27 @@ fun SettingsScreen(
                     }
                 }
 
-                // 4. Header & Cards
+                // 4. Physics & Smoothness
+                item(key = "smooth_physics") {
+                    Column {
+                        SectionLabel("Физика и плавность")
+                        StyledCardContainer {
+                            SwitchRow(
+                                title = "Плавная физика интерфейса",
+                                subtitle = if (settings.smoothPhysics) {
+                                    "Пружинная прокрутка, переходы и отклик в библиотеке, настройках и аналитике"
+                                } else {
+                                    "Стандартные быстрые переходы без пружин"
+                                },
+                                checked = settings.smoothPhysics,
+                                onCheckedChange = viewModel::setSmoothPhysics,
+                                testTag = "switch_smooth_physics",
+                            )
+                        }
+                    }
+                }
+
+                // 5. Header & Cards
                 item(key = "header_and_cards") {
                     Column {
                         SectionLabel("Шапка и карточки")
@@ -530,7 +560,17 @@ fun SettingsScreen(
                 // 8. Compact Format Detail Settings
                 if (settings.analyticsSections.contains(AnalyticsSectionId.FORMAT_DETAIL)) {
                     item(key = "format_compact") {
-                        Column {
+                        Column(
+                            modifier = if (settings.smoothPhysics) {
+                                Modifier.animateItem(
+                                    fadeInSpec = spring(stiffness = 450f),
+                                    placementSpec = spring(dampingRatio = 0.82f, stiffness = 420f),
+                                    fadeOutSpec = spring(stiffness = 450f),
+                                )
+                            } else {
+                                Modifier
+                            },
+                        ) {
                             SectionLabel("Настройки блока «По форматам · Компакт»")
                             StyledCardContainer {
                                 Column {
@@ -664,6 +704,7 @@ fun SettingsScreen(
                     }
                 }
             }
+        }
         }
     }
 
@@ -1106,15 +1147,36 @@ private fun CardStyleOptionTile(
     testTag: String,
 ) {
     val design = LocalAppDesign.current
+    val smooth = design.settings.smoothPhysics
     val lineColor = design.foregroundColor.copy(alpha = if (design.isDark) 0.24f else 0.22f)
     val accentColor = if (selected) design.accent else design.mutedTextColor.copy(alpha = 0.7f)
+    val interactionSource = remember { MutableInteractionSource() }
+    val previewBg by animateColorAsState(
+        targetValue = if (selected) design.accent.copy(alpha = 0.08f) else design.boxButtonColor,
+        animationSpec = if (smooth) spring(stiffness = 500f) else snap(),
+        label = "card_style_bg",
+    )
+    val previewBorder by animateColorAsState(
+        targetValue = if (selected) design.accent.copy(alpha = 0.7f) else lineColor,
+        animationSpec = if (smooth) spring(stiffness = 500f) else snap(),
+        label = "card_style_border",
+    )
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
             .testTag(testTag)
-            .clickable(onClick = onClick)
+            .springPressScale(
+                interactionSource = interactionSource,
+                enabled = smooth,
+                pressedScale = 0.985f,
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                onClick = onClick,
+            )
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Box(
@@ -1123,12 +1185,10 @@ private fun CardStyleOptionTile(
                 .width(50.dp)
                 .height(38.dp)
                 .clip(RoundedCornerShape(design.smallRadius))
-                .background(
-                    if (selected) design.accent.copy(alpha = 0.08f) else design.boxButtonColor,
-                )
+                .background(previewBg)
                 .border(
-                    width = if (selected) 1.2.dp else 0.8.dp,
-                    color = if (selected) design.accent.copy(alpha = 0.65f) else lineColor,
+                    width = if (selected) 1.5.dp else 0.8.dp,
+                    color = previewBorder,
                     shape = RoundedCornerShape(design.smallRadius),
                 )
                 .padding(5.dp),
@@ -1236,35 +1296,40 @@ private fun CardStyleMiniPreview(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(5.dp)
-                            .clip(CircleShape)
-                            .background(accentColor),
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Box(
-                        modifier = Modifier
                             .weight(1f)
                             .height(4.dp)
                             .clip(RoundedCornerShape(2.dp))
                             .background(lineColor),
                     )
+                    Spacer(modifier = Modifier.width(3.dp))
+                    Box(
+                        modifier = Modifier
+                            .width(8.dp)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(accentColor.copy(alpha = 0.55f)),
+                    )
                 }
-                Spacer(modifier = Modifier.height(3.5.dp))
-                Box(
-                    modifier = Modifier
-                        .padding(start = 9.dp)
-                        .width(16.dp)
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(lineColor),
-                )
                 Spacer(modifier = Modifier.height(4.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(lineColor.copy(alpha = 0.55f)),
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(4.5.dp)
+                            .clip(CircleShape)
+                            .background(accentColor),
+                    )
+                    Spacer(modifier = Modifier.width(3.5.dp))
+                    Box(
+                        modifier = Modifier
+                            .width(20.dp)
+                            .height(3.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(lineColor),
+                    )
+                }
             }
         }
 
@@ -1346,12 +1411,22 @@ private fun RadioOptionRow(
     testTag: String? = null,
 ) {
     val design = LocalAppDesign.current
+    val interactionSource = remember { MutableInteractionSource() }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
             .let { if (testTag != null) it.testTag(testTag) else it }
-            .clickable(onClick = onClick)
+            .springPressScale(
+                interactionSource = interactionSource,
+                enabled = design.settings.smoothPhysics,
+                pressedScale = 0.986f,
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                onClick = onClick,
+            )
             .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
         RadioButton(
@@ -1500,11 +1575,21 @@ private fun SwitchRow(
     testTag: String? = null,
 ) {
     val design = LocalAppDesign.current
+    val interactionSource = remember { MutableInteractionSource() }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onCheckedChange(!checked) }
+            .springPressScale(
+                interactionSource = interactionSource,
+                enabled = design.settings.smoothPhysics,
+                pressedScale = 0.986f,
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                onClick = { onCheckedChange(!checked) },
+            )
             .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -1542,12 +1627,22 @@ private fun ActionRow(
     testTag: String? = null,
 ) {
     val design = LocalAppDesign.current
+    val interactionSource = remember { MutableInteractionSource() }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
             .let { if (testTag != null) it.testTag(testTag) else it }
-            .clickable(onClick = onClick)
+            .springPressScale(
+                interactionSource = interactionSource,
+                enabled = design.settings.smoothPhysics,
+                pressedScale = 0.986f,
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                onClick = onClick,
+            )
             .padding(horizontal = 16.dp, vertical = 13.dp),
     ) {
         if (icon != null) {

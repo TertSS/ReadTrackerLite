@@ -421,7 +421,6 @@ fun AddEditBookScreen(
                             contentColor = Color.White,
                         ),
                         shape = RoundedCornerShape(design.cardRadius),
-                        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .widthIn(max = 560.dp)
@@ -744,43 +743,39 @@ private fun StepIndicatorBar(
     onStepClick: (Int) -> Unit,
 ) {
     val design = LocalAppDesign.current
-    Column(
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier
             .fillMaxWidth()
             .background(design.backgroundColor)
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            stepTitles.forEachIndexed { idx, label ->
-                val active = idx <= currentStep
-                val current = idx == currentStep
-                Column(
+        stepTitles.forEachIndexed { idx, label ->
+            val active = idx <= currentStep
+            val current = idx == currentStep
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable { onStepClick(idx) }
+                    .padding(vertical = 2.dp),
+            ) {
+                Box(
                     modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable { onStepClick(idx) }
-                        .padding(vertical = 4.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(3.5.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(if (active) design.accent else design.dividerColor),
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "${idx + 1}. $label",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontSize = 11.5.sp,
-                            fontWeight = if (current) FontWeight.ExtraBold else FontWeight.SemiBold,
-                        ),
-                        color = if (current) design.foregroundColor else design.mutedTextColor,
-                    )
-                }
+                        .fillMaxWidth()
+                        .height(3.5.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(if (active) design.accent else design.dividerColor),
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "${idx + 1}. $label",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontSize = 12.sp,
+                        fontWeight = if (current) FontWeight.Bold else FontWeight.Medium,
+                    ),
+                    color = if (current) design.foregroundColor else design.mutedTextColor,
+                )
             }
         }
     }
@@ -1045,7 +1040,7 @@ private fun StepReadingDataSection(
                                 text = "${fmtNum(totalChWords)} сл. · $uniqueChaps гл.",
                                 style = NumberTextStyle.copy(
                                     fontSize = 16.sp,
-                                    fontWeight = FontWeight.ExtraBold,
+                                    fontWeight = FontWeight.Bold,
                                 ),
                                 color = design.tagColor(BookFormat.WEB),
                             )
@@ -1341,7 +1336,7 @@ private fun StepReadingDataSection(
                                 text = "${fmtNum(sumWords)} сл. · ${volumeRows.size} т.",
                                 style = NumberTextStyle.copy(
                                     fontSize = 16.sp,
-                                    fontWeight = FontWeight.ExtraBold,
+                                    fontWeight = FontWeight.Bold,
                                 ),
                                 color = design.tagColor(format),
                             )

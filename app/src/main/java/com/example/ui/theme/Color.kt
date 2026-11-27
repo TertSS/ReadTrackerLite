@@ -2,7 +2,7 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Original ReadTracker palette tokens
+// Default ReadTracker semantic palette tokens
 val RtAccent = Color(0xFFFF9F0A)
 val RtPlanned = Color(0xFF60A5FA)
 val RtReading = Color(0xFF34D399)
@@ -18,7 +18,7 @@ val RtFormatSeries = Color(0xFFA78BFA)
 val RtFormatWeb = Color(0xFF8297E8)
 val RtFormatSingle = Color(0xFF8FB7A0)
 
-// Theme backgrounds and cards
+// Surfaces per ThemeMode
 val AmoledBg = Color(0xFF000000)
 val AmoledCard = Color(0xFF141414)
 val AmoledTonalCard = Color(0xFF19191B)

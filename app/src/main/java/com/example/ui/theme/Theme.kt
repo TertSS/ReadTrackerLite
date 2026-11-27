@@ -58,7 +58,7 @@ val LocalAppDesign = staticCompositionLocalOf {
         accent = RtAccent,
         cardRadius = 12.dp,
         smallRadius = 8.dp,
-        borderWidth = 0.7.dp,
+        borderWidth = 0.dp,
         sectionGap = 20.dp,
     )
 }
@@ -90,11 +90,6 @@ fun ReadTrackerTheme(
         val boxFill = if (isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.04f)
         val accent = Color(settings.accentColor)
 
-        val cardRadius = 12.dp
-        val smallRadius = 8.dp
-        val borderWidth = if (isAmoled) 0.7.dp else 0.dp
-        val sectionGap = 20.dp
-
         AppDesignTokens(
             settings = settings,
             isDark = isDark,
@@ -106,10 +101,10 @@ fun ReadTrackerTheme(
             mutedTextColor = muted,
             foregroundColor = fg,
             accent = accent,
-            cardRadius = cardRadius,
-            smallRadius = smallRadius,
-            borderWidth = borderWidth,
-            sectionGap = sectionGap,
+            cardRadius = 12.dp,
+            smallRadius = 8.dp,
+            borderWidth = if (isAmoled) 0.7.dp else 0.dp,
+            sectionGap = 20.dp,
         )
     }
 
@@ -149,7 +144,7 @@ fun ReadTrackerTheme(
         Shapes(
             small = RoundedCornerShape(designTokens.smallRadius),
             medium = RoundedCornerShape(designTokens.cardRadius),
-            large = RoundedCornerShape(designTokens.cardRadius + 2.dp),
+            large = RoundedCornerShape(designTokens.cardRadius + 4.dp),
         )
     }
 

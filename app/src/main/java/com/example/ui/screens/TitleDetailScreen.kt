@@ -23,16 +23,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
-import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Flag
-import androidx.compose.material.icons.rounded.Layers
-import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -46,16 +40,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.model.BookFormat
 import com.example.data.model.BookItem
+import com.example.data.model.BookStatus
 import com.example.ui.components.AppHeaderBar
 import com.example.ui.components.BoxedIconButton
 import com.example.ui.components.StyledCardContainer
@@ -106,7 +99,7 @@ fun TitleDetailScreen(
                         BoxedIconButton(
                             icon = Icons.Rounded.DeleteOutline,
                             contentDescription = "Удалить",
-                            tint = design.statusColor(com.example.data.model.BookStatus.DROPPED),
+                            tint = design.statusColor(BookStatus.DROPPED),
                             onClick = { showDeleteConfirm = true },
                             testTag = "detail_delete_button",
                         )
@@ -136,17 +129,15 @@ fun TitleDetailScreen(
                 val statusColor = design.statusColor(book.status)
                 val tagColor = design.tagColor(book.format)
                 val volumeBreakdownColor = Color(design.settings.tagSeriesColor)
-                val chapterBreakdownColor = volumeBreakdownColor
 
                 val breakdownTiles: List<BreakdownTileEntry>
                 val breakdownTitle: String
                 val breakdownPerWord: String
-                val breakdownColor: Color
+                val breakdownColor: Color = volumeBreakdownColor
 
                 if (book.format == BookFormat.WEB && book.useDetailedChapters && book.chapterEntries.isNotEmpty()) {
                     breakdownTitle = "ПО ГЛАВАМ"
                     breakdownPerWord = "запись"
-                    breakdownColor = chapterBreakdownColor
                     breakdownTiles = book.chapterEntries.map { ch ->
                         BreakdownTileEntry(
                             title = ch.tileTitle(),
@@ -156,7 +147,6 @@ fun TitleDetailScreen(
                 } else if (book.format != BookFormat.WEB && book.useDetailedVolumes && book.volumeEntries.isNotEmpty()) {
                     breakdownTitle = "ПО ТОМАМ"
                     breakdownPerWord = "том"
-                    breakdownColor = volumeBreakdownColor
                     breakdownTiles = book.volumeEntries.map { v ->
                         BreakdownTileEntry(
                             title = "Том ${fmtVolumeNum(v.volumeNumber)}",
@@ -166,7 +156,6 @@ fun TitleDetailScreen(
                 } else {
                     breakdownTitle = ""
                     breakdownPerWord = ""
-                    breakdownColor = volumeBreakdownColor
                     breakdownTiles = emptyList()
                 }
 
@@ -177,9 +166,9 @@ fun TitleDetailScreen(
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp, vertical = 14.dp)
                         .navigationBarsPadding(),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp),
                 ) {
-                    // Header title block (Simple style)
+                    // Simple header: colored status dot + bold title
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth(),
@@ -195,17 +184,18 @@ fun TitleDetailScreen(
                             text = book.title,
                             style = MaterialTheme.typography.headlineMedium.copy(
                                 fontSize = 20.sp,
+                                lineHeight = 26.sp,
                                 fontWeight = FontWeight.ExtraBold,
                             ),
                             color = design.foregroundColor,
+                            modifier = Modifier.weight(1f),
                         )
                     }
 
-                    // Simple metadata card
+                    // Simple info card
                     StyledCardContainer {
                         Column {
                             SimpleInfoRow(
-                                icon = Icons.Rounded.Flag,
                                 label = "Статус",
                                 value = book.status.label,
                                 valueColor = statusColor,
@@ -216,9 +206,11 @@ fun TitleDetailScreen(
                                 modifier = Modifier.padding(horizontal = 16.dp),
                             )
                             SimpleInfoRow(
-                                icon = Icons.Rounded.AutoStories,
                                 label = "Формат",
-                                value = book.format.fullLabel + if (book.isOngoing) " · онгоинг" else "",
+                                value = buildString {
+                                    append(book.format.fullLabel)
+                                    if (book.isOngoing) append(" · онгоинг")
+                                },
                                 valueColor = tagColor,
                             )
                             HorizontalDivider(
@@ -227,30 +219,12 @@ fun TitleDetailScreen(
                                 modifier = Modifier.padding(horizontal = 16.dp),
                             )
                             SimpleInfoRow(
-                                icon = Icons.Rounded.TextFields,
                                 label = "Слова",
                                 value = fmtNum(book.effectiveWords),
+                                valueColor = design.foregroundColor,
+                                isNumber = true,
                             )
-                            if (book.format != BookFormat.WEB && book.countVolumes) {
-                                HorizontalDivider(
-                                    thickness = 0.7.dp,
-                                    color = design.dividerColor,
-                                    modifier = Modifier.padding(horizontal = 16.dp),
-                                )
-                                val volVal = buildString {
-                                    append(book.effectiveVolumes)
-                                    if (book.isOngoing) {
-                                        append(" / ?")
-                                    } else if (book.totalVolumes != null && book.totalVolumes > 0) {
-                                        append(" / ${book.totalVolumes}")
-                                    }
-                                }
-                                SimpleInfoRow(
-                                    icon = Icons.Rounded.Layers,
-                                    label = "Тома",
-                                    value = volVal,
-                                )
-                            }
+
                             if (book.format == BookFormat.WEB) {
                                 HorizontalDivider(
                                     thickness = 0.7.dp,
@@ -266,9 +240,30 @@ fun TitleDetailScreen(
                                     }
                                 }
                                 SimpleInfoRow(
-                                    icon = Icons.AutoMirrored.Rounded.FormatListBulleted,
                                     label = "Главы",
                                     value = chVal,
+                                    valueColor = design.foregroundColor,
+                                    isNumber = true,
+                                )
+                            } else if (book.countVolumes) {
+                                HorizontalDivider(
+                                    thickness = 0.7.dp,
+                                    color = design.dividerColor,
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                )
+                                val volVal = buildString {
+                                    append(book.effectiveVolumes)
+                                    if (book.isOngoing) {
+                                        append(" / ?")
+                                    } else if (book.totalVolumes != null && book.totalVolumes > 0) {
+                                        append(" / ${book.totalVolumes}")
+                                    }
+                                }
+                                SimpleInfoRow(
+                                    label = "Тома",
+                                    value = volVal,
+                                    valueColor = design.foregroundColor,
+                                    isNumber = true,
                                 )
                             }
                         }
@@ -316,7 +311,7 @@ fun TitleDetailScreen(
                 ) {
                     Text(
                         text = "Удалить",
-                        color = design.statusColor(com.example.data.model.BookStatus.DROPPED),
+                        color = design.statusColor(BookStatus.DROPPED),
                         fontWeight = FontWeight.Bold,
                     )
                 }
@@ -332,40 +327,32 @@ fun TitleDetailScreen(
 
 @Composable
 private fun SimpleInfoRow(
-    icon: ImageVector,
     label: String,
     value: String,
-    valueColor: Color? = null,
+    valueColor: Color,
+    isNumber: Boolean = false,
 ) {
     val design = LocalAppDesign.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 11.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = design.mutedTextColor,
-            modifier = Modifier.size(16.dp),
-        )
-        Spacer(modifier = Modifier.width(10.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
             color = design.mutedTextColor,
             modifier = Modifier.weight(1f),
         )
-        Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = value,
-            style = NumberTextStyle.copy(
-                fontSize = 13.5.sp,
-                fontWeight = FontWeight.Bold,
-            ),
-            color = valueColor ?: design.foregroundColor,
-            textAlign = TextAlign.End,
+            style = if (isNumber) {
+                NumberTextStyle.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            } else {
+                MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            },
+            color = valueColor,
         )
     }
 }
@@ -382,7 +369,7 @@ private fun TilesBreakdownCard(
     val total = entries.sumOf { it.words }
     val maxW = entries.maxOfOrNull { it.words } ?: 0
     val avg = if (entries.isEmpty()) 0 else (total / entries.size)
-    val tileShape = RoundedCornerShape(design.smallRadius)
+    val tileShape = RoundedCornerShape(design.smallRadius + 2.dp)
 
     StyledCardContainer {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -393,28 +380,21 @@ private fun TilesBreakdownCard(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.labelMedium.copy(
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.5.sp,
                         letterSpacing = 0.6.sp,
+                        fontWeight = FontWeight.ExtraBold,
                     ),
                     color = design.mutedTextColor,
                     modifier = Modifier.weight(1f),
                 )
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(color.copy(alpha = 0.14f))
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                ) {
-                    Text(
-                        text = entries.size.toString(),
-                        style = NumberTextStyle.copy(
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                        ),
-                        color = color,
-                    )
-                }
+                Text(
+                    text = entries.size.toString(),
+                    style = NumberTextStyle.copy(
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    color = color,
+                )
             }
             Spacer(modifier = Modifier.height(6.dp))
             Text(
@@ -449,17 +429,17 @@ private fun TilesBreakdownCard(
                             text = entry.title,
                             style = NumberTextStyle.copy(
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                             ),
-                            color = design.foregroundColor,
+                            color = design.mutedTextColor,
                             maxLines = 1,
                         )
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(5.dp))
                         Text(
                             text = if (entry.words > 0) fmtNum(entry.words) else "—",
                             style = NumberTextStyle.copy(
                                 fontSize = 15.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontWeight = FontWeight.Bold,
                             ),
                             color = if (entry.words > 0) design.foregroundColor else design.mutedTextColor,
                             maxLines = 1,

@@ -121,6 +121,7 @@ class ReadTrackerLogicTest {
         assertEquals(CardStyle.COMPACT, CardStyle.fromName("RING"))
         assertEquals(CardStyle.NUMBERS, CardStyle.fromName("NUMBERS"))
         assertEquals(true, defaults.showCardArrow)
+        assertEquals(true, defaults.smoothPhysics)
         assertEquals(false, defaults.singleLineTitle)
         assertEquals(1.0f, defaults.cardScale, 0.001f)
         assertEquals(1.0f, defaults.libraryTitleScale, 0.001f)

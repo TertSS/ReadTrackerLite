@@ -81,5 +81,5 @@ val AppTypography = Typography(
 
 val NumberTextStyle = TextStyle(
     fontFamily = FontFamily.Default,
+    fontFeatureSettings = "tnum",
 )
-

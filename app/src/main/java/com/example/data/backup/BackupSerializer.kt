@@ -193,6 +193,7 @@ object BackupSerializer {
         root.put("libraryTitleScale", s.libraryTitleScale.toDouble())
         root.put("statusDividerPosition", s.statusDividerPosition.name)
         root.put("centerAppBarTitle", s.centerAppBarTitle)
+        root.put("smoothPhysics", s.smoothPhysics)
         root.put("libTitleBook", s.customLibraryTitle)
         root.put(
             "statsSections",
@@ -335,6 +336,7 @@ object BackupSerializer {
             libraryTitleScale = libraryTitleScale,
             statusDividerPosition = statusDividerPosition,
             centerAppBarTitle = obj.optBoolean("centerAppBarTitle", current.centerAppBarTitle),
+            smoothPhysics = obj.optBoolean("smoothPhysics", current.smoothPhysics),
             customLibraryTitle = obj.optString("libTitleBook", current.customLibraryTitle).trim(),
             analyticsSections = sections,
             formatCompactHideIcons = obj.optBoolean("formatCompactHideIcons", current.formatCompactHideIcons),

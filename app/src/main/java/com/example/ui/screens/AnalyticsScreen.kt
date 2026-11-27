@@ -1,8 +1,12 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,11 +44,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -64,9 +75,11 @@ import com.example.data.settings.WordsCardStyle
 import com.example.ui.AnalyticsMetrics
 import com.example.ui.components.AppHeaderBar
 import com.example.ui.components.BoxedIconButton
+import com.example.ui.components.PhysicsVerticalOverscrollContainer
 import com.example.ui.components.SectionLabel
 import com.example.ui.components.StyledCardContainer
 import com.example.ui.components.fmtNum
+import com.example.ui.components.springPressScale
 import com.example.ui.theme.LocalAppDesign
 import com.example.ui.theme.NumberTextStyle
 import kotlin.math.roundToInt
@@ -106,22 +119,38 @@ fun AnalyticsScreen(
             )
         },
     ) { innerPadding ->
-        Box(
-            contentAlignment = Alignment.TopCenter,
+        PhysicsVerticalOverscrollContainer(
+            enabled = settings.smoothPhysics,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .widthIn(max = 640.dp)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 14.dp)
-                    .navigationBarsPadding(),
-                verticalArrangement = Arrangement.spacedBy(design.sectionGap),
+            Box(
+                contentAlignment = Alignment.TopCenter,
+                modifier = Modifier.fillMaxSize(),
             ) {
-                // Summary metrics row + words card
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = 640.dp)
+                        .verticalScroll(rememberScrollState())
+                        .then(
+                            if (settings.smoothPhysics) {
+                                Modifier.animateContentSize(
+                                    animationSpec = spring(
+                                        dampingRatio = 0.84f,
+                                        stiffness = 380f,
+                                    ),
+                                )
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .padding(horizontal = 16.dp, vertical = 14.dp)
+                        .navigationBarsPadding(),
+                    verticalArrangement = Arrangement.spacedBy(design.sectionGap),
+                ) {
+                // Summary Cards Grid (StatsMode) + Total Words Card
                 val showWebStats = settings.statsMode == StatsMode.SERIES_WEB || settings.statsMode == StatsMode.ALL
                 val showVolumeStats = (settings.statsMode == StatsMode.SERIES_VOLUMES || settings.statsMode == StatsMode.ALL) &&
                     metrics.anyCountVolumes
@@ -192,7 +221,7 @@ fun AnalyticsScreen(
                                         contentAlignment = Alignment.Center,
                                         modifier = Modifier
                                             .size(34.dp)
-                                            .clip(RoundedCornerShape(design.smallRadius))
+                                            .clip(RoundedCornerShape(design.smallRadius + 2.dp))
                                             .background(design.accent.copy(alpha = 0.12f)),
                                     ) {
                                         Icon(
@@ -212,7 +241,7 @@ fun AnalyticsScreen(
                                     Text(
                                         text = fmtNum(metrics.totalWords),
                                         style = NumberTextStyle.copy(
-                                            fontSize = 22.sp,
+                                            fontSize = 21.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                         ),
                                         color = design.foregroundColor,
@@ -232,10 +261,12 @@ fun AnalyticsScreen(
                         )
                         AnalyticsSectionId.TOP_WORDS -> TopWordsSection(
                             topBooks = metrics.topByWords,
+                            smoothPhysics = settings.smoothPhysics,
                             onOpenBook = onOpenBook,
                         )
                         AnalyticsSectionId.STATUS_BREAKDOWN -> StatusBreakdownSection(
                             metrics = metrics,
+                            smoothPhysics = settings.smoothPhysics,
                         )
                         AnalyticsSectionId.GOALS -> GoalsSection(
                             metrics = metrics,
@@ -244,6 +275,7 @@ fun AnalyticsScreen(
                     }
                 }
             }
+        }
         }
     }
 }
@@ -261,13 +293,13 @@ private fun SummaryMetricCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(14.dp),
         ) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(34.dp)
-                    .clip(RoundedCornerShape(design.smallRadius))
+                    .clip(RoundedCornerShape(design.smallRadius + 2.dp))
                     .background(color.copy(alpha = 0.12f)),
             ) {
                 Icon(
@@ -282,8 +314,9 @@ private fun SummaryMetricCard(
                 text = value,
                 style = NumberTextStyle.copy(
                     fontSize = 28.sp,
-                    lineHeight = 31.sp,
+                    lineHeight = 32.sp,
                     fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.5).sp,
                 ),
                 color = design.foregroundColor,
                 maxLines = 1,
@@ -292,8 +325,8 @@ private fun SummaryMetricCard(
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = title,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontSize = 11.5.sp,
                     fontWeight = FontWeight.Medium,
                 ),
                 color = design.mutedTextColor,
@@ -392,7 +425,7 @@ private fun FormatCompactDetailSection(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -403,7 +436,7 @@ private fun FormatCompactDetailSection(
                                     Box(
                                         contentAlignment = Alignment.Center,
                                         modifier = Modifier
-                                            .size(30.dp)
+                                            .size(28.dp)
                                             .clip(RoundedCornerShape(design.smallRadius))
                                             .background(design.boxButtonColor),
                                     ) {
@@ -414,7 +447,7 @@ private fun FormatCompactDetailSection(
                                             modifier = Modifier.size(16.dp),
                                         )
                                     }
-                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
                                 } else {
                                     Icon(
                                         imageVector = entry.icon,
@@ -428,8 +461,8 @@ private fun FormatCompactDetailSection(
                             Text(
                                 text = entry.label,
                                 style = MaterialTheme.typography.titleSmall.copy(
-                                    fontSize = 13.5.sp,
-                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
                                 ),
                                 color = design.foregroundColor,
                                 maxLines = 1,
@@ -439,12 +472,12 @@ private fun FormatCompactDetailSection(
                             Text(
                                 text = "${fmtNum(wordsSum)} сл.",
                                 style = NumberTextStyle.copy(
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Medium,
                                 ),
                                 color = design.mutedTextColor,
                                 modifier = Modifier.padding(
-                                    end = if (settings.formatCompactHideCount) 0.dp else 10.dp,
+                                    end = if (settings.formatCompactHideCount) 0.dp else 8.dp,
                                 ),
                             )
                             if (!settings.formatCompactHideCount) {
@@ -452,18 +485,18 @@ private fun FormatCompactDetailSection(
                                     Box(
                                         contentAlignment = Alignment.Center,
                                         modifier = Modifier
-                                            .widthIn(min = 30.dp)
-                                            .height(30.dp)
+                                            .widthIn(min = 28.dp)
+                                            .height(28.dp)
                                             .clip(RoundedCornerShape(design.smallRadius))
                                             .background(design.boxButtonColor)
-                                            .padding(horizontal = 8.dp),
+                                            .padding(horizontal = 7.dp),
                                     ) {
                                         Text(
                                             text = totalCount.toString(),
                                             style = NumberTextStyle.copy(
-                                                fontSize = 15.sp,
-                                                lineHeight = 15.sp,
-                                                fontWeight = FontWeight.Black,
+                                                fontSize = 14.5.sp,
+                                                lineHeight = 14.5.sp,
+                                                fontWeight = FontWeight.ExtraBold,
                                             ),
                                             color = entry.color,
                                         )
@@ -472,9 +505,9 @@ private fun FormatCompactDetailSection(
                                     Text(
                                         text = totalCount.toString(),
                                         style = NumberTextStyle.copy(
-                                            fontSize = 17.sp,
-                                            lineHeight = 17.sp,
-                                            fontWeight = FontWeight.Black,
+                                            fontSize = 16.sp,
+                                            lineHeight = 16.sp,
+                                            fontWeight = FontWeight.ExtraBold,
                                         ),
                                         color = entry.color,
                                     )
@@ -484,12 +517,27 @@ private fun FormatCompactDetailSection(
 
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        // Segmented horizontal status bar
+                        var barRevealed by remember { mutableStateOf(!settings.smoothPhysics) }
+                        LaunchedEffect(settings.smoothPhysics) { barRevealed = true }
+                        val barScale by animateFloatAsState(
+                            targetValue = if (barRevealed) 1f else 0.05f,
+                            animationSpec = if (settings.smoothPhysics) {
+                                spring(dampingRatio = 0.84f, stiffness = 240f)
+                            } else {
+                                snap()
+                            },
+                            label = "format_bar_scale",
+                        )
+
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(2.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(4.dp),
+                                .height(4.dp)
+                                .graphicsLayer {
+                                    scaleX = barScale
+                                    transformOrigin = TransformOrigin(0f, 0.5f)
+                                },
                         ) {
                             statusOrder.forEach { st ->
                                 val cnt = byStatus[st] ?: 0
@@ -507,9 +555,8 @@ private fun FormatCompactDetailSection(
 
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        // Non-zero status legend
                         FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             statusOrder.forEach { st ->
@@ -528,8 +575,8 @@ private fun FormatCompactDetailSection(
                                         Text(
                                             text = "$cnt ${st.label.lowercase()}",
                                             style = NumberTextStyle.copy(
-                                                fontSize = 10.5.sp,
-                                                fontWeight = FontWeight.SemiBold,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Medium,
                                             ),
                                             color = design.mutedTextColor,
                                         )
@@ -547,6 +594,7 @@ private fun FormatCompactDetailSection(
 @Composable
 private fun TopWordsSection(
     topBooks: List<BookItem>,
+    smoothPhysics: Boolean,
     onOpenBook: (String) -> Unit,
 ) {
     val design = LocalAppDesign.current
@@ -557,26 +605,36 @@ private fun TopWordsSection(
         StyledCardContainer {
             Column {
                 topBooks.forEachIndexed { idx, book ->
+                    val interactionSource = remember { MutableInteractionSource() }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onOpenBook(book.id) }
+                            .springPressScale(
+                                interactionSource = interactionSource,
+                                enabled = smoothPhysics,
+                                pressedScale = 0.982f,
+                            )
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = androidx.compose.material3.ripple(),
+                                onClick = { onOpenBook(book.id) },
+                            )
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                     ) {
                         Text(
                             text = "${idx + 1}",
                             style = NumberTextStyle.copy(
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Black,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.ExtraBold,
                             ),
                             color = if (idx == 0) design.accent else design.mutedTextColor,
-                            modifier = Modifier.width(24.dp),
+                            modifier = Modifier.width(22.dp),
                         )
                         Text(
                             text = book.title,
                             style = MaterialTheme.typography.bodyMedium.copy(
-                                fontSize = 13.sp,
+                                fontSize = 13.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                             ),
                             color = design.foregroundColor,
@@ -591,7 +649,7 @@ private fun TopWordsSection(
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                             ),
-                            color = design.mutedTextColor,
+                            color = design.accent,
                         )
                     }
                     if (idx < topBooks.lastIndex) {
@@ -610,9 +668,12 @@ private fun TopWordsSection(
 @Composable
 private fun StatusBreakdownSection(
     metrics: AnalyticsMetrics,
+    smoothPhysics: Boolean,
 ) {
     val design = LocalAppDesign.current
     val total = metrics.totalBooks.coerceAtLeast(1)
+    var revealed by remember { mutableStateOf(!smoothPhysics) }
+    LaunchedEffect(smoothPhysics) { revealed = true }
 
     Column {
         SectionLabel("По статусам")
@@ -621,6 +682,15 @@ private fun StatusBreakdownSection(
                 BookStatus.entries.forEachIndexed { idx, status ->
                     val count = metrics.countByStatus[status] ?: 0
                     val ratio = if (metrics.totalBooks == 0) 0f else count.toFloat() / total.toFloat()
+                    val animatedRatio by animateFloatAsState(
+                        targetValue = if (revealed) ratio else 0f,
+                        animationSpec = if (smoothPhysics) {
+                            spring(dampingRatio = 0.84f, stiffness = 240f)
+                        } else {
+                            snap()
+                        },
+                        label = "status_progress_${status.name}",
+                    )
                     val sc = design.statusColor(status)
 
                     Column(
@@ -650,15 +720,15 @@ private fun StatusBreakdownSection(
                             )
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(design.smallRadius))
-                                    .background(sc.copy(alpha = 0.12f))
-                                    .padding(horizontal = 10.dp, vertical = 3.dp),
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(sc.copy(alpha = 0.14f))
+                                    .padding(horizontal = 9.dp, vertical = 3.dp),
                             ) {
                                 Text(
                                     text = fmtNum(count),
                                     style = NumberTextStyle.copy(
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Bold,
                                     ),
                                     color = sc,
                                 )
@@ -666,7 +736,7 @@ private fun StatusBreakdownSection(
                         }
                         Spacer(modifier = Modifier.height(7.dp))
                         LinearProgressIndicator(
-                            progress = { ratio },
+                            progress = { animatedRatio },
                             color = sc,
                             trackColor = sc.copy(alpha = 0.12f),
                             strokeCap = StrokeCap.Round,
@@ -695,6 +765,8 @@ private fun GoalsSection(
 ) {
     val design = LocalAppDesign.current
     val activeGoals = GoalKey.entries.filter { (settings.goals[it] ?: 0) > 0 }
+    var revealed by remember { mutableStateOf(!settings.smoothPhysics) }
+    LaunchedEffect(settings.smoothPhysics) { revealed = true }
 
     Column {
         SectionLabel("Цели")
@@ -704,7 +776,7 @@ private fun GoalsSection(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 13.dp),
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
                 ) {
                     Text(
                         text = "Цели не заданы — укажите ориентиры в настройках",
@@ -723,6 +795,15 @@ private fun GoalsSection(
                     val target = settings.goals[goal] ?: 0
                     val current = metrics.goalCurrent(goal)
                     val ratio = if (target <= 0) 0f else (current.toFloat() / target.toFloat()).coerceIn(0f, 1f)
+                    val animatedRatio by animateFloatAsState(
+                        targetValue = if (revealed) ratio else 0f,
+                        animationSpec = if (settings.smoothPhysics) {
+                            spring(dampingRatio = 0.84f, stiffness = 240f)
+                        } else {
+                            snap()
+                        },
+                        label = "goal_progress_${goal.key}",
+                    )
                     val done = current >= target
                     val color = if (done) design.statusColor(BookStatus.COMPLETED) else design.accent
                     val pct = if (target <= 0) 0 else ((current * 100f) / target).roundToInt()
@@ -739,7 +820,7 @@ private fun GoalsSection(
                             Text(
                                 text = goal.label,
                                 style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontSize = 13.sp,
+                                    fontSize = 13.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                 ),
                                 color = design.foregroundColor,
@@ -749,7 +830,7 @@ private fun GoalsSection(
                                 text = "${fmtNum(current)} / ${fmtNum(target)}",
                                 style = NumberTextStyle.copy(
                                     fontSize = 12.sp,
-                                    fontWeight = FontWeight.Normal,
+                                    fontWeight = FontWeight.Medium,
                                 ),
                                 color = design.mutedTextColor,
                             )
@@ -763,7 +844,7 @@ private fun GoalsSection(
                                 Text(
                                     text = if (done) "100%" else "$pct%",
                                     style = NumberTextStyle.copy(
-                                        fontSize = 10.sp,
+                                        fontSize = 10.5.sp,
                                         fontWeight = FontWeight.Bold,
                                     ),
                                     color = color,
@@ -772,7 +853,7 @@ private fun GoalsSection(
                         }
                         Spacer(modifier = Modifier.height(7.dp))
                         LinearProgressIndicator(
-                            progress = { ratio },
+                            progress = { animatedRatio },
                             color = color,
                             trackColor = color.copy(alpha = 0.12f),
                             strokeCap = StrokeCap.Round,

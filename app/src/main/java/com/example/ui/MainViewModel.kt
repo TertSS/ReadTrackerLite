@@ -210,6 +210,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsRepository.updateCenterAppBarTitle(center) }
     }
 
+    fun setSmoothPhysics(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.updateSmoothPhysics(enabled) }
+    }
+
     fun setCustomLibraryTitle(title: String) {
         viewModelScope.launch { settingsRepository.updateCustomLibraryTitle(title) }
     }

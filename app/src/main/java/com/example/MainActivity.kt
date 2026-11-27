@@ -4,10 +4,15 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
+import kotlin.math.roundToInt
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -61,10 +66,58 @@ fun ReadTrackerLiteApp(viewModel: MainViewModel = viewModel()) {
         NavHost(
             navController = navController,
             startDestination = Routes.LIBRARY,
-            enterTransition = { fadeIn(animationSpec = tween(90)) },
-            exitTransition = { fadeOut(animationSpec = tween(70)) },
-            popEnterTransition = { fadeIn(animationSpec = tween(90)) },
-            popExitTransition = { fadeOut(animationSpec = tween(70)) },
+            enterTransition = {
+                if (settings.smoothPhysics) {
+                    slideInHorizontally(
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = 560f,
+                        ),
+                        initialOffsetX = { (it * 0.12f).roundToInt() },
+                    ) + fadeIn(animationSpec = tween(140))
+                } else {
+                    fadeIn(animationSpec = tween(90))
+                }
+            },
+            exitTransition = {
+                if (settings.smoothPhysics) {
+                    slideOutHorizontally(
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = 560f,
+                        ),
+                        targetOffsetX = { -(it * 0.05f).roundToInt() },
+                    ) + fadeOut(animationSpec = tween(120))
+                } else {
+                    fadeOut(animationSpec = tween(70))
+                }
+            },
+            popEnterTransition = {
+                if (settings.smoothPhysics) {
+                    slideInHorizontally(
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = 560f,
+                        ),
+                        initialOffsetX = { -(it * 0.06f).roundToInt() },
+                    ) + fadeIn(animationSpec = tween(140))
+                } else {
+                    fadeIn(animationSpec = tween(90))
+                }
+            },
+            popExitTransition = {
+                if (settings.smoothPhysics) {
+                    slideOutHorizontally(
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = 560f,
+                        ),
+                        targetOffsetX = { (it * 0.12f).roundToInt() },
+                    ) + fadeOut(animationSpec = tween(120))
+                } else {
+                    fadeOut(animationSpec = tween(70))
+                }
+            },
         ) {
             composable(Routes.LIBRARY) {
                 LibraryScreen(
