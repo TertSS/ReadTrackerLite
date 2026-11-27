@@ -10,7 +10,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -107,7 +106,6 @@ import com.example.ui.components.PhysicsVerticalOverscrollContainer
 import com.example.ui.components.SectionLabel
 import com.example.ui.components.StyledCardContainer
 import com.example.ui.components.fmtNum
-import com.example.ui.components.springPressScale
 import com.example.ui.theme.LocalAppDesign
 import com.example.ui.theme.NumberTextStyle
 import com.example.ui.theme.PresetColorSwatches
@@ -307,17 +305,17 @@ fun SettingsScreen(
                     }
                 }
 
-                // 4. Physics & Smoothness
+                // 4. Physics & Animations
                 item(key = "smooth_physics") {
                     Column {
-                        SectionLabel("Физика и плавность")
+                        SectionLabel("Физика и анимации")
                         StyledCardContainer {
                             SwitchRow(
-                                title = "Плавная физика интерфейса",
+                                title = "Физика интерфейса",
                                 subtitle = if (settings.smoothPhysics) {
-                                    "Пружинная прокрутка, переходы и отклик в библиотеке, настройках и аналитике"
+                                    "Плавные переходы, прокрутка и отклик во всех окнах"
                                 } else {
-                                    "Стандартные быстрые переходы без пружин"
+                                    "Мгновенные переходы без пружин и анимаций"
                                 },
                                 checked = settings.smoothPhysics,
                                 onCheckedChange = viewModel::setSmoothPhysics,
@@ -463,7 +461,9 @@ fun SettingsScreen(
                     Column {
                         SectionLabel("Блоки аналитики (порядок и видимость)")
                         val enabled = settings.analyticsSections
-                        val disabled = AnalyticsSectionId.entries.filter { !enabled.contains(it) }
+                        val disabled = remember(enabled) {
+                            AnalyticsSectionId.entries.filter { !enabled.contains(it) }
+                        }
 
                         if (enabled.isNotEmpty()) {
                             StyledCardContainer {
@@ -1150,7 +1150,6 @@ private fun CardStyleOptionTile(
     val smooth = design.settings.smoothPhysics
     val lineColor = design.foregroundColor.copy(alpha = if (design.isDark) 0.24f else 0.22f)
     val accentColor = if (selected) design.accent else design.mutedTextColor.copy(alpha = 0.7f)
-    val interactionSource = remember { MutableInteractionSource() }
     val previewBg by animateColorAsState(
         targetValue = if (selected) design.accent.copy(alpha = 0.08f) else design.boxButtonColor,
         animationSpec = if (smooth) spring(stiffness = 500f) else snap(),
@@ -1167,16 +1166,7 @@ private fun CardStyleOptionTile(
         modifier = Modifier
             .fillMaxWidth()
             .testTag(testTag)
-            .springPressScale(
-                interactionSource = interactionSource,
-                enabled = smooth,
-                pressedScale = 0.985f,
-            )
-            .clickable(
-                interactionSource = interactionSource,
-                indication = androidx.compose.material3.ripple(),
-                onClick = onClick,
-            )
+            .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Box(
@@ -1411,22 +1401,12 @@ private fun RadioOptionRow(
     testTag: String? = null,
 ) {
     val design = LocalAppDesign.current
-    val interactionSource = remember { MutableInteractionSource() }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
             .let { if (testTag != null) it.testTag(testTag) else it }
-            .springPressScale(
-                interactionSource = interactionSource,
-                enabled = design.settings.smoothPhysics,
-                pressedScale = 0.986f,
-            )
-            .clickable(
-                interactionSource = interactionSource,
-                indication = androidx.compose.material3.ripple(),
-                onClick = onClick,
-            )
+            .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
         RadioButton(
@@ -1575,21 +1555,11 @@ private fun SwitchRow(
     testTag: String? = null,
 ) {
     val design = LocalAppDesign.current
-    val interactionSource = remember { MutableInteractionSource() }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .springPressScale(
-                interactionSource = interactionSource,
-                enabled = design.settings.smoothPhysics,
-                pressedScale = 0.986f,
-            )
-            .clickable(
-                interactionSource = interactionSource,
-                indication = androidx.compose.material3.ripple(),
-                onClick = { onCheckedChange(!checked) },
-            )
+            .clickable { onCheckedChange(!checked) }
             .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -1627,22 +1597,12 @@ private fun ActionRow(
     testTag: String? = null,
 ) {
     val design = LocalAppDesign.current
-    val interactionSource = remember { MutableInteractionSource() }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
             .let { if (testTag != null) it.testTag(testTag) else it }
-            .springPressScale(
-                interactionSource = interactionSource,
-                enabled = design.settings.smoothPhysics,
-                pressedScale = 0.986f,
-            )
-            .clickable(
-                interactionSource = interactionSource,
-                indication = androidx.compose.material3.ripple(),
-                onClick = onClick,
-            )
+            .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 13.dp),
     ) {
         if (icon != null) {

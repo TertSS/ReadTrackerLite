@@ -106,7 +106,7 @@ fun BookCardCompact(
     val design = LocalAppDesign.current
     val statusColor = design.statusColor(book.status)
     val tagColor = design.tagColor(book.format)
-    val shape = RoundedCornerShape(design.cardRadius)
+    val shape = remember(design.cardRadius) { RoundedCornerShape(design.cardRadius) }
     val volLabel = remember(book) { book.volumeLabel() }
     val chLabel = remember(book) { book.chapterLabel() }
     val wordsText = remember(book.effectiveWords) { "${fmtNum(book.effectiveWords)} сл." }
@@ -121,7 +121,7 @@ fun BookCardCompact(
         .springPressScale(
             interactionSource = interactionSource,
             enabled = design.settings.smoothPhysics,
-            pressedScale = 0.976f,
+            pressedScale = 0.982f,
         )
         .clip(shape)
         .background(design.cardColor)
@@ -287,10 +287,47 @@ fun BookCardMinimal(
     val design = LocalAppDesign.current
     val statusColor = design.statusColor(book.status)
     val tagColor = design.tagColor(book.format)
-    val shape = RoundedCornerShape(design.cardRadius)
+    val shape = remember(design.cardRadius) { RoundedCornerShape(design.cardRadius) }
     val metaFontSize = (11.5f * cardScale).sp
     val metricsLine = remember(book) { buildCompactMetricsLine(book) }
     val interactionSource = remember { MutableInteractionSource() }
+    val metaAnnotated = remember(book.status, statusColor, design.mutedTextColor, showStatusLabel, metricsLine, metaFontSize) {
+        buildAnnotatedString {
+            if (showStatusLabel) {
+                withStyle(
+                    SpanStyle(
+                        color = statusColor,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = metaFontSize,
+                    ),
+                ) {
+                    append(book.status.label)
+                }
+                if (metricsLine.isNotEmpty()) {
+                    withStyle(
+                        SpanStyle(
+                            color = design.mutedTextColor,
+                            fontSize = metaFontSize,
+                        ),
+                    ) {
+                        append("  ·  ")
+                    }
+                }
+            }
+            if (metricsLine.isNotEmpty()) {
+                withStyle(
+                    SpanStyle(
+                        color = design.mutedTextColor,
+                        fontWeight = FontWeight.Medium,
+                        fontFeatureSettings = "tnum",
+                        fontSize = metaFontSize,
+                    ),
+                ) {
+                    append(metricsLine)
+                }
+            }
+        }
+    }
 
     val base = modifier
         .fillMaxWidth()
@@ -299,7 +336,7 @@ fun BookCardMinimal(
         .springPressScale(
             interactionSource = interactionSource,
             enabled = design.settings.smoothPhysics,
-            pressedScale = 0.976f,
+            pressedScale = 0.982f,
         )
         .clip(shape)
         .background(design.cardColor)
@@ -361,41 +398,7 @@ fun BookCardMinimal(
                 )
                 Spacer(modifier = Modifier.width((7f * cardScale).dp))
                 Text(
-                    text = buildAnnotatedString {
-                        if (showStatusLabel) {
-                            withStyle(
-                                SpanStyle(
-                                    color = statusColor,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = metaFontSize,
-                                ),
-                            ) {
-                                append(book.status.label)
-                            }
-                            if (metricsLine.isNotEmpty()) {
-                                withStyle(
-                                    SpanStyle(
-                                        color = design.mutedTextColor,
-                                        fontSize = metaFontSize,
-                                    ),
-                                ) {
-                                    append("  ·  ")
-                                }
-                            }
-                        }
-                        if (metricsLine.isNotEmpty()) {
-                            withStyle(
-                                SpanStyle(
-                                    color = design.mutedTextColor,
-                                    fontWeight = FontWeight.Medium,
-                                    fontFeatureSettings = "tnum",
-                                    fontSize = metaFontSize,
-                                ),
-                            ) {
-                                append(metricsLine)
-                            }
-                        }
-                    },
+                    text = metaAnnotated,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -431,7 +434,7 @@ fun BookCardNumbers(
     val design = LocalAppDesign.current
     val statusColor = design.statusColor(book.status)
     val tagColor = design.tagColor(book.format)
-    val shape = RoundedCornerShape(design.cardRadius)
+    val shape = remember(design.cardRadius) { RoundedCornerShape(design.cardRadius) }
     val secondaryStat = remember(book) {
         when {
             book.format == BookFormat.WEB -> book.chapterLabel()
@@ -449,7 +452,7 @@ fun BookCardNumbers(
         .springPressScale(
             interactionSource = interactionSource,
             enabled = design.settings.smoothPhysics,
-            pressedScale = 0.976f,
+            pressedScale = 0.982f,
         )
         .clip(shape)
         .background(design.cardColor)

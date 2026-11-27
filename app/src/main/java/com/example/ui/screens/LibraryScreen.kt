@@ -218,7 +218,7 @@ fun LibraryScreen(
                 pagerSnapDistance = PagerSnapDistance.atMost(1),
                 snapAnimationSpec = spring(
                     dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = 240f,
+                    stiffness = 300f,
                 ),
             )
         } else {
@@ -226,7 +226,7 @@ fun LibraryScreen(
         }
         HorizontalPager(
             state = pagerState,
-            beyondViewportPageCount = (tabs.size - 1).coerceAtLeast(1),
+            beyondViewportPageCount = 1,
             flingBehavior = flingBehavior,
             key = { tabs[it].name },
             modifier = Modifier
@@ -242,19 +242,14 @@ fun LibraryScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        if (settings.smoothPhysics) {
+                        alpha = if (settings.smoothPhysics) {
                             val pageOffset = abs(
                                 (pagerState.currentPage - pageIndex) +
                                     pagerState.currentPageOffsetFraction,
                             ).coerceIn(0f, 1f)
-                            alpha = 1f - 0.30f * pageOffset
-                            val scale = 1f - 0.02f * pageOffset
-                            scaleX = scale
-                            scaleY = scale
+                            1f - 0.25f * pageOffset
                         } else {
-                            alpha = 1f
-                            scaleX = 1f
-                            scaleY = 1f
+                            1f
                         }
                     },
             ) {

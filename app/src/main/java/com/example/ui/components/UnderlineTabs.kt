@@ -169,20 +169,27 @@ fun UnderlineStatusTabs(
         val b1 = bounds[upperIdx]
         val maxScroll = scrollState.maxValue.toFloat()
         val vp = viewportWidthPx.toFloat()
-        if (vp <= 0f || b0.widthPx <= 0 || b1.widthPx <= 0 || maxScroll <= 0f) {
+        if (vp <= 0f || b0.widthPx <= 0 || b1.widthPx <= 0) {
             return null
+        }
+        if (maxScroll <= 0f) {
+            return 0f
         }
         val tabLeft = outerPadPx + b0.leftPx + (b1.leftPx - b0.leftPx) * fraction
         val tabWidth = b0.widthPx + (b1.widthPx - b0.widthPx) * fraction
         val tabRight = tabLeft + tabWidth
-        val t = (pos / (tabCount - 1).coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
-        val proportional = t * maxScroll
+        val tabCenter = tabLeft + tabWidth * 0.5f
+
+        // Keep early tabs ("Все", "Читаю", "В планах") stationary while they fit comfortably,
+        // and only start scrolling the strip once the active tab passes the viewport midpoint
+        // (adaptively scaling to any screen width and font size).
+        val centered = (tabCenter - vp * 0.5f).coerceIn(0f, maxScroll)
         val minVisibleScroll = (tabRight + edgeMarginPx - vp).coerceIn(0f, maxScroll)
         val maxVisibleScroll = (tabLeft - edgeMarginPx).coerceIn(0f, maxScroll)
         return if (minVisibleScroll <= maxVisibleScroll) {
-            proportional.coerceIn(minVisibleScroll, maxVisibleScroll)
+            centered.coerceIn(minVisibleScroll, maxVisibleScroll)
         } else {
-            ((tabLeft + tabRight) * 0.5f - vp * 0.5f).coerceIn(0f, maxScroll)
+            centered
         }
     }
 
@@ -222,7 +229,8 @@ fun UnderlineStatusTabs(
 
     LaunchedEffect(scrollState, smoothPhysics) {
         val initialTarget = snapshotFlow { computeTargetScroll() }.first { it != null } ?: 0f
-        scrollState.scrollTo(initialTarget.roundToInt())
+        val snappedInit = initialTarget.roundToInt()
+        scrollState.scrollTo(snappedInit)
         if (!smoothPhysics) {
             snapshotFlow { computeTargetScroll() }.collect { target ->
                 if (target != null && !scrollState.isScrollInProgress) {
@@ -233,10 +241,10 @@ fun UnderlineStatusTabs(
             runSpringLoop(
                 springSpec = FloatSpringSpec(
                     dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = 300f,
+                    stiffness = 380f,
                     visibilityThreshold = 0.5f,
                 ),
-                initialValue = initialTarget,
+                initialValue = snappedInit.toFloat(),
                 targetProvider = { computeTargetScroll() ?: scrollState.value.toFloat() },
                 canRun = { !scrollState.isScrollInProgress && computeTargetScroll() != null },
                 onPaused = { scrollState.value.toFloat() },

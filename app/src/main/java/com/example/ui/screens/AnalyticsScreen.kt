@@ -1,12 +1,10 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -79,7 +77,6 @@ import com.example.ui.components.PhysicsVerticalOverscrollContainer
 import com.example.ui.components.SectionLabel
 import com.example.ui.components.StyledCardContainer
 import com.example.ui.components.fmtNum
-import com.example.ui.components.springPressScale
 import com.example.ui.theme.LocalAppDesign
 import com.example.ui.theme.NumberTextStyle
 import kotlin.math.roundToInt
@@ -134,18 +131,6 @@ fun AnalyticsScreen(
                         .fillMaxSize()
                         .widthIn(max = 640.dp)
                         .verticalScroll(rememberScrollState())
-                        .then(
-                            if (settings.smoothPhysics) {
-                                Modifier.animateContentSize(
-                                    animationSpec = spring(
-                                        dampingRatio = 0.84f,
-                                        stiffness = 380f,
-                                    ),
-                                )
-                            } else {
-                                Modifier
-                            },
-                        )
                         .padding(horizontal = 16.dp, vertical = 14.dp)
                         .navigationBarsPadding(),
                     verticalArrangement = Arrangement.spacedBy(design.sectionGap),
@@ -261,7 +246,6 @@ fun AnalyticsScreen(
                         )
                         AnalyticsSectionId.TOP_WORDS -> TopWordsSection(
                             topBooks = metrics.topByWords,
-                            smoothPhysics = settings.smoothPhysics,
                             onOpenBook = onOpenBook,
                         )
                         AnalyticsSectionId.STATUS_BREAKDOWN -> StatusBreakdownSection(
@@ -347,78 +331,82 @@ private fun FormatCompactDetailSection(
     val printNames = settings.formatCompactPrintNames
     val mergePrint = settings.formatCompactMergePrint || printNames
 
-    val entries = buildList {
-        if (mergePrint) {
-            val printBooks = books.filter { it.format == BookFormat.SERIES || it.format == BookFormat.SINGLE }
-            if (printBooks.isNotEmpty()) {
+    val statusOrder = remember {
+        listOf(
+            BookStatus.READING,
+            BookStatus.COMPLETED,
+            BookStatus.PAUSED,
+            BookStatus.DROPPED,
+            BookStatus.PLANNED,
+        )
+    }
+
+    val entries = remember(books, printNames, mergePrint, settings.formatSeriesColor, settings.formatWebColor, settings.formatSingleColor) {
+        buildList {
+            if (mergePrint) {
+                val printBooks = books.filter { it.format == BookFormat.SERIES || it.format == BookFormat.SINGLE }
+                if (printBooks.isNotEmpty()) {
+                    add(
+                        CompactFormatEntry(
+                            label = if (printNames) "Печатное" else "Серии/Синглы",
+                            color = Color(settings.formatSeriesColor),
+                            icon = Icons.Rounded.CollectionsBookmark,
+                            books = printBooks,
+                        ),
+                    )
+                }
+            } else {
+                val seriesBooks = books.filter { it.format == BookFormat.SERIES }
+                if (seriesBooks.isNotEmpty()) {
+                    add(
+                        CompactFormatEntry(
+                            label = "Серии",
+                            color = Color(settings.formatSeriesColor),
+                            icon = Icons.Rounded.CollectionsBookmark,
+                            books = seriesBooks,
+                        ),
+                    )
+                }
+            }
+
+            val webBooks = books.filter { it.format == BookFormat.WEB }
+            if (webBooks.isNotEmpty()) {
                 add(
                     CompactFormatEntry(
-                        label = if (printNames) "Печатное" else "Серии/Синглы",
-                        color = design.formatColor(BookFormat.SERIES),
-                        icon = Icons.Rounded.CollectionsBookmark,
-                        books = printBooks,
+                        label = if (printNames) "Веб" else "Веб-новеллы",
+                        color = Color(settings.formatWebColor),
+                        icon = Icons.Rounded.Language,
+                        books = webBooks,
                     ),
                 )
             }
-        } else {
-            val seriesBooks = books.filter { it.format == BookFormat.SERIES }
-            if (seriesBooks.isNotEmpty()) {
-                add(
-                    CompactFormatEntry(
-                        label = "Серии",
-                        color = design.formatColor(BookFormat.SERIES),
-                        icon = Icons.Rounded.CollectionsBookmark,
-                        books = seriesBooks,
-                    ),
-                )
-            }
-        }
 
-        val webBooks = books.filter { it.format == BookFormat.WEB }
-        if (webBooks.isNotEmpty()) {
-            add(
-                CompactFormatEntry(
-                    label = if (printNames) "Веб" else "Веб-новеллы",
-                    color = design.formatColor(BookFormat.WEB),
-                    icon = Icons.Rounded.Language,
-                    books = webBooks,
-                ),
-            )
-        }
-
-        if (!mergePrint) {
-            val singleBooks = books.filter { it.format == BookFormat.SINGLE }
-            if (singleBooks.isNotEmpty()) {
-                add(
-                    CompactFormatEntry(
-                        label = "Синглы",
-                        color = design.formatColor(BookFormat.SINGLE),
-                        icon = Icons.Rounded.AutoStories,
-                        books = singleBooks,
-                    ),
-                )
+            if (!mergePrint) {
+                val singleBooks = books.filter { it.format == BookFormat.SINGLE }
+                if (singleBooks.isNotEmpty()) {
+                    add(
+                        CompactFormatEntry(
+                            label = "Синглы",
+                            color = Color(settings.formatSingleColor),
+                            icon = Icons.Rounded.AutoStories,
+                            books = singleBooks,
+                        ),
+                    )
+                }
             }
         }
     }
 
     if (entries.isEmpty()) return
 
-    val statusOrder = listOf(
-        BookStatus.READING,
-        BookStatus.COMPLETED,
-        BookStatus.PAUSED,
-        BookStatus.DROPPED,
-        BookStatus.PLANNED,
-    )
-
     Column {
         SectionLabel("Подробно по форматам")
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             entries.forEach { entry ->
                 val totalCount = entry.books.size
-                val wordsSum = entry.books.sumOf { it.effectiveWords }
-                val byStatus = statusOrder.associateWith { st ->
-                    entry.books.count { it.status == st }
+                val wordsSum = remember(entry.books) { entry.books.sumOf { it.effectiveWords } }
+                val byStatus = remember(entry.books) {
+                    statusOrder.associateWith { st -> entry.books.count { it.status == st } }
                 }
 
                 StyledCardContainer {
@@ -594,7 +582,6 @@ private fun FormatCompactDetailSection(
 @Composable
 private fun TopWordsSection(
     topBooks: List<BookItem>,
-    smoothPhysics: Boolean,
     onOpenBook: (String) -> Unit,
 ) {
     val design = LocalAppDesign.current
@@ -605,21 +592,11 @@ private fun TopWordsSection(
         StyledCardContainer {
             Column {
                 topBooks.forEachIndexed { idx, book ->
-                    val interactionSource = remember { MutableInteractionSource() }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .springPressScale(
-                                interactionSource = interactionSource,
-                                enabled = smoothPhysics,
-                                pressedScale = 0.982f,
-                            )
-                            .clickable(
-                                interactionSource = interactionSource,
-                                indication = androidx.compose.material3.ripple(),
-                                onClick = { onOpenBook(book.id) },
-                            )
+                            .clickable { onOpenBook(book.id) }
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                     ) {
                         Text(

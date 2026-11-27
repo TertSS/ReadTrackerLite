@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +36,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -51,6 +57,7 @@ import com.example.data.model.BookItem
 import com.example.data.model.BookStatus
 import com.example.ui.components.AppHeaderBar
 import com.example.ui.components.BoxedIconButton
+import com.example.ui.components.PhysicsVerticalOverscrollContainer
 import com.example.ui.components.StyledCardContainer
 import com.example.ui.components.fmtNum
 import com.example.ui.components.fmtVolumeNum
@@ -108,93 +115,111 @@ fun TitleDetailScreen(
             )
         },
     ) { innerPadding ->
-        Box(
-            contentAlignment = Alignment.TopCenter,
+        val smoothPhysics = design.settings.smoothPhysics
+        PhysicsVerticalOverscrollContainer(
+            enabled = smoothPhysics,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
-            if (book == null) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    Text(
-                        text = "Тайтл не найден",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = design.mutedTextColor,
-                    )
-                }
-            } else {
-                val statusColor = design.statusColor(book.status)
-                val tagColor = design.tagColor(book.format)
-                val volumeBreakdownColor = Color(design.settings.tagSeriesColor)
-
-                val breakdownTiles: List<BreakdownTileEntry>
-                val breakdownTitle: String
-                val breakdownPerWord: String
-                val breakdownColor: Color = volumeBreakdownColor
-
-                if (book.format == BookFormat.WEB && book.useDetailedChapters && book.chapterEntries.isNotEmpty()) {
-                    breakdownTitle = "ПО ГЛАВАМ"
-                    breakdownPerWord = "запись"
-                    breakdownTiles = book.chapterEntries.map { ch ->
-                        BreakdownTileEntry(
-                            title = ch.tileTitle(),
-                            words = ch.wordCount,
-                        )
-                    }
-                } else if (book.format != BookFormat.WEB && book.useDetailedVolumes && book.volumeEntries.isNotEmpty()) {
-                    breakdownTitle = "ПО ТОМАМ"
-                    breakdownPerWord = "том"
-                    breakdownTiles = book.volumeEntries.map { v ->
-                        BreakdownTileEntry(
-                            title = "Том ${fmtVolumeNum(v.volumeNumber)}",
-                            words = v.wordCount,
+            Box(
+                contentAlignment = Alignment.TopCenter,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                if (book == null) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        Text(
+                            text = "Тайтл не найден",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = design.mutedTextColor,
                         )
                     }
                 } else {
-                    breakdownTitle = ""
-                    breakdownPerWord = ""
-                    breakdownTiles = emptyList()
-                }
+                    val statusColor = design.statusColor(book.status)
+                    val tagColor = design.tagColor(book.format)
+                    val breakdownColor = Color(design.settings.tagSeriesColor)
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .widthIn(max = 640.dp)
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 14.dp)
-                        .navigationBarsPadding(),
-                    verticalArrangement = Arrangement.spacedBy(18.dp),
-                ) {
-                    // Simple header: colored status dot + bold title
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(10.dp)
-                                .clip(CircleShape)
-                                .background(statusColor),
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = book.title,
-                            style = MaterialTheme.typography.headlineMedium.copy(
-                                fontSize = 20.sp,
-                                lineHeight = 26.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                            ),
-                            color = design.foregroundColor,
-                            modifier = Modifier.weight(1f),
-                        )
+                    val breakdownData = remember(book) {
+                        if (book.format == BookFormat.WEB && book.useDetailedChapters && book.chapterEntries.isNotEmpty()) {
+                            Triple(
+                                "ПО ГЛАВАМ",
+                                "запись",
+                                book.chapterEntries.map { ch ->
+                                    BreakdownTileEntry(
+                                        title = ch.tileTitle(),
+                                        words = ch.wordCount,
+                                    )
+                                },
+                            )
+                        } else if (book.format != BookFormat.WEB && book.useDetailedVolumes && book.volumeEntries.isNotEmpty()) {
+                            Triple(
+                                "ПО ТОМАМ",
+                                "том",
+                                book.volumeEntries.map { v ->
+                                    BreakdownTileEntry(
+                                        title = "Том ${fmtVolumeNum(v.volumeNumber)}",
+                                        words = v.wordCount,
+                                    )
+                                },
+                            )
+                        } else {
+                            Triple("", "", emptyList())
+                        }
                     }
+                    val breakdownTitle = breakdownData.first
+                    val breakdownPerWord = breakdownData.second
+                    val breakdownTiles = breakdownData.third
 
-                    // Simple info card
-                    StyledCardContainer {
-                        Column {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .widthIn(max = 640.dp)
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 14.dp)
+                            .navigationBarsPadding(),
+                        verticalArrangement = Arrangement.spacedBy(18.dp),
+                    ) {
+                        // Simple header: colored status dot + bold title
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .clip(CircleShape)
+                                    .background(statusColor),
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = book.title,
+                                style = MaterialTheme.typography.headlineMedium.copy(
+                                    fontSize = 20.sp,
+                                    lineHeight = 26.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                ),
+                                color = design.foregroundColor,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+
+                        // Simple info card
+                        StyledCardContainer(
+                            modifier = if (smoothPhysics) {
+                                Modifier.animateContentSize(
+                                    animationSpec = spring(
+                                        dampingRatio = 0.85f,
+                                        stiffness = 420f,
+                                    ),
+                                )
+                            } else {
+                                Modifier
+                            },
+                        ) {
+                            Column {
                             SimpleInfoRow(
                                 label = "Статус",
                                 value = book.status.label,
@@ -276,10 +301,12 @@ fun TitleDetailScreen(
                             perWord = breakdownPerWord,
                             entries = breakdownTiles,
                             color = breakdownColor,
+                            smoothPhysics = smoothPhysics,
                         )
                     }
                 }
             }
+        }
         }
     }
 
@@ -364,14 +391,39 @@ private fun TilesBreakdownCard(
     perWord: String,
     entries: List<BreakdownTileEntry>,
     color: Color,
+    smoothPhysics: Boolean,
 ) {
     val design = LocalAppDesign.current
-    val total = entries.sumOf { it.words }
-    val maxW = entries.maxOfOrNull { it.words } ?: 0
-    val avg = if (entries.isEmpty()) 0 else (total / entries.size)
-    val tileShape = RoundedCornerShape(design.smallRadius + 2.dp)
+    val total = remember(entries) { entries.sumOf { it.words } }
+    val maxW = remember(entries) { entries.maxOfOrNull { it.words } ?: 0 }
+    val avg = remember(entries, total) { if (entries.isEmpty()) 0 else (total / entries.size) }
+    val tileShape = remember(design.smallRadius) { RoundedCornerShape(design.smallRadius + 2.dp) }
 
-    StyledCardContainer {
+    var revealed by remember { mutableStateOf(!smoothPhysics) }
+    LaunchedEffect(smoothPhysics) { revealed = true }
+    val tilesScale by animateFloatAsState(
+        targetValue = if (revealed) 1f else 0.95f,
+        animationSpec = if (smoothPhysics) spring(dampingRatio = 0.84f, stiffness = 360f) else snap(),
+        label = "breakdown_tiles_scale",
+    )
+    val tilesAlpha by animateFloatAsState(
+        targetValue = if (revealed) 1f else 0f,
+        animationSpec = if (smoothPhysics) spring(stiffness = 400f) else snap(),
+        label = "breakdown_tiles_alpha",
+    )
+
+    StyledCardContainer(
+        modifier = if (smoothPhysics) {
+            Modifier.animateContentSize(
+                animationSpec = spring(
+                    dampingRatio = 0.85f,
+                    stiffness = 420f,
+                ),
+            )
+        } else {
+            Modifier
+        },
+    ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -409,7 +461,13 @@ private fun TilesBreakdownCard(
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        scaleX = tilesScale
+                        scaleY = tilesScale
+                        alpha = tilesAlpha
+                    },
             ) {
                 entries.forEach { entry ->
                     val ratio = if (maxW > 0) entry.words.toFloat() / maxW.toFloat() else 0f

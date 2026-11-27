@@ -1,9 +1,29 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,6 +73,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -79,10 +100,12 @@ import com.example.data.model.ChapterEntry
 import com.example.data.model.VolumeEntry
 import com.example.ui.components.AppHeaderBar
 import com.example.ui.components.BoxedIconButton
+import com.example.ui.components.PhysicsVerticalOverscrollContainer
 import com.example.ui.components.SectionLabel
 import com.example.ui.components.StyledCardContainer
 import com.example.ui.components.fmtNum
 import com.example.ui.components.fmtVolumeNum
+import com.example.ui.components.springPressScale
 import com.example.ui.theme.LocalAppDesign
 import com.example.ui.theme.NumberTextStyle
 import kotlinx.coroutines.launch
@@ -108,6 +131,7 @@ private data class EditableChapterRow(
 }
 
 private val stepTitles = listOf("Тайтл и статус", "Данные")
+private val EditorEaseOut = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
 
 @Composable
 fun AddEditBookScreen(
@@ -117,6 +141,7 @@ fun AddEditBookScreen(
     onSaveBook: (BookItem) -> Unit,
 ) {
     val design = LocalAppDesign.current
+    val smoothPhysics = design.settings.smoothPhysics
     val isEdit = existingBook != null
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -392,6 +417,7 @@ fun AddEditBookScreen(
                 if (!isEdit) {
                     StepIndicatorBar(
                         currentStep = step,
+                        smoothPhysics = smoothPhysics,
                         onStepClick = { step = it },
                     )
                 }
@@ -399,6 +425,7 @@ fun AddEditBookScreen(
         },
         bottomBar = {
             if (!isEdit) {
+                val nextInteraction = remember { MutableInteractionSource() }
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
@@ -416,6 +443,7 @@ fun AddEditBookScreen(
                                 validateAndSave()
                             }
                         },
+                        interactionSource = nextInteraction,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = design.accent,
                             contentColor = Color.White,
@@ -425,6 +453,11 @@ fun AddEditBookScreen(
                             .fillMaxWidth()
                             .widthIn(max = 560.dp)
                             .height(50.dp)
+                            .springPressScale(
+                                interactionSource = nextInteraction,
+                                enabled = smoothPhysics,
+                                pressedScale = 0.97f,
+                            )
                             .testTag("step_next_button"),
                     ) {
                         Text(
@@ -445,27 +478,31 @@ fun AddEditBookScreen(
             }
         },
     ) { innerPadding ->
-        Box(
-            contentAlignment = Alignment.TopCenter,
+        PhysicsVerticalOverscrollContainer(
+            enabled = smoothPhysics,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
                 .then(if (isEdit) Modifier.imePadding().navigationBarsPadding() else Modifier),
         ) {
-            val scrollState = rememberScrollState()
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .widthIn(max = 560.dp)
-                    .verticalScroll(scrollState)
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
+            Box(
+                contentAlignment = Alignment.TopCenter,
+                modifier = Modifier.fillMaxSize(),
             ) {
                 if (isEdit) {
-                    StepTitleSection(
-                        title = title,
-                        onTitleChange = { title = it },
-                    )
+                    val scrollState = rememberScrollState()
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .widthIn(max = 560.dp)
+                            .verticalScroll(scrollState)
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(18.dp),
+                    ) {
+                        StepTitleSection(
+                            title = title,
+                            onTitleChange = { title = it },
+                        )
                     StepStatusAndFormatSection(
                         status = status,
                         onStatusChange = { status = it },
@@ -473,6 +510,7 @@ fun AddEditBookScreen(
                         onFormatRequest = ::requestFormatChange,
                         countVolumes = countVolumes,
                         onCountVolumesChange = { countVolumes = it },
+                        smoothPhysics = smoothPhysics,
                     )
                     StepReadingDataSection(
                         format = format,
@@ -574,125 +612,162 @@ fun AddEditBookScreen(
                         onRemoveChapterRow = { idx ->
                             chapterRows.removeAt(idx)
                         },
+                        smoothPhysics = smoothPhysics,
                     )
                     Spacer(modifier = Modifier.height(24.dp))
+                    }
                 } else {
-                    when (step) {
-                        0 -> {
-                            StepTitleSection(
-                                title = title,
-                                onTitleChange = { title = it },
-                            )
-                            StepStatusAndFormatSection(
-                                status = status,
-                                onStatusChange = { status = it },
-                                format = format,
-                                onFormatRequest = ::requestFormatChange,
-                                countVolumes = countVolumes,
-                                onCountVolumesChange = { countVolumes = it },
-                            )
-                        }
-                        else -> StepReadingDataSection(
-                            format = format,
-                            countVolumes = countVolumes,
-                            isOngoing = isOngoing,
-                            onOngoingChange = { isOngoing = it },
-                            manualWordsText = manualWordsText,
-                            onManualWordsChange = { manualWordsText = it },
-                            manualVolumesText = manualVolumesText,
-                            onManualVolumesChange = { manualVolumesText = it },
-                            totalVolumesText = totalVolumesText,
-                            onTotalVolumesChange = { totalVolumesText = it },
-                            manualWebChaptersText = manualWebChaptersText,
-                            onManualWebChaptersChange = { manualWebChaptersText = it },
-                            totalWebChaptersText = totalWebChaptersText,
-                            onTotalWebChaptersChange = { totalWebChaptersText = it },
-                            useDetailedVolumes = useDetailedVolumes,
-                            onToggleDetailedVolumes = { enabled ->
-                                useDetailedVolumes = enabled
-                                if (enabled && volumeRows.isEmpty()) {
-                                    volumeRows.add(EditableVolumeRow(volumeText = "1", wordsText = ""))
-                                } else if (!enabled && volumeRows.isNotEmpty()) {
-                                    manualWordsText = volumeRows.sumOf { it.wordsText.toIntOrNull() ?: 0 }.toString()
-                                    manualVolumesText = volumeRows.size.toString()
+                    AnimatedContent(
+                        targetState = step,
+                        transitionSpec = {
+                            if (!smoothPhysics) {
+                                ContentTransform(EnterTransition.None, ExitTransition.None)
+                            } else {
+                                val forward = targetState > initialState
+                                (slideInHorizontally(
+                                    animationSpec = tween(190, easing = EditorEaseOut),
+                                ) { width -> if (forward) (width * 0.18f).toInt() else -(width * 0.18f).toInt() } +
+                                    fadeIn(animationSpec = tween(160, easing = EditorEaseOut)))
+                                    .togetherWith(
+                                        slideOutHorizontally(
+                                            animationSpec = tween(145, easing = EditorEaseOut),
+                                        ) { width -> if (forward) -(width * 0.12f).toInt() else (width * 0.12f).toInt() } +
+                                            fadeOut(animationSpec = tween(120, easing = EditorEaseOut)),
+                                    )
+                            }
+                        },
+                        label = "editor_step_transition",
+                        modifier = Modifier.fillMaxSize(),
+                    ) { currentStep ->
+                        val stepScrollState = rememberScrollState()
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .widthIn(max = 560.dp)
+                                .verticalScroll(stepScrollState)
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(18.dp),
+                        ) {
+                            when (currentStep) {
+                                0 -> {
+                                    StepTitleSection(
+                                        title = title,
+                                        onTitleChange = { title = it },
+                                    )
+                                    StepStatusAndFormatSection(
+                                        status = status,
+                                        onStatusChange = { status = it },
+                                        format = format,
+                                        onFormatRequest = ::requestFormatChange,
+                                        countVolumes = countVolumes,
+                                        onCountVolumesChange = { countVolumes = it },
+                                        smoothPhysics = smoothPhysics,
+                                    )
                                 }
-                            },
-                            volumeRows = volumeRows,
-                            onAddVolumeRow = {
-                                val lastNum = volumeRows.lastOrNull()?.volumeText?.replace(',', '.')?.toDoubleOrNull()
-                                    ?: volumeRows.size.toDouble()
-                                volumeRows.add(
-                                    EditableVolumeRow(
-                                        volumeText = fmtVolumeNum(lastNum + 1.0),
-                                        wordsText = "",
-                                    ),
+                                else -> StepReadingDataSection(
+                                    format = format,
+                                    countVolumes = countVolumes,
+                                    isOngoing = isOngoing,
+                                    onOngoingChange = { isOngoing = it },
+                                    manualWordsText = manualWordsText,
+                                    onManualWordsChange = { manualWordsText = it },
+                                    manualVolumesText = manualVolumesText,
+                                    onManualVolumesChange = { manualVolumesText = it },
+                                    totalVolumesText = totalVolumesText,
+                                    onTotalVolumesChange = { totalVolumesText = it },
+                                    manualWebChaptersText = manualWebChaptersText,
+                                    onManualWebChaptersChange = { manualWebChaptersText = it },
+                                    totalWebChaptersText = totalWebChaptersText,
+                                    onTotalWebChaptersChange = { totalWebChaptersText = it },
+                                    useDetailedVolumes = useDetailedVolumes,
+                                    onToggleDetailedVolumes = { enabled ->
+                                        useDetailedVolumes = enabled
+                                        if (enabled && volumeRows.isEmpty()) {
+                                            volumeRows.add(EditableVolumeRow(volumeText = "1", wordsText = ""))
+                                        } else if (!enabled && volumeRows.isNotEmpty()) {
+                                            manualWordsText = volumeRows.sumOf { it.wordsText.toIntOrNull() ?: 0 }.toString()
+                                            manualVolumesText = volumeRows.size.toString()
+                                        }
+                                    },
+                                    volumeRows = volumeRows,
+                                    onAddVolumeRow = {
+                                        val lastNum = volumeRows.lastOrNull()?.volumeText?.replace(',', '.')?.toDoubleOrNull()
+                                            ?: volumeRows.size.toDouble()
+                                        volumeRows.add(
+                                            EditableVolumeRow(
+                                                volumeText = fmtVolumeNum(lastNum + 1.0),
+                                                wordsText = "",
+                                            ),
+                                        )
+                                    },
+                                    onUpdateVolumeRow = { idx, volTxt, wordsTxt ->
+                                        volumeRows[idx] = volumeRows[idx].copy(volumeText = volTxt, wordsText = wordsTxt)
+                                    },
+                                    onRemoveVolumeRow = { idx ->
+                                        if (volumeRows.size > 1) volumeRows.removeAt(idx)
+                                    },
+                                    useDetailedChapters = useDetailedChapters,
+                                    onToggleDetailedChapters = { enabled ->
+                                        useDetailedChapters = enabled
+                                        if (!enabled && chapterRows.isNotEmpty()) {
+                                            manualWordsText = chapterRows.sumOf { it.words }.toString()
+                                            manualWebChaptersText = BookItem.countUniqueChapters(
+                                                chapterRows.map { ChapterEntry(startChapter = it.startChapter, endChapter = it.endChapter, wordCount = it.words) },
+                                            ).toString()
+                                        }
+                                    },
+                                    chapterRows = chapterRows,
+                                    rangeFromText = rangeFromText,
+                                    onRangeFromChange = { rangeFromText = it },
+                                    rangeToText = rangeToText,
+                                    onRangeToChange = { rangeToText = it },
+                                    rangeWordsText = rangeWordsText,
+                                    onRangeWordsChange = { rangeWordsText = it },
+                                    onAddRange = {
+                                        val from = rangeFromText.toIntOrNull()
+                                        val to = rangeToText.toIntOrNull()
+                                        val words = rangeWordsText.toIntOrNull() ?: 0
+                                        when {
+                                            from == null || from <= 0 || to == null || to <= 0 ->
+                                                showError("Введите корректные номера глав (от и до)")
+                                            to < from ->
+                                                showError("Конечная глава должна быть не меньше начальной")
+                                            words <= 0 ->
+                                                showError("Укажите количество слов в диапазоне")
+                                            else -> {
+                                                chapterRows.add(EditableChapterRow(startChapter = from, endChapter = to, words = words))
+                                                rangeFromText = (to + 1).toString()
+                                                rangeToText = ""
+                                                rangeWordsText = ""
+                                            }
+                                        }
+                                    },
+                                    singleChapterNumText = singleChapterNumText,
+                                    onSingleChapterNumChange = { singleChapterNumText = it },
+                                    singleChapterWordsText = singleChapterWordsText,
+                                    onSingleChapterWordsChange = { singleChapterWordsText = it },
+                                    onAddSingleChapter = {
+                                        val num = singleChapterNumText.toIntOrNull()
+                                        val words = singleChapterWordsText.toIntOrNull() ?: 0
+                                        when {
+                                            num == null || num <= 0 ->
+                                                showError("Введите номер главы")
+                                            words <= 0 ->
+                                                showError("Укажите количество слов в главе")
+                                            else -> {
+                                                chapterRows.add(EditableChapterRow(startChapter = num, endChapter = num, words = words))
+                                                singleChapterNumText = (num + 1).toString()
+                                                singleChapterWordsText = ""
+                                            }
+                                        }
+                                    },
+                                    onRemoveChapterRow = { idx ->
+                                        chapterRows.removeAt(idx)
+                                    },
+                                    smoothPhysics = smoothPhysics,
                                 )
-                            },
-                            onUpdateVolumeRow = { idx, volTxt, wordsTxt ->
-                                volumeRows[idx] = volumeRows[idx].copy(volumeText = volTxt, wordsText = wordsTxt)
-                            },
-                            onRemoveVolumeRow = { idx ->
-                                if (volumeRows.size > 1) volumeRows.removeAt(idx)
-                            },
-                            useDetailedChapters = useDetailedChapters,
-                            onToggleDetailedChapters = { enabled ->
-                                useDetailedChapters = enabled
-                                if (!enabled && chapterRows.isNotEmpty()) {
-                                    manualWordsText = chapterRows.sumOf { it.words }.toString()
-                                    manualWebChaptersText = BookItem.countUniqueChapters(
-                                        chapterRows.map { ChapterEntry(startChapter = it.startChapter, endChapter = it.endChapter, wordCount = it.words) },
-                                    ).toString()
-                                }
-                            },
-                            chapterRows = chapterRows,
-                            rangeFromText = rangeFromText,
-                            onRangeFromChange = { rangeFromText = it },
-                            rangeToText = rangeToText,
-                            onRangeToChange = { rangeToText = it },
-                            rangeWordsText = rangeWordsText,
-                            onRangeWordsChange = { rangeWordsText = it },
-                            onAddRange = {
-                                val from = rangeFromText.toIntOrNull()
-                                val to = rangeToText.toIntOrNull()
-                                val words = rangeWordsText.toIntOrNull() ?: 0
-                                when {
-                                    from == null || from <= 0 || to == null || to <= 0 ->
-                                        showError("Введите корректные номера глав (от и до)")
-                                    to < from ->
-                                        showError("Конечная глава должна быть не меньше начальной")
-                                    words <= 0 ->
-                                        showError("Укажите количество слов в диапазоне")
-                                    else -> {
-                                        chapterRows.add(EditableChapterRow(startChapter = from, endChapter = to, words = words))
-                                        rangeFromText = (to + 1).toString()
-                                        rangeToText = ""
-                                        rangeWordsText = ""
-                                    }
-                                }
-                            },
-                            singleChapterNumText = singleChapterNumText,
-                            onSingleChapterNumChange = { singleChapterNumText = it },
-                            singleChapterWordsText = singleChapterWordsText,
-                            onSingleChapterWordsChange = { singleChapterWordsText = it },
-                            onAddSingleChapter = {
-                                val num = singleChapterNumText.toIntOrNull()
-                                val words = singleChapterWordsText.toIntOrNull() ?: 0
-                                when {
-                                    num == null || num <= 0 ->
-                                        showError("Введите номер главы")
-                                    words <= 0 ->
-                                        showError("Укажите количество слов в главе")
-                                    else -> {
-                                        chapterRows.add(EditableChapterRow(startChapter = num, endChapter = num, words = words))
-                                        singleChapterNumText = (num + 1).toString()
-                                        singleChapterWordsText = ""
-                                    }
-                                }
-                            },
-                            onRemoveChapterRow = { idx ->
-                                chapterRows.removeAt(idx)
-                            },
-                        )
+                            }
+                        }
                     }
                 }
             }
@@ -740,9 +815,12 @@ fun AddEditBookScreen(
 @Composable
 private fun StepIndicatorBar(
     currentStep: Int,
+    smoothPhysics: Boolean,
     onStepClick: (Int) -> Unit,
 ) {
     val design = LocalAppDesign.current
+    val tabShape = remember { RoundedCornerShape(6.dp) }
+    val barShape = remember { RoundedCornerShape(2.dp) }
     Row(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier
@@ -753,20 +831,49 @@ private fun StepIndicatorBar(
         stepTitles.forEachIndexed { idx, label ->
             val active = idx <= currentStep
             val current = idx == currentStep
+            val interactionSource = remember { MutableInteractionSource() }
+            val barFill by animateFloatAsState(
+                targetValue = if (active) 1f else 0f,
+                animationSpec = if (smoothPhysics) spring(dampingRatio = 0.82f, stiffness = 460f) else snap(),
+                label = "step_bar_fill",
+            )
+            val textColor by animateColorAsState(
+                targetValue = if (current) design.foregroundColor else design.mutedTextColor,
+                animationSpec = if (smoothPhysics) tween(160, easing = EditorEaseOut) else snap(),
+                label = "step_label_color",
+            )
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(6.dp))
-                    .clickable { onStepClick(idx) }
+                    .springPressScale(
+                        interactionSource = interactionSource,
+                        enabled = smoothPhysics,
+                        pressedScale = 0.96f,
+                    )
+                    .clip(tabShape)
+                    .clickable(
+                        interactionSource = interactionSource,
+                        indication = androidx.compose.material3.ripple(),
+                        onClick = { onStepClick(idx) },
+                    )
                     .padding(vertical = 2.dp),
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(3.5.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(if (active) design.accent else design.dividerColor),
-                )
+                        .clip(barShape)
+                        .background(design.dividerColor),
+                ) {
+                    if (barFill > 0.005f) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(barFill)
+                                .height(3.5.dp)
+                                .background(design.accent),
+                        )
+                    }
+                }
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = "${idx + 1}. $label",
@@ -774,7 +881,7 @@ private fun StepIndicatorBar(
                         fontSize = 12.sp,
                         fontWeight = if (current) FontWeight.Bold else FontWeight.Medium,
                     ),
-                    color = if (current) design.foregroundColor else design.mutedTextColor,
+                    color = textColor,
                 )
             }
         }
@@ -807,8 +914,10 @@ private fun StepStatusAndFormatSection(
     onFormatRequest: (BookFormat) -> Unit,
     countVolumes: Boolean,
     onCountVolumesChange: (Boolean) -> Unit,
+    smoothPhysics: Boolean,
 ) {
     val design = LocalAppDesign.current
+    val chipShape = remember(design.smallRadius) { RoundedCornerShape(design.smallRadius) }
 
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Column {
@@ -820,19 +929,43 @@ private fun StepStatusAndFormatSection(
                 BookStatus.entries.forEach { s ->
                     val selected = status == s
                     val sc = design.statusColor(s)
-                    val chipShape = RoundedCornerShape(design.smallRadius)
+                    val chipInteraction = remember { MutableInteractionSource() }
+                    val bgColor by animateColorAsState(
+                        targetValue = if (selected) sc.copy(alpha = 0.14f) else design.cardColor,
+                        animationSpec = if (smoothPhysics) tween(160, easing = EditorEaseOut) else snap(),
+                        label = "status_chip_bg",
+                    )
+                    val borderColor by animateColorAsState(
+                        targetValue = if (selected) sc else design.dividerColor,
+                        animationSpec = if (smoothPhysics) tween(160, easing = EditorEaseOut) else snap(),
+                        label = "status_chip_border",
+                    )
+                    val labelColor by animateColorAsState(
+                        targetValue = if (selected) sc else design.foregroundColor,
+                        animationSpec = if (smoothPhysics) tween(160, easing = EditorEaseOut) else snap(),
+                        label = "status_chip_label",
+                    )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .testTag("status_chip_${s.name.lowercase()}")
+                            .springPressScale(
+                                interactionSource = chipInteraction,
+                                enabled = smoothPhysics,
+                                pressedScale = 0.95f,
+                            )
                             .clip(chipShape)
-                            .background(if (selected) sc.copy(alpha = 0.14f) else design.cardColor)
+                            .background(bgColor)
                             .border(
                                 width = if (selected) 1.5.dp else 0.8.dp,
-                                color = if (selected) sc else design.dividerColor,
+                                color = borderColor,
                                 shape = chipShape,
                             )
-                            .clickable { onStatusChange(s) }
+                            .clickable(
+                                interactionSource = chipInteraction,
+                                indication = androidx.compose.material3.ripple(),
+                                onClick = { onStatusChange(s) },
+                            )
                             .padding(horizontal = 12.dp, vertical = 9.dp),
                     ) {
                         Box(
@@ -847,7 +980,7 @@ private fun StepStatusAndFormatSection(
                             style = MaterialTheme.typography.bodyMedium.copy(
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                             ),
-                            color = if (selected) sc else design.foregroundColor,
+                            color = labelColor,
                         )
                     }
                 }
@@ -909,7 +1042,19 @@ private fun StepStatusAndFormatSection(
             }
         }
 
-        if (format != BookFormat.WEB) {
+        AnimatedVisibility(
+            visible = format != BookFormat.WEB,
+            enter = if (smoothPhysics) {
+                expandVertically(spring(dampingRatio = 0.86f, stiffness = 440f)) + fadeIn(tween(150))
+            } else {
+                EnterTransition.None
+            },
+            exit = if (smoothPhysics) {
+                shrinkVertically(spring(dampingRatio = 0.9f, stiffness = 480f)) + fadeOut(tween(120))
+            } else {
+                ExitTransition.None
+            },
+        ) {
             StyledCardContainer {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -981,8 +1126,10 @@ private fun StepReadingDataSection(
     onSingleChapterWordsChange: (String) -> Unit,
     onAddSingleChapter: () -> Unit,
     onRemoveChapterRow: (Int) -> Unit,
+    smoothPhysics: Boolean,
 ) {
     val design = LocalAppDesign.current
+    val smallShape = remember(design.smallRadius) { RoundedCornerShape(design.smallRadius) }
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (format == BookFormat.WEB) {
@@ -1017,18 +1164,37 @@ private fun StepReadingDataSection(
                 }
             }
 
-            if (useDetailedChapters) {
-                val totalChWords = chapterRows.sumOf { it.words }
-                val uniqueChaps = BookItem.countUniqueChapters(
-                    chapterRows.map { ChapterEntry(startChapter = it.startChapter, endChapter = it.endChapter, wordCount = it.words) },
-                )
+            AnimatedContent(
+                targetState = useDetailedChapters,
+                transitionSpec = {
+                    if (!smoothPhysics) {
+                        ContentTransform(EnterTransition.None, ExitTransition.None)
+                    } else {
+                        (expandVertically(spring(dampingRatio = 0.86f, stiffness = 420f)) + fadeIn(tween(150)))
+                            .togetherWith(shrinkVertically(spring(dampingRatio = 0.9f, stiffness = 460f)) + fadeOut(tween(120)))
+                    }
+                },
+                label = "detailed_chapters_switch",
+            ) { isDetailedChapters ->
+                if (isDetailedChapters) {
+                    val totalChWords by remember(chapterRows) {
+                        derivedStateOf { chapterRows.sumOf { it.words } }
+                    }
+                    val uniqueChaps by remember(chapterRows) {
+                        derivedStateOf {
+                            BookItem.countUniqueChapters(
+                                chapterRows.map { ChapterEntry(startChapter = it.startChapter, endChapter = it.endChapter, wordCount = it.words) },
+                            )
+                        }
+                    }
 
-                StyledCardContainer {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        StyledCardContainer {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -1093,11 +1259,18 @@ private fun StepReadingDataSection(
                                 testTag = "input_range_words",
                             )
                         }
+                        val addRangeInteraction = remember { MutableInteractionSource() }
                         OutlinedButton(
                             onClick = onAddRange,
-                            shape = RoundedCornerShape(design.smallRadius),
+                            interactionSource = addRangeInteraction,
+                            shape = smallShape,
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .springPressScale(
+                                    interactionSource = addRangeInteraction,
+                                    enabled = smoothPhysics,
+                                    pressedScale = 0.97f,
+                                )
                                 .testTag("button_add_range"),
                         ) {
                             Icon(
@@ -1146,11 +1319,18 @@ private fun StepReadingDataSection(
                                 testTag = "input_single_chapter_words",
                             )
                         }
+                        val addSingleInteraction = remember { MutableInteractionSource() }
                         OutlinedButton(
                             onClick = onAddSingleChapter,
-                            shape = RoundedCornerShape(design.smallRadius),
+                            interactionSource = addSingleInteraction,
+                            shape = smallShape,
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .springPressScale(
+                                    interactionSource = addSingleInteraction,
+                                    enabled = smoothPhysics,
+                                    pressedScale = 0.97f,
+                                )
                                 .testTag("button_add_single_chapter"),
                         ) {
                             Icon(
@@ -1170,8 +1350,26 @@ private fun StepReadingDataSection(
                 }
 
                 // Existing ranges & chapters list
-                if (chapterRows.isNotEmpty()) {
-                    StyledCardContainer {
+                AnimatedVisibility(
+                    visible = chapterRows.isNotEmpty(),
+                    enter = if (smoothPhysics) {
+                        expandVertically(spring(dampingRatio = 0.86f, stiffness = 420f)) + fadeIn(tween(150))
+                    } else {
+                        EnterTransition.None
+                    },
+                    exit = if (smoothPhysics) {
+                        shrinkVertically(spring(dampingRatio = 0.9f, stiffness = 460f)) + fadeOut(tween(120))
+                    } else {
+                        ExitTransition.None
+                    },
+                ) {
+                    StyledCardContainer(
+                        modifier = if (smoothPhysics) {
+                            Modifier.animateContentSize(spring(dampingRatio = 0.86f, stiffness = 420f))
+                        } else {
+                            Modifier
+                        },
+                    ) {
                         Column {
                             chapterRows.forEachIndexed { idx, row ->
                                 Row(
@@ -1217,21 +1415,23 @@ private fun StepReadingDataSection(
                         }
                     }
                 }
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SectionLabel("Слова и главы")
-                    AppNumberField(
-                        value = manualWordsText,
-                        onValueChange = onManualWordsChange,
-                        label = "Прочитано слов",
-                        testTag = "input_manual_words",
-                    )
-                    AppNumberField(
-                        value = manualWebChaptersText,
-                        onValueChange = onManualWebChaptersChange,
-                        label = "Прочитано глав",
-                        testTag = "input_manual_web_chapters",
-                    )
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SectionLabel("Слова и главы")
+                        AppNumberField(
+                            value = manualWordsText,
+                            onValueChange = onManualWordsChange,
+                            label = "Прочитано слов",
+                            testTag = "input_manual_words",
+                        )
+                        AppNumberField(
+                            value = manualWebChaptersText,
+                            onValueChange = onManualWebChaptersChange,
+                            label = "Прочитано глав",
+                            testTag = "input_manual_web_chapters",
+                        )
+                    }
                 }
             }
 
@@ -1265,19 +1465,33 @@ private fun StepReadingDataSection(
                             ),
                         )
                     }
-                    if (!isOngoing) {
-                        HorizontalDivider(
-                            thickness = 0.7.dp,
-                            color = design.dividerColor,
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                        )
-                        Box(modifier = Modifier.padding(14.dp)) {
-                            AppNumberField(
-                                value = totalWebChaptersText,
-                                onValueChange = onTotalWebChaptersChange,
-                                label = "Всего глав в новелле (необязательно)",
-                                testTag = "input_total_web_chapters",
+                    AnimatedVisibility(
+                        visible = !isOngoing,
+                        enter = if (smoothPhysics) {
+                            expandVertically(spring(dampingRatio = 0.86f, stiffness = 440f)) + fadeIn(tween(150))
+                        } else {
+                            EnterTransition.None
+                        },
+                        exit = if (smoothPhysics) {
+                            shrinkVertically(spring(dampingRatio = 0.9f, stiffness = 480f)) + fadeOut(tween(120))
+                        } else {
+                            ExitTransition.None
+                        },
+                    ) {
+                        Column {
+                            HorizontalDivider(
+                                thickness = 0.7.dp,
+                                color = design.dividerColor,
+                                modifier = Modifier.padding(horizontal = 16.dp),
                             )
+                            Box(modifier = Modifier.padding(14.dp)) {
+                                AppNumberField(
+                                    value = totalWebChaptersText,
+                                    onValueChange = onTotalWebChaptersChange,
+                                    label = "Всего глав в новелле (необязательно)",
+                                    testTag = "input_total_web_chapters",
+                                )
+                            }
                         }
                     }
                 }
@@ -1317,110 +1531,165 @@ private fun StepReadingDataSection(
                 }
             }
 
-            if (format == BookFormat.SERIES && useDetailedVolumes) {
-                val sumWords = volumeRows.sumOf { it.wordsText.toIntOrNull() ?: 0 }
-                StyledCardContainer {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Всего прочитано",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = design.mutedTextColor,
-                            )
-                            Text(
-                                text = "${fmtNum(sumWords)} сл. · ${volumeRows.size} т.",
-                                style = NumberTextStyle.copy(
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold,
-                                ),
-                                color = design.tagColor(format),
-                            )
-                        }
+            AnimatedContent(
+                targetState = format == BookFormat.SERIES && useDetailedVolumes,
+                transitionSpec = {
+                    if (!smoothPhysics) {
+                        ContentTransform(EnterTransition.None, ExitTransition.None)
+                    } else {
+                        (expandVertically(spring(dampingRatio = 0.86f, stiffness = 420f)) + fadeIn(tween(150)))
+                            .togetherWith(shrinkVertically(spring(dampingRatio = 0.9f, stiffness = 460f)) + fadeOut(tween(120)))
                     }
-                }
-
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    volumeRows.forEachIndexed { idx, row ->
+                },
+                label = "detailed_volumes_switch",
+            ) { isDetailedVolumes ->
+                if (isDetailedVolumes) {
+                    val sumWords by remember(volumeRows) {
+                        derivedStateOf { volumeRows.sumOf { it.wordsText.toIntOrNull() ?: 0 } }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         StyledCardContainer {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
                             ) {
-                                AppDecimalField(
-                                    value = row.volumeText,
-                                    onValueChange = { onUpdateVolumeRow(idx, it, row.wordsText) },
-                                    label = "Том",
-                                    modifier = Modifier.weight(0.9f),
-                                )
-                                AppNumberField(
-                                    value = row.wordsText,
-                                    onValueChange = { onUpdateVolumeRow(idx, row.volumeText, it) },
-                                    label = "Слов",
-                                    modifier = Modifier.weight(1.7f),
-                                )
-                                if (volumeRows.size > 1) {
-                                    IconButton(onClick = { onRemoveVolumeRow(idx) }) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.DeleteOutline,
-                                            contentDescription = "Удалить том",
-                                            tint = design.mutedTextColor,
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                    }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Всего прочитано",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = design.mutedTextColor,
+                                    )
+                                    Text(
+                                        text = "${fmtNum(sumWords)} сл. · ${volumeRows.size} т.",
+                                        style = NumberTextStyle.copy(
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.Bold,
+                                        ),
+                                        color = design.tagColor(format),
+                                    )
                                 }
                             }
                         }
+
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = if (smoothPhysics) {
+                                Modifier.animateContentSize(spring(dampingRatio = 0.86f, stiffness = 420f))
+                            } else {
+                                Modifier
+                            },
+                        ) {
+                            volumeRows.forEachIndexed { idx, row ->
+                                StyledCardContainer {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    ) {
+                                        AppDecimalField(
+                                            value = row.volumeText,
+                                            onValueChange = { onUpdateVolumeRow(idx, it, row.wordsText) },
+                                            label = "Том",
+                                            modifier = Modifier.weight(0.9f),
+                                        )
+                                        AppNumberField(
+                                            value = row.wordsText,
+                                            onValueChange = { onUpdateVolumeRow(idx, row.volumeText, it) },
+                                            label = "Слов",
+                                            modifier = Modifier.weight(1.7f),
+                                        )
+                                        if (volumeRows.size > 1) {
+                                            IconButton(onClick = { onRemoveVolumeRow(idx) }) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.DeleteOutline,
+                                                    contentDescription = "Удалить том",
+                                                    tint = design.mutedTextColor,
+                                                    modifier = Modifier.size(18.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            val addVolumeInteraction = remember { MutableInteractionSource() }
+                            OutlinedButton(
+                                onClick = onAddVolumeRow,
+                                interactionSource = addVolumeInteraction,
+                                shape = smallShape,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .springPressScale(
+                                        interactionSource = addVolumeInteraction,
+                                        enabled = smoothPhysics,
+                                        pressedScale = 0.97f,
+                                    )
+                                    .testTag("button_add_volume"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Add,
+                                    contentDescription = null,
+                                    tint = design.accent,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Добавить том",
+                                    color = design.accent,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
                     }
-                    OutlinedButton(
-                        onClick = onAddVolumeRow,
-                        shape = RoundedCornerShape(design.smallRadius),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("button_add_volume"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Add,
-                            contentDescription = null,
-                            tint = design.accent,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "Добавить том",
-                            color = design.accent,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                }
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SectionLabel("Слова и тома")
-                    AppNumberField(
-                        value = manualWordsText,
-                        onValueChange = onManualWordsChange,
-                        label = "Прочитано слов",
-                        testTag = "input_manual_words",
-                    )
-                    if (countVolumes) {
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SectionLabel("Слова и тома")
                         AppNumberField(
-                            value = manualVolumesText,
-                            onValueChange = onManualVolumesChange,
-                            label = "Прочитано томов",
-                            testTag = "input_manual_volumes",
+                            value = manualWordsText,
+                            onValueChange = onManualWordsChange,
+                            label = "Прочитано слов",
+                            testTag = "input_manual_words",
                         )
+                        AnimatedVisibility(
+                            visible = countVolumes,
+                            enter = if (smoothPhysics) {
+                                expandVertically(spring(dampingRatio = 0.86f, stiffness = 440f)) + fadeIn(tween(150))
+                            } else {
+                                EnterTransition.None
+                            },
+                            exit = if (smoothPhysics) {
+                                shrinkVertically(spring(dampingRatio = 0.9f, stiffness = 480f)) + fadeOut(tween(120))
+                            } else {
+                                ExitTransition.None
+                            },
+                        ) {
+                            AppNumberField(
+                                value = manualVolumesText,
+                                onValueChange = onManualVolumesChange,
+                                label = "Прочитано томов",
+                                testTag = "input_manual_volumes",
+                            )
+                        }
                     }
                 }
             }
 
-            if (countVolumes) {
+            AnimatedVisibility(
+                visible = countVolumes,
+                enter = if (smoothPhysics) {
+                    expandVertically(spring(dampingRatio = 0.86f, stiffness = 440f)) + fadeIn(tween(150))
+                } else {
+                    EnterTransition.None
+                },
+                exit = if (smoothPhysics) {
+                    shrinkVertically(spring(dampingRatio = 0.9f, stiffness = 480f)) + fadeOut(tween(120))
+                } else {
+                    ExitTransition.None
+                },
+            ) {
                 StyledCardContainer {
                     Column {
                         Row(
@@ -1450,19 +1719,33 @@ private fun StepReadingDataSection(
                                 ),
                             )
                         }
-                        if (!isOngoing) {
-                            HorizontalDivider(
-                                thickness = 0.7.dp,
-                                color = design.dividerColor,
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                            )
-                            Box(modifier = Modifier.padding(14.dp)) {
-                                AppNumberField(
-                                    value = totalVolumesText,
-                                    onValueChange = onTotalVolumesChange,
-                                    label = "Всего томов (необязательно)",
-                                    testTag = "input_total_volumes",
+                        AnimatedVisibility(
+                            visible = !isOngoing,
+                            enter = if (smoothPhysics) {
+                                expandVertically(spring(dampingRatio = 0.86f, stiffness = 440f)) + fadeIn(tween(150))
+                            } else {
+                                EnterTransition.None
+                            },
+                            exit = if (smoothPhysics) {
+                                shrinkVertically(spring(dampingRatio = 0.9f, stiffness = 480f)) + fadeOut(tween(120))
+                            } else {
+                                ExitTransition.None
+                            },
+                        ) {
+                            Column {
+                                HorizontalDivider(
+                                    thickness = 0.7.dp,
+                                    color = design.dividerColor,
+                                    modifier = Modifier.padding(horizontal = 16.dp),
                                 )
+                                Box(modifier = Modifier.padding(14.dp)) {
+                                    AppNumberField(
+                                        value = totalVolumesText,
+                                        onValueChange = onTotalVolumesChange,
+                                        label = "Всего томов (необязательно)",
+                                        testTag = "input_total_volumes",
+                                    )
+                                }
                             }
                         }
                     }
