@@ -136,7 +136,7 @@ fun TitleDetailScreen(
                 val statusColor = design.statusColor(book.status)
                 val tagColor = design.tagColor(book.format)
                 val volumeBreakdownColor = Color(design.settings.tagSeriesColor)
-                val chapterBreakdownColor = Color(design.settings.tagWebColor)
+                val chapterBreakdownColor = volumeBreakdownColor
 
                 val breakdownTiles: List<BreakdownTileEntry>
                 val breakdownTitle: String

@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,9 +13,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,8 +40,10 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Upload
@@ -70,7 +76,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -132,10 +141,6 @@ fun SettingsScreen(
 
     fun showMessage(msg: String) {
         scope.launch { snackbarHostState.showSnackbar(msg) }
-    }
-
-    val dateStamp = remember {
-        SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
     }
 
     val exportLibraryLauncher = rememberLauncherForActivityResult(
@@ -226,31 +231,32 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
-            Column(
+            LazyColumn(
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(design.sectionGap),
                 modifier = Modifier
                     .fillMaxSize()
                     .widthIn(max = 640.dp)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 14.dp)
                     .navigationBarsPadding()
                     .imePadding(),
-                verticalArrangement = Arrangement.spacedBy(design.sectionGap),
             ) {
                 // 1. Themes (AMOLED / Dark / Light)
-                Column {
-                    SectionLabel("Тема")
-                    StyledCardContainer {
-                        Column {
-                            ThemeMode.entries.forEachIndexed { idx, mode ->
-                                RadioOptionRow(
-                                    title = mode.label,
-                                    subtitle = mode.subtitle,
-                                    selected = settings.themeMode == mode,
-                                    onClick = { viewModel.setThemeMode(mode) },
-                                    testTag = "theme_${mode.name.lowercase()}",
-                                )
-                                if (idx < ThemeMode.entries.lastIndex) {
-                                    SettingsDivider()
+                item(key = "theme") {
+                    Column {
+                        SectionLabel("Тема")
+                        StyledCardContainer {
+                            Column {
+                                ThemeMode.entries.forEachIndexed { idx, mode ->
+                                    RadioOptionRow(
+                                        title = mode.label,
+                                        subtitle = mode.subtitle,
+                                        selected = settings.themeMode == mode,
+                                        onClick = { viewModel.setThemeMode(mode) },
+                                        testTag = "theme_${mode.name.lowercase()}",
+                                    )
+                                    if (idx < ThemeMode.entries.lastIndex) {
+                                        SettingsDivider()
+                                    }
                                 }
                             }
                         }
@@ -258,378 +264,406 @@ fun SettingsScreen(
                 }
 
                 // 2. Colors
-                Column {
-                    SectionLabel("Цвета")
-                    StyledCardContainer {
-                        ActionRow(
-                            icon = Icons.Rounded.Palette,
-                            title = "Цвета акцента, статусов и форматов",
-                            subtitle = "Настроить вручную или сбросить к исходным",
-                            onClick = { showColorsDialog = true },
-                            testTag = "settings_colors_row",
-                        )
+                item(key = "colors") {
+                    Column {
+                        SectionLabel("Цвета")
+                        StyledCardContainer {
+                            ActionRow(
+                                icon = Icons.Rounded.Palette,
+                                title = "Цвета акцента, статусов и форматов",
+                                subtitle = "Настроить вручную или сбросить к исходным",
+                                onClick = { showColorsDialog = true },
+                                testTag = "settings_colors_row",
+                            )
+                        }
+                    }
+                }
+
+                // 3. Card Style Picker with visual previews
+                item(key = "card_style") {
+                    Column {
+                        SectionLabel("Стиль карточек")
+                        StyledCardContainer {
+                            Column {
+                                CardStyle.entries.forEachIndexed { idx, style ->
+                                    CardStyleOptionTile(
+                                        style = style,
+                                        selected = settings.cardStyle == style,
+                                        onClick = { viewModel.setCardStyle(style) },
+                                        testTag = "card_style_${style.name.lowercase()}",
+                                    )
+                                    if (idx < CardStyle.entries.lastIndex) {
+                                        SettingsDivider()
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 
                 // 4. Header & Cards
-                Column {
-                    SectionLabel("Шапка и карточки")
-                    StyledCardContainer {
-                        Column {
-                            SwitchRow(
-                                title = "Заголовки по центру",
-                                subtitle = "Выравнивать названия экранов в шапке по центру",
-                                checked = settings.centerAppBarTitle,
-                                onCheckedChange = viewModel::setCenterAppBarTitle,
-                                testTag = "switch_center_title",
-                            )
-                            SettingsDivider()
-                            ActionRow(
-                                icon = null,
-                                title = "Название раздела «Библиотека»",
-                                subtitle = "Сейчас: ${settings.effectiveLibraryTitle}",
-                                onClick = { showLibraryTitleDialog = true },
-                                testTag = "settings_library_title_row",
-                            )
-                            SettingsDivider()
-                            SwitchRow(
-                                title = "Статус в карточке",
-                                subtitle = if (settings.showStatusLabel) "Название статуса отображается" else "Скрыто, остаётся цветная метка",
-                                checked = settings.showStatusLabel,
-                                onCheckedChange = viewModel::setShowStatusLabel,
-                                testTag = "switch_show_status_label",
-                            )
-                            SettingsDivider()
-                            SwitchRow(
-                                title = "Стрелка в карточке",
-                                subtitle = if (settings.showCardArrow) "Показывать стрелку > справа" else "Стрелка справа скрыта",
-                                checked = settings.showCardArrow,
-                                onCheckedChange = viewModel::setShowCardArrow,
-                                testTag = "switch_show_card_arrow",
-                            )
-                            SettingsDivider()
-                            SwitchRow(
-                                title = "Название в одну строку",
-                                subtitle = if (settings.singleLineTitle) "Длинное название обрезается с ..." else "До двух строк в карточке",
-                                checked = settings.singleLineTitle,
-                                onCheckedChange = viewModel::setSingleLineTitle,
-                                testTag = "switch_single_line_title",
-                            )
-                            SettingsDivider()
-                            ScaleSettingRow(
-                                title = "Размер карточек",
-                                subtitle = "Уменьшить или увеличить карточки тайтлов",
-                                value = settings.cardScale,
-                                min = AppSettings.CARD_SCALE_MIN,
-                                max = AppSettings.CARD_SCALE_MAX,
-                                step = 0.05f,
-                                onValueChange = viewModel::setCardScale,
-                                testTagPrefix = "card_scale",
-                            )
-                            SettingsDivider()
-                            ScaleSettingRow(
-                                title = "Размер слова «Библиотека»",
-                                subtitle = "Уменьшить или увеличить заголовок в шапке",
-                                value = settings.libraryTitleScale,
-                                min = AppSettings.LIBRARY_TITLE_SCALE_MIN,
-                                max = AppSettings.LIBRARY_TITLE_SCALE_MAX,
-                                step = 0.05f,
-                                onValueChange = viewModel::setLibraryTitleScale,
-                                testTagPrefix = "library_title_scale",
-                            )
-                            SettingsDivider()
-                            CardStyle.entries.forEachIndexed { idx, style ->
-                                RadioOptionRow(
-                                    title = "Карточки: ${style.label}",
-                                    subtitle = style.subtitle,
-                                    selected = settings.cardStyle == style,
-                                    onClick = { viewModel.setCardStyle(style) },
-                                    testTag = "card_style_${style.name.lowercase()}",
-                                )
-                                SettingsDivider()
-                            }
-                            StatusDividerPosition.entries.forEachIndexed { idx, pos ->
-                                RadioOptionRow(
-                                    title = "Линия у статусов: ${pos.label}",
-                                    subtitle = pos.subtitle,
-                                    selected = settings.statusDividerPosition == pos,
-                                    onClick = { viewModel.setStatusDividerPosition(pos) },
-                                    testTag = "status_divider_${pos.name.lowercase()}",
-                                )
-                                if (idx < StatusDividerPosition.entries.lastIndex) {
-                                    SettingsDivider()
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // 4. Analytics Mode (Серии + тома / Серии + веб / Все метрики)
-                Column {
-                    SectionLabel("Режим аналитики")
-                    StyledCardContainer {
-                        Column {
-                            StatsMode.entries.forEachIndexed { idx, mode ->
-                                RadioOptionRow(
-                                    title = mode.label,
-                                    subtitle = mode.subtitle,
-                                    selected = settings.statsMode == mode,
-                                    onClick = { viewModel.setStatsMode(mode) },
-                                    testTag = "stats_mode_${mode.name.lowercase()}",
-                                )
-                                if (idx < StatsMode.entries.lastIndex) {
-                                    SettingsDivider()
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // 4b. Words Card Style (Как в оригинале / В строку)
-                Column {
-                    SectionLabel("Блок «Прочитано слов»")
-                    StyledCardContainer {
-                        Column {
-                            WordsCardStyle.entries.forEachIndexed { idx, style ->
-                                RadioOptionRow(
-                                    title = style.label,
-                                    subtitle = style.subtitle,
-                                    selected = settings.wordsCardStyle == style,
-                                    onClick = { viewModel.setWordsCardStyle(style) },
-                                    testTag = "words_card_style_${style.name.lowercase()}",
-                                )
-                                if (idx < WordsCardStyle.entries.lastIndex) {
-                                    SettingsDivider()
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // 5. Analytics Blocks (Add/Remove & Reorder)
-                Column {
-                    SectionLabel("Блоки аналитики (порядок и видимость)")
-                    val enabled = settings.analyticsSections
-                    val disabled = AnalyticsSectionId.entries.filter { !enabled.contains(it) }
-
-                    if (enabled.isNotEmpty()) {
-                        StyledCardContainer {
-                            Column {
-                                enabled.forEachIndexed { idx, section ->
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                                    ) {
-                                        Checkbox(
-                                            checked = true,
-                                            onCheckedChange = {
-                                                viewModel.toggleAnalyticsSection(section, false)
-                                            },
-                                            colors = CheckboxDefaults.colors(
-                                                checkedColor = design.accent,
-                                                checkmarkColor = if (design.isDark) Color.Black else Color.White,
-                                            ),
-                                        )
-                                        Text(
-                                            text = section.label,
-                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                            color = design.foregroundColor,
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                        if (idx > 0) {
-                                            BoxedIconButton(
-                                                icon = Icons.Rounded.ArrowUpward,
-                                                contentDescription = "Переместить вверх",
-                                                onClick = { viewModel.moveAnalyticsSection(idx, -1) },
-                                                tint = design.foregroundColor,
-                                                testTag = "move_up_${section.key}",
-                                            )
-                                        }
-                                        if (idx < enabled.lastIndex) {
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            BoxedIconButton(
-                                                icon = Icons.Rounded.ArrowDownward,
-                                                contentDescription = "Переместить вниз",
-                                                onClick = { viewModel.moveAnalyticsSection(idx, 1) },
-                                                tint = design.foregroundColor,
-                                                testTag = "move_down_${section.key}",
-                                            )
-                                        }
-                                    }
-                                    if (idx < enabled.lastIndex) {
-                                        SettingsDivider()
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    if (disabled.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        StyledCardContainer {
-                            Column {
-                                disabled.forEachIndexed { idx, section ->
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable { viewModel.toggleAnalyticsSection(section, true) }
-                                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                                    ) {
-                                        Checkbox(
-                                            checked = false,
-                                            onCheckedChange = {
-                                                viewModel.toggleAnalyticsSection(section, true)
-                                            },
-                                            colors = CheckboxDefaults.colors(
-                                                uncheckedColor = design.mutedTextColor,
-                                            ),
-                                        )
-                                        Text(
-                                            text = section.label,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = design.mutedTextColor,
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                    }
-                                    if (idx < disabled.lastIndex) {
-                                        SettingsDivider()
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // 6. Compact Format Detail Settings (all 6 flags)
-                if (settings.analyticsSections.contains(AnalyticsSectionId.FORMAT_DETAIL)) {
+                item(key = "header_and_cards") {
                     Column {
-                        SectionLabel("Настройки блока «По форматам · Компакт»")
+                        SectionLabel("Шапка и карточки")
                         StyledCardContainer {
                             Column {
                                 SwitchRow(
-                                    title = "Без иконок",
-                                    subtitle = "Скрыть иконки слева от названий форматов",
-                                    checked = settings.formatCompactHideIcons,
-                                    onCheckedChange = viewModel::setFormatCompactHideIcons,
+                                    title = "Заголовки по центру",
+                                    subtitle = "Выравнивать названия экранов в шапке по центру",
+                                    checked = settings.centerAppBarTitle,
+                                    onCheckedChange = viewModel::setCenterAppBarTitle,
+                                    testTag = "switch_center_title",
                                 )
                                 SettingsDivider()
-                                SwitchRow(
-                                    title = "Иконки в рамке",
-                                    subtitle = "Помещать иконку формата в квадратный блок",
-                                    checked = settings.formatCompactBoxIcons,
-                                    onCheckedChange = viewModel::setFormatCompactBoxIcons,
-                                )
-                                SettingsDivider()
-                                SwitchRow(
-                                    title = "Без числа тайтлов",
-                                    subtitle = "Скрыть крупное число справа в строке формата",
-                                    checked = settings.formatCompactHideCount,
-                                    onCheckedChange = viewModel::setFormatCompactHideCount,
-                                )
-                                SettingsDivider()
-                                SwitchRow(
-                                    title = "Число в рамке",
-                                    subtitle = "Оформлять счётчик тайтлов внутри блока",
-                                    checked = settings.formatCompactBoxCount,
-                                    onCheckedChange = viewModel::setFormatCompactBoxCount,
-                                )
-                                SettingsDivider()
-                                SwitchRow(
-                                    title = "Объединить серии и синглы",
-                                    subtitle = "Общая строка «Серии/Синглы»",
-                                    checked = settings.formatCompactMergePrint,
-                                    onCheckedChange = viewModel::setFormatCompactMergePrint,
-                                )
-                                SettingsDivider()
-                                SwitchRow(
-                                    title = "Названия «Печатное» и «Веб»",
-                                    subtitle = "Объединить печатные форматы и сократить названия",
-                                    checked = settings.formatCompactPrintNames,
-                                    onCheckedChange = viewModel::setFormatCompactPrintNames,
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // 7. Goals Configuration
-                Column {
-                    SectionLabel("Цели")
-                    StyledCardContainer {
-                        Column {
-                            GoalKey.entries.forEachIndexed { idx, goal ->
-                                val curTarget = settings.goals[goal] ?: 0
                                 ActionRow(
                                     icon = null,
-                                    title = goal.label,
-                                    subtitle = if (curTarget > 0) "Цель: ${fmtNum(curTarget)}" else "Не задана",
-                                    onClick = { editingGoal = goal },
-                                    testTag = "goal_row_${goal.key}",
+                                    title = "Название раздела «Библиотека»",
+                                    subtitle = "Сейчас: ${settings.effectiveLibraryTitle}",
+                                    onClick = { showLibraryTitleDialog = true },
+                                    testTag = "settings_library_title_row",
                                 )
-                                if (idx < GoalKey.entries.lastIndex) {
-                                    SettingsDivider()
+                                SettingsDivider()
+                                SwitchRow(
+                                    title = "Статус в карточке",
+                                    subtitle = if (settings.showStatusLabel) "Название статуса отображается" else "Скрыто, остаётся цветная метка",
+                                    checked = settings.showStatusLabel,
+                                    onCheckedChange = viewModel::setShowStatusLabel,
+                                    testTag = "switch_show_status_label",
+                                )
+                                SettingsDivider()
+                                SwitchRow(
+                                    title = "Стрелка в карточке",
+                                    subtitle = if (settings.showCardArrow) "Показывать стрелку > справа" else "Стрелка справа скрыта",
+                                    checked = settings.showCardArrow,
+                                    onCheckedChange = viewModel::setShowCardArrow,
+                                    testTag = "switch_show_card_arrow",
+                                )
+                                SettingsDivider()
+                                SwitchRow(
+                                    title = "Название в одну строку",
+                                    subtitle = if (settings.singleLineTitle) "Длинное название обрезается с ..." else "До двух строк в карточке",
+                                    checked = settings.singleLineTitle,
+                                    onCheckedChange = viewModel::setSingleLineTitle,
+                                    testTag = "switch_single_line_title",
+                                )
+                                SettingsDivider()
+                                ScaleSettingRow(
+                                    title = "Размер карточек",
+                                    subtitle = "Уменьшить или увеличить карточки тайтлов",
+                                    value = settings.cardScale,
+                                    min = AppSettings.CARD_SCALE_MIN,
+                                    max = AppSettings.CARD_SCALE_MAX,
+                                    step = 0.05f,
+                                    onValueChange = viewModel::setCardScale,
+                                    testTagPrefix = "card_scale",
+                                )
+                                SettingsDivider()
+                                ScaleSettingRow(
+                                    title = "Размер слова «Библиотека»",
+                                    subtitle = "Уменьшить или увеличить заголовок в шапке",
+                                    value = settings.libraryTitleScale,
+                                    min = AppSettings.LIBRARY_TITLE_SCALE_MIN,
+                                    max = AppSettings.LIBRARY_TITLE_SCALE_MAX,
+                                    step = 0.05f,
+                                    onValueChange = viewModel::setLibraryTitleScale,
+                                    testTagPrefix = "library_title_scale",
+                                )
+                                SettingsDivider()
+                                StatusDividerPosition.entries.forEachIndexed { idx, pos ->
+                                    RadioOptionRow(
+                                        title = "Линия у статусов: ${pos.label}",
+                                        subtitle = pos.subtitle,
+                                        selected = settings.statusDividerPosition == pos,
+                                        onClick = { viewModel.setStatusDividerPosition(pos) },
+                                        testTag = "status_divider_${pos.name.lowercase()}",
+                                    )
+                                    if (idx < StatusDividerPosition.entries.lastIndex) {
+                                        SettingsDivider()
+                                    }
                                 }
                             }
                         }
                     }
                 }
 
-                // 8. Data Section (JSON Export / Import / Reset)
-                Column {
-                    SectionLabel("Данные")
-                    StyledCardContainer {
+                // 5. Analytics Mode
+                item(key = "stats_mode") {
+                    Column {
+                        SectionLabel("Режим аналитики")
+                        StyledCardContainer {
+                            Column {
+                                StatsMode.entries.forEachIndexed { idx, mode ->
+                                    RadioOptionRow(
+                                        title = mode.label,
+                                        subtitle = mode.subtitle,
+                                        selected = settings.statsMode == mode,
+                                        onClick = { viewModel.setStatsMode(mode) },
+                                        testTag = "stats_mode_${mode.name.lowercase()}",
+                                    )
+                                    if (idx < StatsMode.entries.lastIndex) {
+                                        SettingsDivider()
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 6. Words Card Style
+                item(key = "words_card_style") {
+                    Column {
+                        SectionLabel("Блок «Прочитано слов»")
+                        StyledCardContainer {
+                            Column {
+                                WordsCardStyle.entries.forEachIndexed { idx, style ->
+                                    RadioOptionRow(
+                                        title = style.label,
+                                        subtitle = style.subtitle,
+                                        selected = settings.wordsCardStyle == style,
+                                        onClick = { viewModel.setWordsCardStyle(style) },
+                                        testTag = "words_card_style_${style.name.lowercase()}",
+                                    )
+                                    if (idx < WordsCardStyle.entries.lastIndex) {
+                                        SettingsDivider()
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 7. Analytics Blocks
+                item(key = "analytics_blocks") {
+                    Column {
+                        SectionLabel("Блоки аналитики (порядок и видимость)")
+                        val enabled = settings.analyticsSections
+                        val disabled = AnalyticsSectionId.entries.filter { !enabled.contains(it) }
+
+                        if (enabled.isNotEmpty()) {
+                            StyledCardContainer {
+                                Column {
+                                    enabled.forEachIndexed { idx, section ->
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                                        ) {
+                                            Checkbox(
+                                                checked = true,
+                                                onCheckedChange = {
+                                                    viewModel.toggleAnalyticsSection(section, false)
+                                                },
+                                                colors = CheckboxDefaults.colors(
+                                                    checkedColor = design.accent,
+                                                    checkmarkColor = if (design.isDark) Color.Black else Color.White,
+                                                ),
+                                            )
+                                            Text(
+                                                text = section.label,
+                                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                                color = design.foregroundColor,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                            if (idx > 0) {
+                                                BoxedIconButton(
+                                                    icon = Icons.Rounded.ArrowUpward,
+                                                    contentDescription = "Переместить вверх",
+                                                    onClick = { viewModel.moveAnalyticsSection(idx, -1) },
+                                                    tint = design.foregroundColor,
+                                                    testTag = "move_up_${section.key}",
+                                                )
+                                            }
+                                            if (idx < enabled.lastIndex) {
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                BoxedIconButton(
+                                                    icon = Icons.Rounded.ArrowDownward,
+                                                    contentDescription = "Переместить вниз",
+                                                    onClick = { viewModel.moveAnalyticsSection(idx, 1) },
+                                                    tint = design.foregroundColor,
+                                                    testTag = "move_down_${section.key}",
+                                                )
+                                            }
+                                        }
+                                        if (idx < enabled.lastIndex) {
+                                            SettingsDivider()
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (disabled.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            StyledCardContainer {
+                                Column {
+                                    disabled.forEachIndexed { idx, section ->
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable { viewModel.toggleAnalyticsSection(section, true) }
+                                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                                        ) {
+                                            Checkbox(
+                                                checked = false,
+                                                onCheckedChange = {
+                                                    viewModel.toggleAnalyticsSection(section, true)
+                                                },
+                                                colors = CheckboxDefaults.colors(
+                                                    uncheckedColor = design.mutedTextColor,
+                                                ),
+                                            )
+                                            Text(
+                                                text = section.label,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = design.mutedTextColor,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                        }
+                                        if (idx < disabled.lastIndex) {
+                                            SettingsDivider()
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 8. Compact Format Detail Settings
+                if (settings.analyticsSections.contains(AnalyticsSectionId.FORMAT_DETAIL)) {
+                    item(key = "format_compact") {
                         Column {
-                            ActionRow(
-                                icon = Icons.Rounded.Upload,
-                                title = "Экспорт библиотеки (JSON)",
-                                subtitle = "Сохранить все тайтлы, тома и диапазоны глав в файл",
-                                onClick = {
-                                    exportLibraryLauncher.launch("readtracker_lite_library_$dateStamp.json")
-                                },
-                                testTag = "export_library_button",
-                            )
-                            SettingsDivider()
-                            ActionRow(
-                                icon = Icons.Rounded.Download,
-                                title = "Импорт библиотеки (JSON)",
-                                subtitle = "Загрузить коллекцию (дополнить или заменить)",
-                                onClick = {
-                                    importLibraryLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
-                                },
-                                testTag = "import_library_button",
-                            )
-                            SettingsDivider()
-                            ActionRow(
-                                icon = Icons.Rounded.Upload,
-                                title = "Экспорт настроек (JSON)",
-                                subtitle = "Сохранить тему, цвета, карточки и блоки аналитики",
-                                onClick = {
-                                    exportSettingsLauncher.launch("readtracker_lite_settings_$dateStamp.json")
-                                },
-                                testTag = "export_settings_button",
-                            )
-                            SettingsDivider()
-                            ActionRow(
-                                icon = Icons.Rounded.Download,
-                                title = "Импорт настроек (JSON)",
-                                subtitle = "Применить сохранённую конфигурацию из файла",
-                                onClick = {
-                                    importSettingsLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
-                                },
-                                testTag = "import_settings_button",
-                            )
-                            SettingsDivider()
-                            ActionRow(
-                                icon = Icons.Rounded.RestartAlt,
-                                title = "Сбросить настройки",
-                                subtitle = "Вернуть параметры и цвета по умолчанию (книги останутся)",
-                                tint = design.statusColor(BookStatus.DROPPED),
-                                onClick = { showResetAllConfirm = true },
-                                testTag = "reset_settings_button",
-                            )
+                            SectionLabel("Настройки блока «По форматам · Компакт»")
+                            StyledCardContainer {
+                                Column {
+                                    SwitchRow(
+                                        title = "Без иконок",
+                                        subtitle = "Скрыть иконки слева от названий форматов",
+                                        checked = settings.formatCompactHideIcons,
+                                        onCheckedChange = viewModel::setFormatCompactHideIcons,
+                                    )
+                                    SettingsDivider()
+                                    SwitchRow(
+                                        title = "Иконки в рамке",
+                                        subtitle = "Помещать иконку формата в квадратный блок",
+                                        checked = settings.formatCompactBoxIcons,
+                                        onCheckedChange = viewModel::setFormatCompactBoxIcons,
+                                    )
+                                    SettingsDivider()
+                                    SwitchRow(
+                                        title = "Без числа тайтлов",
+                                        subtitle = "Скрыть крупное число справа в строке формата",
+                                        checked = settings.formatCompactHideCount,
+                                        onCheckedChange = viewModel::setFormatCompactHideCount,
+                                    )
+                                    SettingsDivider()
+                                    SwitchRow(
+                                        title = "Число в рамке",
+                                        subtitle = "Оформлять счётчик тайтлов внутри блока",
+                                        checked = settings.formatCompactBoxCount,
+                                        onCheckedChange = viewModel::setFormatCompactBoxCount,
+                                    )
+                                    SettingsDivider()
+                                    SwitchRow(
+                                        title = "Объединить серии и синглы",
+                                        subtitle = "Общая строка «Серии/Синглы»",
+                                        checked = settings.formatCompactMergePrint,
+                                        onCheckedChange = viewModel::setFormatCompactMergePrint,
+                                    )
+                                    SettingsDivider()
+                                    SwitchRow(
+                                        title = "Названия «Печатное» и «Веб»",
+                                        subtitle = "Объединить печатные форматы и сократить названия",
+                                        checked = settings.formatCompactPrintNames,
+                                        onCheckedChange = viewModel::setFormatCompactPrintNames,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 9. Goals Configuration
+                item(key = "goals") {
+                    Column {
+                        SectionLabel("Цели")
+                        StyledCardContainer {
+                            Column {
+                                GoalKey.entries.forEachIndexed { idx, goal ->
+                                    val curTarget = settings.goals[goal] ?: 0
+                                    ActionRow(
+                                        icon = null,
+                                        title = goal.label,
+                                        subtitle = if (curTarget > 0) "Цель: ${fmtNum(curTarget)}" else "Не задана",
+                                        onClick = { editingGoal = goal },
+                                        testTag = "goal_row_${goal.key}",
+                                    )
+                                    if (idx < GoalKey.entries.lastIndex) {
+                                        SettingsDivider()
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 10. Data Section (JSON Export / Import / Reset)
+                item(key = "data") {
+                    Column {
+                        SectionLabel("Данные")
+                        StyledCardContainer {
+                            Column {
+                                ActionRow(
+                                    icon = Icons.Rounded.Upload,
+                                    title = "Экспорт библиотеки (JSON)",
+                                    subtitle = "Сохранить все тайтлы, тома и диапазоны глав в файл",
+                                    onClick = {
+                                        exportLibraryLauncher.launch("readtracker_lite_library_${currentDateStamp()}.json")
+                                    },
+                                    testTag = "export_library_button",
+                                )
+                                SettingsDivider()
+                                ActionRow(
+                                    icon = Icons.Rounded.Download,
+                                    title = "Импорт библиотеки (JSON)",
+                                    subtitle = "Загрузить коллекцию (дополнить или заменить)",
+                                    onClick = {
+                                        importLibraryLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                                    },
+                                    testTag = "import_library_button",
+                                )
+                                SettingsDivider()
+                                ActionRow(
+                                    icon = Icons.Rounded.Upload,
+                                    title = "Экспорт настроек (JSON)",
+                                    subtitle = "Сохранить тему, цвета, карточки и блоки аналитики",
+                                    onClick = {
+                                        exportSettingsLauncher.launch("readtracker_lite_settings_${currentDateStamp()}.json")
+                                    },
+                                    testTag = "export_settings_button",
+                                )
+                                SettingsDivider()
+                                ActionRow(
+                                    icon = Icons.Rounded.Download,
+                                    title = "Импорт настроек (JSON)",
+                                    subtitle = "Применить сохранённую конфигурацию из файла",
+                                    onClick = {
+                                        importSettingsLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                                    },
+                                    testTag = "import_settings_button",
+                                )
+                                SettingsDivider()
+                                ActionRow(
+                                    icon = Icons.Rounded.RestartAlt,
+                                    title = "Сбросить настройки",
+                                    subtitle = "Вернуть параметры и цвета по умолчанию (книги останутся)",
+                                    tint = design.statusColor(BookStatus.DROPPED),
+                                    onClick = { showResetAllConfirm = true },
+                                    testTag = "reset_settings_button",
+                                )
+                            }
                         }
                     }
                 }
@@ -1069,6 +1103,298 @@ fun SettingsScreen(
 }
 
 @Composable
+private fun CardStyleOptionTile(
+    style: CardStyle,
+    selected: Boolean,
+    onClick: () -> Unit,
+    testTag: String,
+) {
+    val design = LocalAppDesign.current
+    val lineColor = design.foregroundColor.copy(alpha = if (design.isDark) 0.24f else 0.22f)
+    val accentColor = if (selected) design.accent else design.mutedTextColor.copy(alpha = 0.7f)
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(testTag)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .width(50.dp)
+                .height(38.dp)
+                .clip(RoundedCornerShape(design.smallRadius))
+                .background(
+                    if (selected) design.accent.copy(alpha = 0.08f) else design.boxButtonColor,
+                )
+                .border(
+                    width = if (selected) 1.2.dp else 0.8.dp,
+                    color = if (selected) design.accent.copy(alpha = 0.65f) else lineColor,
+                    shape = RoundedCornerShape(design.smallRadius),
+                )
+                .padding(5.dp),
+        ) {
+            CardStyleMiniPreview(
+                style = style,
+                accentColor = accentColor,
+                lineColor = lineColor,
+            )
+        }
+
+        Spacer(modifier = Modifier.width(14.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = style.label,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                ),
+                color = if (selected) design.accent else design.foregroundColor,
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = style.subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = design.mutedTextColor,
+            )
+        }
+
+        Spacer(modifier = Modifier.width(10.dp))
+
+        Icon(
+            imageVector = if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+            contentDescription = null,
+            tint = if (selected) design.accent else design.mutedTextColor.copy(alpha = 0.55f),
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+@Composable
+private fun CardStyleMiniPreview(
+    style: CardStyle,
+    accentColor: Color,
+    lineColor: Color,
+) {
+    when (style) {
+        CardStyle.COMPACT -> {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(3.dp)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(accentColor),
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Column(
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(lineColor),
+                        )
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Box(
+                            modifier = Modifier
+                                .width(8.dp)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(accentColor.copy(alpha = 0.55f)),
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Box(
+                        modifier = Modifier
+                            .width(18.dp)
+                            .height(3.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(lineColor),
+                    )
+                }
+            }
+        }
+
+        CardStyle.MINIMAL -> {
+            Column(
+                verticalArrangement = Arrangement.Center,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(accentColor),
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(lineColor),
+                    )
+                }
+                Spacer(modifier = Modifier.height(3.5.dp))
+                Box(
+                    modifier = Modifier
+                        .padding(start = 9.dp)
+                        .width(16.dp)
+                        .height(3.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(lineColor),
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(lineColor.copy(alpha = 0.55f)),
+                )
+            }
+        }
+
+        CardStyle.RING -> {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                Canvas(modifier = Modifier.size(16.dp)) {
+                    val strokePx = 2.4.dp.toPx()
+                    val inset = strokePx / 2f
+                    val arcSize = size.copy(
+                        width = size.width - strokePx,
+                        height = size.height - strokePx,
+                    )
+                    drawArc(
+                        color = lineColor.copy(alpha = 0.45f),
+                        startAngle = 0f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        topLeft = Offset(inset, inset),
+                        size = arcSize,
+                        style = Stroke(width = strokePx),
+                    )
+                    drawArc(
+                        color = accentColor,
+                        startAngle = -90f,
+                        sweepAngle = 235f,
+                        useCenter = false,
+                        topLeft = Offset(inset, inset),
+                        size = arcSize,
+                        style = Stroke(width = strokePx, cap = StrokeCap.Round),
+                    )
+                }
+                Spacer(modifier = Modifier.width(4.dp))
+                Column(
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(lineColor),
+                    )
+                    Spacer(modifier = Modifier.height(3.5.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .width(8.dp)
+                                .height(3.5.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(accentColor.copy(alpha = 0.65f)),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .width(7.dp)
+                                .height(3.5.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(lineColor),
+                        )
+                    }
+                }
+            }
+        }
+
+        CardStyle.NUMBERS -> {
+            Column(
+                verticalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(2.5.dp)
+                            .height(14.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(accentColor),
+                    )
+                    Spacer(modifier = Modifier.width(3.dp))
+                    Column(
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(lineColor),
+                        )
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Box(
+                            modifier = Modifier
+                                .width(10.dp)
+                                .height(3.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(lineColor),
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(3.dp))
+                    Box(
+                        modifier = Modifier
+                            .width(12.dp)
+                            .height(13.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(accentColor.copy(alpha = 0.35f)),
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(2.dp)
+                        .clip(RoundedCornerShape(1.dp))
+                        .background(accentColor.copy(alpha = 0.75f)),
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun SettingsDivider() {
     val design = LocalAppDesign.current
     HorizontalDivider(
@@ -1320,6 +1646,9 @@ private fun ActionRow(
         )
     }
 }
+
+private fun currentDateStamp(): String =
+    SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
 
 private suspend fun writeTextToUri(context: Context, uri: Uri, content: String) {
     withContext(Dispatchers.IO) {

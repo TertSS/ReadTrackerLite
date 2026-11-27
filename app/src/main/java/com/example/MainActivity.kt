@@ -4,8 +4,12 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
@@ -47,7 +51,7 @@ class MainActivity : ComponentActivity() {
 fun ReadTrackerLiteApp(viewModel: MainViewModel = viewModel()) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val allBooks by viewModel.books.collectAsStateWithLifecycle()
-    val filteredBooks by viewModel.filteredBooks.collectAsStateWithLifecycle()
+    val booksByTab by viewModel.booksByTab.collectAsStateWithLifecycle()
     val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
     val analyticsMetrics by viewModel.analyticsMetrics.collectAsStateWithLifecycle()
 
@@ -57,11 +61,15 @@ fun ReadTrackerLiteApp(viewModel: MainViewModel = viewModel()) {
         NavHost(
             navController = navController,
             startDestination = Routes.LIBRARY,
+            enterTransition = { fadeIn(animationSpec = tween(90)) },
+            exitTransition = { fadeOut(animationSpec = tween(70)) },
+            popEnterTransition = { fadeIn(animationSpec = tween(90)) },
+            popExitTransition = { fadeOut(animationSpec = tween(70)) },
         ) {
             composable(Routes.LIBRARY) {
                 LibraryScreen(
                     allBooks = allBooks,
-                    filteredBooks = filteredBooks,
+                    booksByTab = booksByTab,
                     selectedTab = selectedTab,
                     settings = settings,
                     onSelectTab = viewModel::selectTab,
@@ -90,7 +98,11 @@ fun ReadTrackerLiteApp(viewModel: MainViewModel = viewModel()) {
                 arguments = listOf(navArgument("bookId") { type = NavType.StringType }),
             ) { entry ->
                 val bookId = entry.arguments?.getString("bookId").orEmpty()
-                val book by viewModel.observeBook(bookId).collectAsStateWithLifecycle(initialValue = null)
+                val cachedBook = remember(bookId, allBooks) {
+                    allBooks.firstOrNull { it.id == bookId }
+                }
+                val book by viewModel.observeBook(bookId)
+                    .collectAsStateWithLifecycle(initialValue = cachedBook)
                 TitleDetailScreen(
                     book = book,
                     centeredTitle = settings.centerAppBarTitle,
@@ -108,7 +120,11 @@ fun ReadTrackerLiteApp(viewModel: MainViewModel = viewModel()) {
                 arguments = listOf(navArgument("bookId") { type = NavType.StringType }),
             ) { entry ->
                 val bookId = entry.arguments?.getString("bookId").orEmpty()
-                val book by viewModel.observeBook(bookId).collectAsStateWithLifecycle(initialValue = null)
+                val cachedBook = remember(bookId, allBooks) {
+                    allBooks.firstOrNull { it.id == bookId }
+                }
+                val book by viewModel.observeBook(bookId)
+                    .collectAsStateWithLifecycle(initialValue = cachedBook)
                 AddEditBookScreen(
                     existingBook = book,
                     centeredTitle = settings.centerAppBarTitle,

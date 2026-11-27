@@ -1,6 +1,7 @@
 package com.example.data.settings
 
 import android.content.Context
+import androidx.compose.runtime.Immutable
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -47,7 +48,9 @@ enum class StatsMode(val code: Int, val label: String, val subtitle: String) {
 
 enum class CardStyle(val label: String, val subtitle: String) {
     COMPACT("Компактный", "Полоса статуса слева, аккуратный блок"),
-    MINIMAL("Минимал", "Плоская строка, точка статуса и разделитель");
+    MINIMAL("Минимал", "Плоская строка, точка статуса и разделитель"),
+    RING("Кольцо", "Кольцо прогресса слева, чипы статуса и формата"),
+    NUMBERS("Цифры", "Крупное число слов справа и полоса прогресса");
 
     companion object {
         fun fromName(name: String?): CardStyle =
@@ -57,12 +60,11 @@ enum class CardStyle(val label: String, val subtitle: String) {
 
 enum class StatusDividerPosition(val label: String, val subtitle: String) {
     BOTTOM("Под статусами", "Линия внизу блока со статусами"),
-    TOP("Над статусами", "Линия между шапкой и статусами"),
     HIDDEN("Скрыть", "Убрать разделительную линию");
 
     companion object {
         fun fromName(name: String?): StatusDividerPosition =
-            entries.firstOrNull { it.name == name } ?: BOTTOM
+            if (name == HIDDEN.name) HIDDEN else BOTTOM
     }
 }
 
@@ -136,6 +138,7 @@ enum class ColorTarget(val key: String, val label: String, val defaultColor: Lon
     FORMAT_SINGLE("formatSingleValue", "Формат: Синглы", DefaultColors.FORMAT_SINGLE),
 }
 
+@Immutable
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.DARK,
     val statsMode: StatsMode = StatsMode.ALL,

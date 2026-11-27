@@ -257,7 +257,12 @@ object BackupSerializer {
                 val raw = obj.opt("cardStyle")
                 when (raw) {
                     is String -> CardStyle.fromName(raw)
-                    is Number -> if (raw.toInt() == 24) CardStyle.MINIMAL else CardStyle.COMPACT
+                    is Number -> when (raw.toInt()) {
+                        4, 24 -> CardStyle.MINIMAL
+                        5, 9, 10, 11 -> CardStyle.RING
+                        8, 15, 16 -> CardStyle.NUMBERS
+                        else -> CardStyle.COMPACT
+                    }
                     else -> current.cardStyle
                 }
             }

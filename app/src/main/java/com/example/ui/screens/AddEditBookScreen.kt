@@ -123,16 +123,16 @@ fun AddEditBookScreen(
 
     var step by remember { mutableIntStateOf(0) }
 
-    var title by remember(existingBook) { mutableStateOf(existingBook?.title ?: "") }
-    var status by remember(existingBook) { mutableStateOf(existingBook?.status ?: BookStatus.PLANNED) }
-    var format by remember(existingBook) { mutableStateOf(existingBook?.format ?: BookFormat.SERIES) }
-    var countVolumes by remember(existingBook) { mutableStateOf(existingBook?.countVolumes ?: true) }
-    var isOngoing by remember(existingBook) { mutableStateOf(existingBook?.isOngoing ?: false) }
+    var title by remember(existingBook?.id) { mutableStateOf(existingBook?.title ?: "") }
+    var status by remember(existingBook?.id) { mutableStateOf(existingBook?.status ?: BookStatus.PLANNED) }
+    var format by remember(existingBook?.id) { mutableStateOf(existingBook?.format ?: BookFormat.SERIES) }
+    var countVolumes by remember(existingBook?.id) { mutableStateOf(existingBook?.countVolumes ?: true) }
+    var isOngoing by remember(existingBook?.id) { mutableStateOf(existingBook?.isOngoing ?: false) }
 
-    var manualWordsText by remember(existingBook) {
+    var manualWordsText by remember(existingBook?.id) {
         mutableStateOf((existingBook?.manualWords ?: 0).takeIf { it > 0 }?.toString() ?: "")
     }
-    var manualVolumesText by remember(existingBook) {
+    var manualVolumesText by remember(existingBook?.id) {
         mutableStateOf(
             when {
                 existingBook != null -> existingBook.manualVolumes.toString()
@@ -141,24 +141,24 @@ fun AddEditBookScreen(
             },
         )
     }
-    var totalVolumesText by remember(existingBook) {
+    var totalVolumesText by remember(existingBook?.id) {
         mutableStateOf(existingBook?.totalVolumes?.toString() ?: "")
     }
-    var manualWebChaptersText by remember(existingBook) {
+    var manualWebChaptersText by remember(existingBook?.id) {
         mutableStateOf((existingBook?.manualWebChapters ?: 0).toString())
     }
-    var totalWebChaptersText by remember(existingBook) {
+    var totalWebChaptersText by remember(existingBook?.id) {
         mutableStateOf(existingBook?.totalWebChapters?.toString() ?: "")
     }
 
-    var useDetailedVolumes by remember(existingBook) {
+    var useDetailedVolumes by remember(existingBook?.id) {
         mutableStateOf(existingBook?.useDetailedVolumes == true && existingBook.format == BookFormat.SERIES)
     }
-    var useDetailedChapters by remember(existingBook) {
+    var useDetailedChapters by remember(existingBook?.id) {
         mutableStateOf(existingBook?.useDetailedChapters == true && existingBook.format == BookFormat.WEB)
     }
 
-    val volumeRows = remember(existingBook) {
+    val volumeRows = remember(existingBook?.id) {
         mutableStateListOf<EditableVolumeRow>().apply {
             if (existingBook != null && existingBook.volumeEntries.isNotEmpty()) {
                 existingBook.volumeEntries.forEach {
@@ -175,7 +175,7 @@ fun AddEditBookScreen(
         }
     }
 
-    val chapterRows = remember(existingBook) {
+    val chapterRows = remember(existingBook?.id) {
         mutableStateListOf<EditableChapterRow>().apply {
             if (existingBook != null && existingBook.chapterEntries.isNotEmpty()) {
                 existingBook.chapterEntries.forEach {

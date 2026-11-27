@@ -1,5 +1,6 @@
 package com.example.data.model
 
+import androidx.compose.runtime.Immutable
 import kotlin.math.max
 
 enum class BookStatus(
@@ -46,6 +47,7 @@ enum class BookFormat(
     }
 }
 
+@Immutable
 data class VolumeEntry(
     val id: Long = 0,
     val bookId: String = "",
@@ -53,6 +55,7 @@ data class VolumeEntry(
     val wordCount: Int,
 )
 
+@Immutable
 data class ChapterEntry(
     val id: Long = 0,
     val bookId: String = "",
@@ -70,6 +73,7 @@ data class ChapterEntry(
     }
 }
 
+@Immutable
 data class BookItem(
     val id: String,
     val title: String,
@@ -110,6 +114,14 @@ data class BookItem(
             useDetailedChapters -> countUniqueChapters(chapterEntries)
             else -> manualWebChapters
         }
+
+    fun progressFraction(): Float? = when {
+        format == BookFormat.WEB && totalWebChapters != null && totalWebChapters > 0 ->
+            (effectiveWebChapters.toFloat() / totalWebChapters.toFloat()).coerceIn(0f, 1f)
+        format != BookFormat.WEB && countVolumes && totalVolumes != null && totalVolumes > 0 ->
+            (effectiveVolumes.toFloat() / totalVolumes.toFloat()).coerceIn(0f, 1f)
+        else -> null
+    }
 
     fun volumeLabel(): String {
         if (format == BookFormat.WEB || !countVolumes) return ""

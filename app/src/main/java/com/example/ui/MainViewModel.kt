@@ -20,15 +20,20 @@ import com.example.data.settings.StatsMode
 import com.example.data.settings.StatusDividerPosition
 import com.example.data.settings.ThemeMode
 import com.example.data.settings.WordsCardStyle
+import androidx.compose.runtime.Immutable
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+@Immutable
 data class AnalyticsMetrics(
     val totalWords: Int = 0,
     val totalVolumes: Int = 0,
@@ -70,58 +75,78 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _selectedTab = MutableStateFlow(LibraryTab.ALL)
     val selectedTab: StateFlow<LibraryTab> = _selectedTab.asStateFlow()
 
-    val filteredBooks: StateFlow<List<BookItem>> = combine(books, _selectedTab) { list, tab ->
-        val filtered = if (tab.status == null) list else list.filter { it.status == tab.status }
-        if (tab == LibraryTab.ALL) {
-            filtered.sortedWith(
+    val booksByTab: StateFlow<Map<LibraryTab, List<BookItem>>> = books
+        .map { list ->
+            val sortedAll = list.sortedWith(
                 compareBy<BookItem> { it.status.sortPriority }
                     .thenByDescending { it.createdAt }
                     .thenBy { it.id },
             )
-        } else {
-            filtered.sortedWith(
-                compareByDescending<BookItem> { it.createdAt }
-                    .thenBy { it.id },
-            )
+            val byStatus = list
+                .sortedWith(
+                    compareByDescending<BookItem> { it.createdAt }
+                        .thenBy { it.id },
+                )
+                .groupBy { it.status }
+
+            LibraryTab.entries.associateWith { tab ->
+                if (tab == LibraryTab.ALL) {
+                    sortedAll
+                } else {
+                    byStatus[tab.status].orEmpty()
+                }
+            }
         }
+        .flowOn(Dispatchers.Default)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = LibraryTab.entries.associateWith { emptyList() },
+        )
+
+    val filteredBooks: StateFlow<List<BookItem>> = combine(booksByTab, _selectedTab) { map, tab ->
+        map[tab].orEmpty()
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = emptyList(),
     )
 
-    val analyticsMetrics: StateFlow<AnalyticsMetrics> = combine(books, settings) { list, _ ->
-        val statusCounts = BookStatus.entries.associateWith { s ->
-            list.count { it.status == s }
+    val analyticsMetrics: StateFlow<AnalyticsMetrics> = books
+        .map { list ->
+            val statusCounts = BookStatus.entries.associateWith { s ->
+                list.count { it.status == s }
+            }
+            val totalWords = list.sumOf { it.effectiveWords }
+            val totalVolumes = list.sumOf { it.effectiveVolumes }
+            val anyCountVolumes = list.any { it.format != BookFormat.WEB && it.countVolumes }
+            val completedSeries = list.count {
+                it.status == BookStatus.COMPLETED && it.format == BookFormat.SERIES
+            }
+            val completedWeb = list.count {
+                it.status == BookStatus.COMPLETED && it.format == BookFormat.WEB
+            }
+            val topByWords = list
+                .filter { it.effectiveWords > 0 }
+                .sortedByDescending { it.effectiveWords }
+                .take(5)
+            AnalyticsMetrics(
+                totalWords = totalWords,
+                totalVolumes = totalVolumes,
+                anyCountVolumes = anyCountVolumes,
+                completedSeries = completedSeries,
+                completedWeb = completedWeb,
+                totalBooks = list.size,
+                countByStatus = statusCounts,
+                topByWords = topByWords,
+            )
         }
-        val totalWords = list.sumOf { it.effectiveWords }
-        val totalVolumes = list.sumOf { it.effectiveVolumes }
-        val anyCountVolumes = list.any { it.format != BookFormat.WEB && it.countVolumes }
-        val completedSeries = list.count {
-            it.status == BookStatus.COMPLETED && it.format == BookFormat.SERIES
-        }
-        val completedWeb = list.count {
-            it.status == BookStatus.COMPLETED && it.format == BookFormat.WEB
-        }
-        val topByWords = list
-            .filter { it.effectiveWords > 0 }
-            .sortedByDescending { it.effectiveWords }
-            .take(5)
-        AnalyticsMetrics(
-            totalWords = totalWords,
-            totalVolumes = totalVolumes,
-            anyCountVolumes = anyCountVolumes,
-            completedSeries = completedSeries,
-            completedWeb = completedWeb,
-            totalBooks = list.size,
-            countByStatus = statusCounts,
-            topByWords = topByWords,
+        .flowOn(Dispatchers.Default)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = AnalyticsMetrics(),
         )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = AnalyticsMetrics(),
-    )
 
     fun observeBook(id: String): Flow<BookItem?> = libraryRepository.observeBook(id)
 
