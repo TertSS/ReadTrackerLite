@@ -305,27 +305,7 @@ fun SettingsScreen(
                     }
                 }
 
-                // 4. Physics & Animations
-                item(key = "smooth_physics") {
-                    Column {
-                        SectionLabel("Физика и анимации")
-                        StyledCardContainer {
-                            SwitchRow(
-                                title = "Физика интерфейса",
-                                subtitle = if (settings.smoothPhysics) {
-                                    "Плавные переходы, прокрутка и отклик во всех окнах"
-                                } else {
-                                    "Мгновенные переходы без пружин и анимаций"
-                                },
-                                checked = settings.smoothPhysics,
-                                onCheckedChange = viewModel::setSmoothPhysics,
-                                testTag = "switch_smooth_physics",
-                            )
-                        }
-                    }
-                }
-
-                // 5. Header & Cards
+                // 4. Header & Cards
                 item(key = "header_and_cards") {
                     Column {
                         SectionLabel("Шапка и карточки")

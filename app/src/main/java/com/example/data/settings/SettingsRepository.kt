@@ -315,7 +315,7 @@ class SettingsRepository(private val context: Context) {
             libraryTitleScale = AppSettings.clampLibraryTitleScale(prefs[Keys.LIBRARY_TITLE_SCALE] ?: 1.0f),
             statusDividerPosition = StatusDividerPosition.fromName(prefs[Keys.STATUS_DIVIDER_POSITION]),
             centerAppBarTitle = prefs[Keys.CENTER_APPBAR_TITLE] ?: false,
-            smoothPhysics = prefs[Keys.SMOOTH_PHYSICS] ?: true,
+            smoothPhysics = true,
             customLibraryTitle = prefs[Keys.CUSTOM_LIBRARY_TITLE] ?: "",
             analyticsSections = parsedSections,
             formatCompactHideIcons = prefs[Keys.FMT_HIDE_ICONS] ?: false,
