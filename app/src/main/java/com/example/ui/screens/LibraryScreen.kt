@@ -74,7 +74,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private val TabSlideEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+private val TabSlideEasing = CubicBezierEasing(0.32f, 0.05f, 0.15f, 1f)
 
 @Composable
 fun LibraryScreen(
@@ -99,11 +99,13 @@ fun LibraryScreen(
     val currentTabState by rememberUpdatedState(selectedTab)
     val onSelectTabState by rememberUpdatedState(onSelectTab)
 
+    var programmaticTargetPage by remember { mutableStateOf<Int?>(null) }
+
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.settledPage to pagerState.isScrollInProgress }
             .distinctUntilChanged()
             .collect { (page, scrolling) ->
-                if (!scrolling) {
+                if (!scrolling && programmaticTargetPage == null) {
                     val tab = tabs[page]
                     if (tab != currentTabState) {
                         onSelectTabState(tab)
@@ -120,12 +122,21 @@ fun LibraryScreen(
             if (!settings.smoothPhysics) {
                 pagerState.scrollToPage(targetPage)
             } else {
-                val pageSizePx = pagerState.layoutInfo.pageSize + pagerState.layoutInfo.pageSpacing
-                if (pageSizePx > 0) {
+                programmaticTargetPage = targetPage
+                try {
+                    val pageSizePx = pagerState.layoutInfo.pageSize + pagerState.layoutInfo.pageSpacing
                     val currentPos = pagerState.currentPage + pagerState.currentPageOffsetFraction
                     val deltaPages = targetPage - currentPos
-                    if (abs(deltaPages) > 0.001f) {
-                        val duration = (280 + 40 * abs(deltaPages).roundToInt()).coerceIn(300, 440)
+                    if (abs(deltaPages) <= 1.05f) {
+                        pagerState.animateScrollToPage(
+                            page = targetPage,
+                            animationSpec = tween(
+                                durationMillis = 320,
+                                easing = TabSlideEasing,
+                            ),
+                        )
+                    } else if (pageSizePx > 0) {
+                        val duration = (310 + 32 * abs(deltaPages).roundToInt()).coerceIn(330, 470)
                         pagerState.animateScrollBy(
                             value = deltaPages * pageSizePx,
                             animationSpec = tween(
@@ -133,20 +144,22 @@ fun LibraryScreen(
                                 easing = TabSlideEasing,
                             ),
                         )
+                        if (pagerState.currentPage != targetPage ||
+                            abs(pagerState.currentPageOffsetFraction) > 0.001f
+                        ) {
+                            pagerState.scrollToPage(targetPage)
+                        }
+                    } else {
+                        pagerState.animateScrollToPage(
+                            page = targetPage,
+                            animationSpec = tween(
+                                durationMillis = 340,
+                                easing = TabSlideEasing,
+                            ),
+                        )
                     }
-                    if (pagerState.currentPage != targetPage ||
-                        abs(pagerState.currentPageOffsetFraction) > 0.001f
-                    ) {
-                        pagerState.scrollToPage(targetPage)
-                    }
-                } else {
-                    pagerState.animateScrollToPage(
-                        page = targetPage,
-                        animationSpec = tween(
-                            durationMillis = 340,
-                            easing = TabSlideEasing,
-                        ),
-                    )
+                } finally {
+                    programmaticTargetPage = null
                 }
             }
         }
@@ -226,7 +239,7 @@ fun LibraryScreen(
         }
         HorizontalPager(
             state = pagerState,
-            beyondViewportPageCount = 1,
+            beyondViewportPageCount = tabs.size - 1,
             flingBehavior = flingBehavior,
             key = { tabs[it].name },
             modifier = Modifier

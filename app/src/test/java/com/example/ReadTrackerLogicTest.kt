@@ -4,6 +4,7 @@ import com.example.data.model.BookFormat
 import com.example.data.model.BookItem
 import com.example.data.model.BookStatus
 import com.example.data.model.ChapterEntry
+import com.example.data.model.LibraryTab
 import com.example.data.model.VolumeEntry
 import com.example.data.settings.AppSettings
 import com.example.data.settings.CardStyle
@@ -143,5 +144,14 @@ class ReadTrackerLogicTest {
         assertEquals(AppSettings.LIBRARY_TITLE_SCALE_MAX, AppSettings.clampLibraryTitleScale(3.0f), 0.001f)
         assertEquals(1.35f, AppSettings.clampLibraryTitleScale(1.36f), 0.001f)
         assertEquals(1.0f, AppSettings.clampLibraryTitleScale(Float.POSITIVE_INFINITY), 0.001f)
+    }
+
+    @Test
+    fun libraryTabFromNameMapping() {
+        LibraryTab.entries.forEach { tab ->
+            assertEquals(tab, LibraryTab.fromName(tab.name))
+        }
+        assertEquals(LibraryTab.ALL, LibraryTab.fromName(null))
+        assertEquals(LibraryTab.ALL, LibraryTab.fromName("UNKNOWN_TAB"))
     }
 }

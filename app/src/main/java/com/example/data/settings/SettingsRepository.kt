@@ -14,6 +14,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlin.math.roundToInt
 import com.example.data.model.BookFormat
 import com.example.data.model.BookStatus
+import com.example.data.model.LibraryTab
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -69,7 +70,7 @@ enum class StatusDividerPosition(val label: String, val subtitle: String) {
 
 enum class WordsCardStyle(val label: String, val subtitle: String) {
     ORIGINAL("Как в оригинале", "Крупная карточка с иконкой сверху"),
-    INLINE("Компактный (в строку)", "Иконка, подпись и число в одну строку");
+    INLINE("Компактный", "Иконка, подпись и число в одну строку");
 
     companion object {
         fun fromName(name: String?): WordsCardStyle =
@@ -267,6 +268,7 @@ class SettingsRepository(private val context: Context) {
         val FMT_SERIES = longPreferencesKey("color_fmt_series")
         val FMT_WEB = longPreferencesKey("color_fmt_web")
         val FMT_SINGLE = longPreferencesKey("color_fmt_single")
+        val LAST_SELECTED_TAB = stringPreferencesKey("last_selected_tab")
     }
 
     val settingsFlow: Flow<AppSettings> = context.settingsDataStore.data.map { prefs ->
@@ -341,6 +343,15 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun getSnapshot(): AppSettings = settingsFlow.first()
+
+    suspend fun getLastSelectedTab(): LibraryTab {
+        val prefs = context.settingsDataStore.data.first()
+        return LibraryTab.fromName(prefs[Keys.LAST_SELECTED_TAB])
+    }
+
+    suspend fun updateLastSelectedTab(tab: LibraryTab) {
+        context.settingsDataStore.edit { it[Keys.LAST_SELECTED_TAB] = tab.name }
+    }
 
     suspend fun updateThemeMode(mode: ThemeMode) {
         context.settingsDataStore.edit { it[Keys.THEME_MODE] = mode.code }

@@ -29,7 +29,12 @@ enum class LibraryTab(val label: String, val status: BookStatus?) {
     PLANNED("В планах", BookStatus.PLANNED),
     COMPLETED("Завершено", BookStatus.COMPLETED),
     PAUSED("На паузе", BookStatus.PAUSED),
-    DROPPED("Брошено", BookStatus.DROPPED),
+    DROPPED("Брошено", BookStatus.DROPPED);
+
+    companion object {
+        fun fromName(name: String?): LibraryTab =
+            entries.firstOrNull { it.name == name } ?: ALL
+    }
 }
 
 enum class BookFormat(

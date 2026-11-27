@@ -200,33 +200,36 @@ fun AnalyticsScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                                        .padding(horizontal = 12.dp, vertical = 9.dp),
                                 ) {
                                     Box(
                                         contentAlignment = Alignment.Center,
                                         modifier = Modifier
-                                            .size(34.dp)
-                                            .clip(RoundedCornerShape(design.smallRadius + 2.dp))
+                                            .size(26.dp)
+                                            .clip(RoundedCornerShape(design.smallRadius))
                                             .background(design.accent.copy(alpha = 0.12f)),
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.TextFields,
                                             contentDescription = null,
                                             tint = design.accent,
-                                            modifier = Modifier.size(18.dp),
+                                            modifier = Modifier.size(15.dp),
                                         )
                                     }
-                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Spacer(modifier = Modifier.width(10.dp))
                                     Text(
                                         text = "Прочитано слов",
-                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                        ),
                                         color = design.mutedTextColor,
                                         modifier = Modifier.weight(1f),
                                     )
                                     Text(
                                         text = fmtNum(metrics.totalWords),
                                         style = NumberTextStyle.copy(
-                                            fontSize = 21.sp,
+                                            fontSize = 17.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                         ),
                                         color = design.foregroundColor,

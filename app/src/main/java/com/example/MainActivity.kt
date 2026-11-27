@@ -12,9 +12,14 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -129,18 +134,27 @@ fun ReadTrackerLiteApp(viewModel: MainViewModel = viewModel()) {
                 val allBooks by viewModel.books.collectAsStateWithLifecycle()
                 val booksByTab by viewModel.booksByTab.collectAsStateWithLifecycle()
                 val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
-                LibraryScreen(
-                    allBooks = allBooks,
-                    booksByTab = booksByTab,
-                    selectedTab = selectedTab,
-                    settings = settings,
-                    onSelectTab = viewModel::selectTab,
-                    onOpenAnalytics = { safeNavigate(Routes.ANALYTICS) },
-                    onOpenSettings = { safeNavigate(Routes.SETTINGS) },
-                    onAddBook = { safeNavigate(Routes.ADD) },
-                    onOpenBook = { bookId -> safeNavigate(Routes.detail(bookId)) },
-                    onDeleteBook = viewModel::deleteBook,
-                )
+                val resolvedTab = selectedTab
+                if (resolvedTab != null) {
+                    LibraryScreen(
+                        allBooks = allBooks,
+                        booksByTab = booksByTab,
+                        selectedTab = resolvedTab,
+                        settings = settings,
+                        onSelectTab = viewModel::selectTab,
+                        onOpenAnalytics = { safeNavigate(Routes.ANALYTICS) },
+                        onOpenSettings = { safeNavigate(Routes.SETTINGS) },
+                        onAddBook = { safeNavigate(Routes.ADD) },
+                        onOpenBook = { bookId -> safeNavigate(Routes.detail(bookId)) },
+                        onDeleteBook = viewModel::deleteBook,
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.background),
+                    )
+                }
             }
 
             composable(Routes.ADD) {

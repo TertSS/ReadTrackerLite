@@ -71,8 +71,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             initialValue = emptyList(),
         )
 
-    private val _selectedTab = MutableStateFlow(LibraryTab.ALL)
-    val selectedTab: StateFlow<LibraryTab> = _selectedTab.asStateFlow()
+    private val _selectedTab = MutableStateFlow<LibraryTab?>(null)
+    val selectedTab: StateFlow<LibraryTab?> = _selectedTab.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            val savedTab = settingsRepository.getLastSelectedTab()
+            if (_selectedTab.value == null) {
+                _selectedTab.value = savedTab
+            }
+        }
+    }
 
     val booksByTab: StateFlow<Map<LibraryTab, List<BookItem>>> = books
         .map { list ->
@@ -142,7 +151,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun observeBook(id: String): Flow<BookItem?> = libraryRepository.observeBook(id)
 
     fun selectTab(tab: LibraryTab) {
+        if (_selectedTab.value == tab) return
         _selectedTab.value = tab
+        viewModelScope.launch {
+            settingsRepository.updateLastSelectedTab(tab)
+        }
     }
 
     fun saveBook(book: BookItem) {
