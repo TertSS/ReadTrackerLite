@@ -1269,71 +1269,59 @@ private fun CardStyleMiniPreview(
         }
 
         CardStyle.NUMBERS -> {
-            Column(
-                verticalArrangement = Arrangement.SpaceBetween,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxSize(),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                Box(
+                    modifier = Modifier
+                        .width(2.5.dp)
+                        .height(14.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(accentColor),
+                )
+                Spacer(modifier = Modifier.width(3.dp))
+                Column(
+                    verticalArrangement = Arrangement.Center,
                     modifier = Modifier.weight(1f),
                 ) {
                     Box(
                         modifier = Modifier
-                            .width(2.5.dp)
-                            .height(14.dp)
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(lineColor),
+                    )
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Box(
+                        modifier = Modifier
+                            .width(10.dp)
+                            .height(3.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(lineColor),
+                    )
+                }
+                Spacer(modifier = Modifier.width(4.dp))
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(10.dp)
+                            .height(5.dp)
                             .clip(RoundedCornerShape(2.dp))
                             .background(accentColor),
                     )
-                    Spacer(modifier = Modifier.width(3.dp))
-                    Column(
-                        verticalArrangement = Arrangement.Center,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(4.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(lineColor),
-                        )
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Box(
-                            modifier = Modifier
-                                .width(10.dp)
-                                .height(3.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(lineColor),
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Column(
-                        horizontalAlignment = Alignment.End,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .width(10.dp)
-                                .height(5.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(accentColor),
-                        )
-                        Spacer(modifier = Modifier.height(2.5.dp))
-                        Box(
-                            modifier = Modifier
-                                .width(8.dp)
-                                .height(3.dp)
-                                .clip(RoundedCornerShape(1.5.dp))
-                                .background(lineColor),
-                        )
-                    }
+                    Spacer(modifier = Modifier.height(2.5.dp))
+                    Box(
+                        modifier = Modifier
+                            .width(8.dp)
+                            .height(3.dp)
+                            .clip(RoundedCornerShape(1.5.dp))
+                            .background(lineColor),
+                    )
                 }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(2.dp)
-                        .clip(RoundedCornerShape(1.dp))
-                        .background(accentColor.copy(alpha = 0.75f)),
-                )
             }
         }
     }

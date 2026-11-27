@@ -36,7 +36,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -62,7 +61,6 @@ import com.example.ui.components.BoxedIconButton
 import com.example.ui.components.UnderlineStatusTabs
 import com.example.ui.theme.LocalAppDesign
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.launch
 
 @Composable
 fun LibraryScreen(
@@ -84,23 +82,26 @@ fun LibraryScreen(
         initialPage = selectedTab.ordinal,
         pageCount = { tabs.size },
     )
-    val scope = rememberCoroutineScope()
     val currentTabState by rememberUpdatedState(selectedTab)
     val onSelectTabState by rememberUpdatedState(onSelectTab)
 
     LaunchedEffect(pagerState) {
-        snapshotFlow { pagerState.settledPage }
+        snapshotFlow { pagerState.settledPage to pagerState.isScrollInProgress }
             .distinctUntilChanged()
-            .collect { page ->
-                val tab = tabs[page]
-                if (tab != currentTabState) {
-                    onSelectTabState(tab)
+            .collect { (page, scrolling) ->
+                if (!scrolling) {
+                    val tab = tabs[page]
+                    if (tab != currentTabState) {
+                        onSelectTabState(tab)
+                    }
                 }
             }
     }
 
     LaunchedEffect(selectedTab) {
-        if (!pagerState.isScrollInProgress && pagerState.currentPage != selectedTab.ordinal) {
+        if (pagerState.currentPage != selectedTab.ordinal &&
+            pagerState.targetPage != selectedTab.ordinal
+        ) {
             pagerState.animateScrollToPage(selectedTab.ordinal)
         }
     }
@@ -132,12 +133,7 @@ fun LibraryScreen(
                 )
                 UnderlineStatusTabs(
                     selectedTab = selectedTab,
-                    onSelectTab = { tab ->
-                        onSelectTab(tab)
-                        if (pagerState.currentPage != tab.ordinal) {
-                            scope.launch { pagerState.animateScrollToPage(tab.ordinal) }
-                        }
-                    },
+                    onSelectTab = onSelectTab,
                     dividerPosition = settings.statusDividerPosition,
                     pagerPositionProvider = {
                         pagerState.currentPage + pagerState.currentPageOffsetFraction

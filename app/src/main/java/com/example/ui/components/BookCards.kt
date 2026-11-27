@@ -46,7 +46,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.BookFormat
 import com.example.data.model.BookItem
-import com.example.data.model.BookStatus
 import com.example.ui.theme.LocalAppDesign
 import com.example.ui.theme.NumberTextStyle
 
@@ -393,8 +392,6 @@ fun BookCardNumbers(
     val statusColor = design.statusColor(book.status)
     val tagColor = design.tagColor(book.format)
     val shape = RoundedCornerShape(design.cardRadius)
-    val explicitProgress = remember(book) { book.progressFraction() }
-    val barFraction = explicitProgress ?: if (book.status == BookStatus.COMPLETED) 1f else null
     val secondaryStat = remember(book) {
         when {
             book.format == BookFormat.WEB -> book.chapterLabel()
@@ -404,7 +401,8 @@ fun BookCardNumbers(
     }
     val wordsFormatted = remember(book.effectiveWords) { fmtNum(book.effectiveWords) }
 
-    Column(
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = (3.5f * cardScale).dp)
@@ -421,19 +419,14 @@ fun BookCardNumbers(
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick,
+            )
+            .padding(
+                start = (12f * cardScale).dp,
+                end = (if (showCardArrow) 10f else 14f).let { (it * cardScale).dp },
+                top = (11f * cardScale).dp,
+                bottom = (11f * cardScale).dp,
             ),
     ) {
-            Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(
-                    start = (12f * cardScale).dp,
-                    end = (if (showCardArrow) 10f else 14f).let { (it * cardScale).dp },
-                    top = (11f * cardScale).dp,
-                    bottom = (11f * cardScale).dp,
-                ),
-        ) {
             Box(
                 modifier = Modifier
                     .width((3f * cardScale).coerceAtLeast(2.5f).dp)
@@ -528,21 +521,4 @@ fun BookCardNumbers(
                 )
             }
         }
-
-        if (barFraction != null) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(2.5.dp)
-                    .background(design.dividerColor.copy(alpha = 0.25f)),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(barFraction.coerceIn(0f, 1f))
-                        .height(2.5.dp)
-                        .background(statusColor),
-                )
-            }
-        }
-    }
 }
