@@ -11,6 +11,7 @@ import com.example.data.settings.CardStyle
 import com.example.data.settings.DefaultColors
 import com.example.data.settings.GoalKey
 import com.example.data.settings.StatsMode
+import com.example.data.settings.StatusDividerPosition
 import com.example.data.settings.ThemeMode
 import com.example.data.settings.WordsCardStyle
 import org.json.JSONArray
@@ -190,6 +191,7 @@ object BackupSerializer {
         root.put("singleLineTitle", s.singleLineTitle)
         root.put("cardScale", s.cardScale.toDouble())
         root.put("libraryTitleScale", s.libraryTitleScale.toDouble())
+        root.put("statusDividerPosition", s.statusDividerPosition.name)
         root.put("centerAppBarTitle", s.centerAppBarTitle)
         root.put("libTitleBook", s.customLibraryTitle)
         root.put(
@@ -311,6 +313,12 @@ object BackupSerializer {
             current.libraryTitleScale
         }
 
+        val statusDividerPosition = if (obj.has("statusDividerPosition")) {
+            StatusDividerPosition.fromName(obj.optString("statusDividerPosition"))
+        } else {
+            current.statusDividerPosition
+        }
+
         return AppSettings(
             themeMode = themeMode,
             statsMode = statsMode,
@@ -321,6 +329,7 @@ object BackupSerializer {
             singleLineTitle = obj.optBoolean("singleLineTitle", current.singleLineTitle),
             cardScale = cardScale,
             libraryTitleScale = libraryTitleScale,
+            statusDividerPosition = statusDividerPosition,
             centerAppBarTitle = obj.optBoolean("centerAppBarTitle", current.centerAppBarTitle),
             customLibraryTitle = obj.optString("libTitleBook", current.customLibraryTitle).trim(),
             analyticsSections = sections,

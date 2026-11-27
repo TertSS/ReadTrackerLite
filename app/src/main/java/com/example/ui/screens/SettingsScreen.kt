@@ -88,6 +88,7 @@ import com.example.data.settings.CardStyle
 import com.example.data.settings.ColorTarget
 import com.example.data.settings.GoalKey
 import com.example.data.settings.StatsMode
+import com.example.data.settings.StatusDividerPosition
 import com.example.data.settings.ThemeMode
 import com.example.data.settings.WordsCardStyle
 import com.example.ui.MainViewModel
@@ -345,7 +346,17 @@ fun SettingsScreen(
                                     onClick = { viewModel.setCardStyle(style) },
                                     testTag = "card_style_${style.name.lowercase()}",
                                 )
-                                if (idx < CardStyle.entries.lastIndex) {
+                                SettingsDivider()
+                            }
+                            StatusDividerPosition.entries.forEachIndexed { idx, pos ->
+                                RadioOptionRow(
+                                    title = "Линия у статусов: ${pos.label}",
+                                    subtitle = pos.subtitle,
+                                    selected = settings.statusDividerPosition == pos,
+                                    onClick = { viewModel.setStatusDividerPosition(pos) },
+                                    testTag = "status_divider_${pos.name.lowercase()}",
+                                )
+                                if (idx < StatusDividerPosition.entries.lastIndex) {
                                     SettingsDivider()
                                 }
                             }

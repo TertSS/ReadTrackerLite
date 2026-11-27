@@ -17,6 +17,7 @@ import com.example.data.settings.ColorTarget
 import com.example.data.settings.GoalKey
 import com.example.data.settings.SettingsRepository
 import com.example.data.settings.StatsMode
+import com.example.data.settings.StatusDividerPosition
 import com.example.data.settings.ThemeMode
 import com.example.data.settings.WordsCardStyle
 import kotlinx.coroutines.flow.Flow
@@ -174,6 +175,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setLibraryTitleScale(scale: Float) {
         viewModelScope.launch { settingsRepository.updateLibraryTitleScale(scale) }
+    }
+
+    fun setStatusDividerPosition(position: StatusDividerPosition) {
+        viewModelScope.launch { settingsRepository.updateStatusDividerPosition(position) }
     }
 
     fun setCenterAppBarTitle(center: Boolean) {

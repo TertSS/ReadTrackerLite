@@ -98,6 +98,7 @@ fun LibraryScreen(
                 UnderlineStatusTabs(
                     selectedTab = selectedTab,
                     onSelectTab = onSelectTab,
+                    dividerPosition = settings.statusDividerPosition,
                 )
             }
         },

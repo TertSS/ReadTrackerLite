@@ -55,6 +55,17 @@ enum class CardStyle(val label: String, val subtitle: String) {
     }
 }
 
+enum class StatusDividerPosition(val label: String, val subtitle: String) {
+    BOTTOM("Под статусами", "Линия внизу блока со статусами"),
+    TOP("Над статусами", "Линия между шапкой и статусами"),
+    HIDDEN("Скрыть", "Убрать разделительную линию");
+
+    companion object {
+        fun fromName(name: String?): StatusDividerPosition =
+            entries.firstOrNull { it.name == name } ?: BOTTOM
+    }
+}
+
 enum class WordsCardStyle(val label: String, val subtitle: String) {
     ORIGINAL("Как в оригинале", "Крупная карточка с иконкой сверху"),
     INLINE("Компактный (в строку)", "Иконка, подпись и число в одну строку");
@@ -135,6 +146,7 @@ data class AppSettings(
     val singleLineTitle: Boolean = false,
     val cardScale: Float = 1.0f,
     val libraryTitleScale: Float = 1.0f,
+    val statusDividerPosition: StatusDividerPosition = StatusDividerPosition.BOTTOM,
     val centerAppBarTitle: Boolean = false,
     val customLibraryTitle: String = "",
     val analyticsSections: List<AnalyticsSectionId> = AnalyticsSectionId.defaultOrder,
@@ -228,6 +240,7 @@ class SettingsRepository(private val context: Context) {
         val SINGLE_LINE_TITLE = booleanPreferencesKey("single_line_title")
         val CARD_SCALE = floatPreferencesKey("card_scale")
         val LIBRARY_TITLE_SCALE = floatPreferencesKey("library_title_scale")
+        val STATUS_DIVIDER_POSITION = stringPreferencesKey("status_divider_position")
         val CENTER_APPBAR_TITLE = booleanPreferencesKey("center_appbar_title")
         val CUSTOM_LIBRARY_TITLE = stringPreferencesKey("custom_library_title")
         val ANALYTICS_SECTIONS = stringPreferencesKey("analytics_sections")
@@ -296,6 +309,7 @@ class SettingsRepository(private val context: Context) {
             singleLineTitle = prefs[Keys.SINGLE_LINE_TITLE] ?: false,
             cardScale = AppSettings.clampCardScale(prefs[Keys.CARD_SCALE] ?: 1.0f),
             libraryTitleScale = AppSettings.clampLibraryTitleScale(prefs[Keys.LIBRARY_TITLE_SCALE] ?: 1.0f),
+            statusDividerPosition = StatusDividerPosition.fromName(prefs[Keys.STATUS_DIVIDER_POSITION]),
             centerAppBarTitle = prefs[Keys.CENTER_APPBAR_TITLE] ?: false,
             customLibraryTitle = prefs[Keys.CUSTOM_LIBRARY_TITLE] ?: "",
             analyticsSections = parsedSections,
@@ -357,6 +371,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun updateLibraryTitleScale(scale: Float) {
         context.settingsDataStore.edit { it[Keys.LIBRARY_TITLE_SCALE] = AppSettings.clampLibraryTitleScale(scale) }
+    }
+
+    suspend fun updateStatusDividerPosition(position: StatusDividerPosition) {
+        context.settingsDataStore.edit { it[Keys.STATUS_DIVIDER_POSITION] = position.name }
     }
 
     suspend fun updateCenterAppBarTitle(center: Boolean) {
@@ -463,6 +481,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.SINGLE_LINE_TITLE] = settings.singleLineTitle
             prefs[Keys.CARD_SCALE] = AppSettings.clampCardScale(settings.cardScale)
             prefs[Keys.LIBRARY_TITLE_SCALE] = AppSettings.clampLibraryTitleScale(settings.libraryTitleScale)
+            prefs[Keys.STATUS_DIVIDER_POSITION] = settings.statusDividerPosition.name
             prefs[Keys.CENTER_APPBAR_TITLE] = settings.centerAppBarTitle
             prefs[Keys.CUSTOM_LIBRARY_TITLE] = settings.customLibraryTitle.trim()
 

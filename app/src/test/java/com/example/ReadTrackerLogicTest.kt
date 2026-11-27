@@ -8,6 +8,7 @@ import com.example.data.model.VolumeEntry
 import com.example.data.settings.AppSettings
 import com.example.data.settings.DefaultColors
 import com.example.data.settings.StatsMode
+import com.example.data.settings.StatusDividerPosition
 import com.example.data.settings.WordsCardStyle
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -92,6 +93,10 @@ class ReadTrackerLogicTest {
         assertEquals(false, defaults.singleLineTitle)
         assertEquals(1.0f, defaults.cardScale, 0.001f)
         assertEquals(1.0f, defaults.libraryTitleScale, 0.001f)
+        assertEquals(StatusDividerPosition.BOTTOM, defaults.statusDividerPosition)
+        assertEquals(StatusDividerPosition.TOP, StatusDividerPosition.fromName("TOP"))
+        assertEquals(StatusDividerPosition.HIDDEN, StatusDividerPosition.fromName("HIDDEN"))
+        assertEquals(StatusDividerPosition.BOTTOM, StatusDividerPosition.fromName("UNKNOWN"))
     }
 
     @Test

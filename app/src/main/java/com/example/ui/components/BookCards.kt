@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
@@ -42,7 +43,6 @@ import com.example.data.model.BookFormat
 import com.example.data.model.BookItem
 import com.example.ui.theme.LocalAppDesign
 import com.example.ui.theme.NumberTextStyle
-import com.example.ui.theme.PlusJakartaSansFontFamily
 
 @Composable
 fun FormatBadge(
@@ -308,7 +308,7 @@ fun BookCardMinimal(
                             withStyle(
                                 SpanStyle(
                                     color = statusColor,
-                                    fontFamily = PlusJakartaSansFontFamily,
+                                    fontFamily = FontFamily.Default,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = metaFontSize,
                                 ),
@@ -318,7 +318,7 @@ fun BookCardMinimal(
                             withStyle(
                                 SpanStyle(
                                     color = design.mutedTextColor,
-                                    fontFamily = PlusJakartaSansFontFamily,
+                                    fontFamily = FontFamily.Default,
                                     fontSize = metaFontSize,
                                 ),
                             ) {
@@ -328,7 +328,7 @@ fun BookCardMinimal(
                         withStyle(
                             SpanStyle(
                                 color = design.mutedTextColor,
-                                fontFamily = PlusJakartaSansFontFamily,
+                                fontFamily = FontFamily.Default,
                                 fontWeight = FontWeight.Normal,
                                 fontSize = metaFontSize,
                             ),

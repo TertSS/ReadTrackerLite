@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.LibraryTab
+import com.example.data.settings.StatusDividerPosition
 import com.example.ui.theme.LocalAppDesign
 
 @Composable
@@ -33,6 +34,7 @@ fun UnderlineStatusTabs(
     selectedTab: LibraryTab,
     onSelectTab: (LibraryTab) -> Unit,
     modifier: Modifier = Modifier,
+    dividerPosition: StatusDividerPosition = StatusDividerPosition.BOTTOM,
 ) {
     val design = LocalAppDesign.current
     val scrollState = rememberScrollState()
@@ -42,6 +44,12 @@ fun UnderlineStatusTabs(
             .fillMaxWidth()
             .background(design.backgroundColor),
     ) {
+        if (dividerPosition == StatusDividerPosition.TOP) {
+            HorizontalDivider(
+                thickness = 0.7.dp,
+                color = design.dividerColor,
+            )
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -83,9 +91,11 @@ fun UnderlineStatusTabs(
                 }
             }
         }
-        HorizontalDivider(
-            thickness = 0.7.dp,
-            color = design.dividerColor,
-        )
+        if (dividerPosition == StatusDividerPosition.BOTTOM) {
+            HorizontalDivider(
+                thickness = 0.7.dp,
+                color = design.dividerColor,
+            )
+        }
     }
 }
