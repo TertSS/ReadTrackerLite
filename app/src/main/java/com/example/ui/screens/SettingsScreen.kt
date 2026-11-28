@@ -416,7 +416,7 @@ fun SettingsScreen(
                     }
                 }
 
-                // 6. Analytics Density Style
+                // 6. Summary & Analytics Style
                 item(key = "words_card_style") {
                     Column {
                         SectionLabel("Вид аналитики")

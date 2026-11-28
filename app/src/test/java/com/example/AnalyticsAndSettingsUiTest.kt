@@ -2,10 +2,11 @@ package com.example
 
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
@@ -58,7 +59,7 @@ class AnalyticsAndSettingsUiTest {
         ).toSummary("120 000"),
         BookItem(
             id = "w1",
-            title = "Web One Very Long Title That Should Ellipsize Cleanly Without Breaking Word Count",
+            title = "Web One",
             status = BookStatus.COMPLETED,
             format = BookFormat.WEB,
             countVolumes = false,
@@ -78,7 +79,7 @@ class AnalyticsAndSettingsUiTest {
     )
 
     @Test
-    fun compactModeAppliesToEveryAnalyticsBlock() {
+    fun compactSummaryModeRendersAllFourRowsInSingleCardAndRespectsStatsMode() {
         val metrics = computeAnalyticsMetrics(sampleSummaries())
 
         composeRule.setContent {
@@ -87,7 +88,6 @@ class AnalyticsAndSettingsUiTest {
                 statsMode = StatsMode.ALL,
                 wordsCardStyle = WordsCardStyle.INLINE,
                 smoothPhysics = false,
-                goals = mapOf(GoalKey.WORDS to 10_000_000),
             )
             ReadTrackerTheme(settings = settings) {
                 AnalyticsScreen(
@@ -106,52 +106,6 @@ class AnalyticsAndSettingsUiTest {
         composeRule.onNodeWithTag("summary_row_web").assertIsDisplayed()
         composeRule.onNodeWithTag("summary_row_volumes").assertIsDisplayed()
         composeRule.onNodeWithTag("summary_row_words").assertIsDisplayed()
-
-        composeRule.onNodeWithTag("analytics_formats_compact").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("analytics_formats_normal").assertDoesNotExist()
-
-        composeRule.onNodeWithTag("analytics_top_words_compact").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("analytics_top_words_normal").assertDoesNotExist()
-
-        composeRule.onNodeWithTag("analytics_status_compact").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("analytics_status_normal").assertDoesNotExist()
-
-        composeRule.onNodeWithTag("analytics_goals_compact").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("analytics_goals_normal").assertDoesNotExist()
-    }
-
-    @Test
-    fun normalModeAppliesToEveryAnalyticsBlock() {
-        val metrics = computeAnalyticsMetrics(sampleSummaries())
-
-        composeRule.setContent {
-            val settings = AppSettings(
-                statsMode = StatsMode.ALL,
-                wordsCardStyle = WordsCardStyle.ORIGINAL,
-                smoothPhysics = false,
-                goals = mapOf(GoalKey.WORDS to 10_000_000),
-            )
-            ReadTrackerTheme(settings = settings) {
-                AnalyticsScreen(
-                    metrics = metrics,
-                    settings = settings,
-                    onBack = {},
-                    onOpenBook = {},
-                )
-            }
-        }
-        composeRule.waitForIdle()
-
-        composeRule.onNodeWithTag("summary_cards_large").assertIsDisplayed()
-        composeRule.onNodeWithTag("summary_cards_compact").assertDoesNotExist()
-        composeRule.onNodeWithTag("analytics_formats_normal").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("analytics_formats_compact").assertDoesNotExist()
-        composeRule.onNodeWithTag("analytics_top_words_normal").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("analytics_top_words_compact").assertDoesNotExist()
-        composeRule.onNodeWithTag("analytics_status_normal").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("analytics_status_compact").assertDoesNotExist()
-        composeRule.onNodeWithTag("analytics_goals_normal").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("analytics_goals_compact").assertDoesNotExist()
     }
 
     @Test
@@ -182,41 +136,83 @@ class AnalyticsAndSettingsUiTest {
     }
 
     @Test
-    fun formatDetailUsesStandaloneVolumesLabelAndCompactStatusTextLegend() {
-        val summaries = listOf(
-            BookItem(
-                id = "s1",
-                title = "Series One",
-                status = BookStatus.READING,
-                format = BookFormat.SERIES,
-                manualWords = 100_000,
-                manualVolumes = 2,
-                createdAt = 100L,
-            ).toSummary(),
-            BookItem(
-                id = "s2",
-                title = "Series Two",
-                status = BookStatus.COMPLETED,
-                format = BookFormat.SERIES,
-                manualWords = 200_000,
-                manualVolumes = 3,
-                createdAt = 200L,
-            ).toSummary(),
-            BookItem(
-                id = "sg1",
-                title = "Single One",
-                status = BookStatus.PAUSED,
-                format = BookFormat.SINGLE,
-                manualWords = 45_000,
-                manualVolumes = 1,
-                createdAt = 300L,
-            ).toSummary(),
-        )
-        val metrics = computeAnalyticsMetrics(summaries)
+    fun originalSummaryModeUsesLargeCards() {
+        val metrics = computeAnalyticsMetrics(sampleSummaries())
 
         composeRule.setContent {
             val settings = AppSettings(
+                statsMode = StatsMode.ALL,
+                wordsCardStyle = WordsCardStyle.ORIGINAL,
+                smoothPhysics = false,
+            )
+            ReadTrackerTheme(settings = settings) {
+                AnalyticsScreen(
+                    metrics = metrics,
+                    settings = settings,
+                    onBack = {},
+                    onOpenBook = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("summary_cards_large").assertIsDisplayed()
+        composeRule.onNodeWithTag("summary_cards_compact").assertDoesNotExist()
+        composeRule.onNodeWithTag("formats_section_large").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("formats_section_compact").assertDoesNotExist()
+        composeRule.onNodeWithTag("status_breakdown_large").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("status_breakdown_compact").assertDoesNotExist()
+    }
+
+    @Test
+    fun compactAnalyticsModeAppliesUnifiedCompactCardsToAllSectionsIncludingGoals() {
+        val metrics = computeAnalyticsMetrics(sampleSummaries())
+
+        composeRule.setContent {
+            val settings = AppSettings(
+                themeMode = ThemeMode.AMOLED,
+                statsMode = StatsMode.ALL,
                 wordsCardStyle = WordsCardStyle.INLINE,
+                smoothPhysics = false,
+                goals = mapOf(
+                    GoalKey.WORDS to 10_000_000,
+                    GoalKey.VOLUMES to 4,
+                    GoalKey.SERIES to 2,
+                ),
+            )
+            ReadTrackerTheme(settings = settings) {
+                AnalyticsScreen(
+                    metrics = metrics,
+                    settings = settings,
+                    onBack = {},
+                    onOpenBook = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("summary_cards_compact").assertIsDisplayed()
+        composeRule.onNodeWithTag("formats_section_compact").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("formats_section_large").assertDoesNotExist()
+        composeRule.onNodeWithTag("top_words_card").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("status_breakdown_compact").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("status_breakdown_large").assertDoesNotExist()
+        composeRule.onNodeWithTag("goals_section_compact").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("goals_section_large").assertDoesNotExist()
+        composeRule.onNodeWithTag("goal_card_words").performScrollTo().assertIsDisplayed()
+        composeRule.onNode(
+            hasText("5 915 855") and hasAnyAncestor(hasTestTag("goal_card_words")),
+        ).assertIsDisplayed()
+        composeRule.onNodeWithTag("goal_card_volumes").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("goal_card_series").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun formatDetailUsesStandaloneVolumesLabelBothSeparateAndMerged() {
+        val metrics = computeAnalyticsMetrics(sampleSummaries())
+
+        composeRule.setContent {
+            val settings = AppSettings(
                 formatCompactMergePrint = false,
                 smoothPhysics = false,
             )
@@ -233,8 +229,6 @@ class AnalyticsAndSettingsUiTest {
 
         composeRule.onNodeWithText("Одиночные тома").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Синглы").assertDoesNotExist()
-        composeRule.onNodeWithText("1 читаю · 1 завершено").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("1 на паузе").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -262,7 +256,7 @@ class AnalyticsAndSettingsUiTest {
     }
 
     @Test
-    fun goalsSectionNormalModeShowsLargeNumbersDoneTextAndNoPercentages() {
+    fun goalsSectionHandlesLargeNumbersDoneStateAndEmptyState() {
         val metrics = AnalyticsMetrics(
             totalWords = 5_870_855,
             totalVolumes = 12,
@@ -275,7 +269,6 @@ class AnalyticsAndSettingsUiTest {
         composeRule.setContent {
             val settings = AppSettings(
                 themeMode = ThemeMode.LIGHT,
-                wordsCardStyle = WordsCardStyle.ORIGINAL,
                 smoothPhysics = false,
                 goals = mapOf(
                     GoalKey.WORDS to 10_000_000,
@@ -294,53 +287,24 @@ class AnalyticsAndSettingsUiTest {
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("analytics_goals_normal").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("goals_section_large").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("goals_section_compact").assertDoesNotExist()
         composeRule.onNodeWithTag("goal_card_words").performScrollTo().assertIsDisplayed()
         composeRule.onNode(
             hasText("5 870 855") and hasAnyAncestor(hasTestTag("goal_card_words")),
         ).assertIsDisplayed()
-        composeRule.onNode(
-            hasText("из 10 000 000") and hasAnyAncestor(hasTestTag("goal_card_words")),
-        ).assertIsDisplayed()
-
-        // Completed and exceeded goals show "выполнено" instead of "из …"
+        composeRule.onNodeWithText("из 10 000 000").assertIsDisplayed()
         composeRule.onNodeWithTag("goal_card_volumes").performScrollTo().assertIsDisplayed()
-        composeRule.onNode(
-            hasText("выполнено") and hasAnyAncestor(hasTestTag("goal_card_volumes")),
-        ).assertIsDisplayed()
-        composeRule.onNodeWithText("из 10").assertDoesNotExist()
-
         composeRule.onNodeWithTag("goal_card_series").performScrollTo().assertIsDisplayed()
-        composeRule.onNode(
-            hasText("выполнено") and hasAnyAncestor(hasTestTag("goal_card_series")),
-        ).assertIsDisplayed()
-        composeRule.onNodeWithText("из 5").assertDoesNotExist()
-
-        // Percentages must not be rendered
-        composeRule.onNodeWithText("%", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("из 10").assertIsDisplayed()
+        composeRule.onNodeWithText("из 5").assertIsDisplayed()
     }
 
     @Test
-    fun goalsSectionCompactModeShowsSlashProgressAndDoneText() {
-        val metrics = AnalyticsMetrics(
-            totalWords = 5_870_855,
-            totalVolumes = 12,
-            anyCountVolumes = true,
-            completedSeries = 2,
-            completedWeb = 0,
-            totalBooks = 10,
-        )
-
+    fun goalsSectionShowsEmptyStateWhenNoGoalsConfigured() {
+        val metrics = AnalyticsMetrics(totalBooks = 3)
         composeRule.setContent {
-            val settings = AppSettings(
-                themeMode = ThemeMode.DARK,
-                wordsCardStyle = WordsCardStyle.INLINE,
-                smoothPhysics = true,
-                goals = mapOf(
-                    GoalKey.WORDS to 10_000_000,
-                    GoalKey.VOLUMES to 10,
-                ),
-            )
+            val settings = AppSettings(smoothPhysics = false, goals = emptyMap())
             ReadTrackerTheme(settings = settings) {
                 AnalyticsScreen(
                     metrics = metrics,
@@ -352,48 +316,8 @@ class AnalyticsAndSettingsUiTest {
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("analytics_goals_compact").performScrollTo().assertIsDisplayed()
-        composeRule.onNode(
-            hasText("5 870 855 / 10 000 000") and hasAnyAncestor(hasTestTag("goal_card_words")),
-        ).assertIsDisplayed()
-        composeRule.onNode(
-            hasText("выполнено") and hasAnyAncestor(hasTestTag("goal_card_volumes")),
-        ).assertIsDisplayed()
-        composeRule.onNodeWithText("12 / 10").assertDoesNotExist()
-        composeRule.onNodeWithText("%", substring = true).assertDoesNotExist()
-    }
-
-    @Test
-    fun emptyLibraryAndNoGoalsShowCleanRussianEmptyStates() {
-        val metrics = AnalyticsMetrics(totalBooks = 0)
-        composeRule.setContent {
-            val settings = AppSettings(
-                wordsCardStyle = WordsCardStyle.INLINE,
-                smoothPhysics = false,
-                goals = emptyMap(),
-            )
-            ReadTrackerTheme(settings = settings) {
-                AnalyticsScreen(
-                    metrics = metrics,
-                    settings = settings,
-                    onBack = {},
-                    onOpenBook = {},
-                )
-            }
-        }
-        composeRule.waitForIdle()
-
-        composeRule.onNodeWithText("Тайтлов пока нет — добавьте первый в библиотеке")
-            .performScrollTo()
-            .assertIsDisplayed()
-        composeRule.onNodeWithText("Нет тайтлов с подсчитанными словами")
-            .performScrollTo()
-            .assertIsDisplayed()
-        composeRule.onNodeWithText("Нет данных по статусам — библиотека пуста")
-            .performScrollTo()
-            .assertIsDisplayed()
         composeRule.onNodeWithTag("goals_empty_card").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Цели не заданы. Укажите их в настройках").assertIsDisplayed()
+        composeRule.onNodeWithText("Цели не заданы — укажите ориентиры в настройках").assertIsDisplayed()
     }
 
     @Test

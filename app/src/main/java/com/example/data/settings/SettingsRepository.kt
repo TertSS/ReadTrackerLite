@@ -69,11 +69,8 @@ enum class StatusDividerPosition(val label: String, val subtitle: String) {
 }
 
 enum class WordsCardStyle(val label: String, val subtitle: String) {
-    ORIGINAL("Обычный", "Крупные карточки сводки и подробные блоки"),
-    INLINE("Компактный", "Все блоки аналитики в сжатом виде");
-
-    val isCompact: Boolean
-        get() = this == INLINE
+    ORIGINAL("Крупные карточки", "Отдельные карточки для сводки, форматов и целей"),
+    INLINE("Компактный список", "Плотные единые блоки по всей аналитике");
 
     companion object {
         fun fromName(name: String?): WordsCardStyle =
