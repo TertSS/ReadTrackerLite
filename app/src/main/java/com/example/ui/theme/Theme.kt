@@ -10,8 +10,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
@@ -24,7 +24,6 @@ import com.example.data.settings.ThemeMode
 
 @Immutable
 data class AppDesignTokens(
-    val settings: AppSettings,
     val isDark: Boolean,
     val isAmoled: Boolean,
     val backgroundColor: Color,
@@ -34,19 +33,45 @@ data class AppDesignTokens(
     val mutedTextColor: Color,
     val foregroundColor: Color,
     val accent: Color,
+    val plannedColor: Color,
+    val readingColor: Color,
+    val pausedColor: Color,
+    val completedColor: Color,
+    val droppedColor: Color,
+    val tagSeriesColor: Color,
+    val tagWebColor: Color,
+    val tagSingleColor: Color,
+    val formatSeriesColor: Color,
+    val formatWebColor: Color,
+    val formatSingleColor: Color,
     val cardRadius: Dp,
     val smallRadius: Dp,
     val borderWidth: Dp,
     val sectionGap: Dp,
 ) {
-    fun statusColor(status: BookStatus): Color = Color(settings.colorForStatus(status))
-    fun tagColor(format: BookFormat): Color = Color(settings.colorForTag(format))
-    fun formatColor(format: BookFormat): Color = Color(settings.colorForFormat(format))
+    fun statusColor(status: BookStatus): Color = when (status) {
+        BookStatus.PLANNED -> plannedColor
+        BookStatus.READING -> readingColor
+        BookStatus.PAUSED -> pausedColor
+        BookStatus.COMPLETED -> completedColor
+        BookStatus.DROPPED -> droppedColor
+    }
+
+    fun tagColor(format: BookFormat): Color = when (format) {
+        BookFormat.SERIES -> tagSeriesColor
+        BookFormat.WEB -> tagWebColor
+        BookFormat.SINGLE -> tagSingleColor
+    }
+
+    fun formatColor(format: BookFormat): Color = when (format) {
+        BookFormat.SERIES -> formatSeriesColor
+        BookFormat.WEB -> formatWebColor
+        BookFormat.SINGLE -> formatSingleColor
+    }
 }
 
-val LocalAppDesign = staticCompositionLocalOf {
+val LocalAppDesign = compositionLocalOf {
     AppDesignTokens(
-        settings = AppSettings(),
         isDark = true,
         isAmoled = false,
         backgroundColor = DarkBg,
@@ -56,12 +81,25 @@ val LocalAppDesign = staticCompositionLocalOf {
         mutedTextColor = Color(0xFF9E9E9E),
         foregroundColor = Color.White,
         accent = RtAccent,
+        plannedColor = RtPlanned,
+        readingColor = RtReading,
+        pausedColor = RtPaused,
+        completedColor = RtCompleted,
+        droppedColor = RtDropped,
+        tagSeriesColor = RtTagSeries,
+        tagWebColor = RtTagWeb,
+        tagSingleColor = RtTagSingle,
+        formatSeriesColor = RtFormatSeries,
+        formatWebColor = RtFormatWeb,
+        formatSingleColor = RtFormatSingle,
         cardRadius = 12.dp,
         smallRadius = 8.dp,
         borderWidth = 0.dp,
         sectionGap = 20.dp,
     )
 }
+
+val LocalSmoothPhysics = compositionLocalOf { true }
 
 @Composable
 fun ReadTrackerTheme(
@@ -71,7 +109,21 @@ fun ReadTrackerTheme(
     val isDark = settings.themeMode != ThemeMode.LIGHT
     val isAmoled = settings.themeMode == ThemeMode.AMOLED
 
-    val designTokens = remember(settings) {
+    val designTokens = remember(
+        settings.themeMode,
+        settings.accentColor,
+        settings.plannedColor,
+        settings.readingColor,
+        settings.pausedColor,
+        settings.completedColor,
+        settings.droppedColor,
+        settings.tagSeriesColor,
+        settings.tagWebColor,
+        settings.tagSingleColor,
+        settings.formatSeriesColor,
+        settings.formatWebColor,
+        settings.formatSingleColor,
+    ) {
         val bg = when (settings.themeMode) {
             ThemeMode.AMOLED -> AmoledBg
             ThemeMode.DARK -> DarkBg
@@ -91,7 +143,6 @@ fun ReadTrackerTheme(
         val accent = Color(settings.accentColor)
 
         AppDesignTokens(
-            settings = settings,
             isDark = isDark,
             isAmoled = isAmoled,
             backgroundColor = bg,
@@ -101,6 +152,17 @@ fun ReadTrackerTheme(
             mutedTextColor = muted,
             foregroundColor = fg,
             accent = accent,
+            plannedColor = Color(settings.plannedColor),
+            readingColor = Color(settings.readingColor),
+            pausedColor = Color(settings.pausedColor),
+            completedColor = Color(settings.completedColor),
+            droppedColor = Color(settings.droppedColor),
+            tagSeriesColor = Color(settings.tagSeriesColor),
+            tagWebColor = Color(settings.tagWebColor),
+            tagSingleColor = Color(settings.tagSingleColor),
+            formatSeriesColor = Color(settings.formatSeriesColor),
+            formatWebColor = Color(settings.formatWebColor),
+            formatSingleColor = Color(settings.formatSingleColor),
             cardRadius = 12.dp,
             smallRadius = 8.dp,
             borderWidth = if (isAmoled) 0.7.dp else 0.dp,
@@ -121,7 +183,7 @@ fun ReadTrackerTheme(
                 onSurfaceVariant = designTokens.mutedTextColor,
                 outline = designTokens.dividerColor,
                 outlineVariant = designTokens.dividerColor,
-                error = Color(settings.droppedColor),
+                error = designTokens.droppedColor,
             )
         } else {
             lightColorScheme(
@@ -135,7 +197,7 @@ fun ReadTrackerTheme(
                 onSurfaceVariant = designTokens.mutedTextColor,
                 outline = designTokens.dividerColor,
                 outlineVariant = designTokens.dividerColor,
-                error = Color(settings.droppedColor),
+                error = designTokens.droppedColor,
             )
         }
     }
@@ -160,7 +222,10 @@ fun ReadTrackerTheme(
         }
     }
 
-    CompositionLocalProvider(LocalAppDesign provides designTokens) {
+    CompositionLocalProvider(
+        LocalAppDesign provides designTokens,
+        LocalSmoothPhysics provides settings.smoothPhysics,
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = AppTypography,

@@ -15,14 +15,23 @@ import androidx.room.Relation
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.data.model.BookFormat
 import com.example.data.model.BookItem
 import com.example.data.model.BookStatus
+import com.example.data.model.BookSummary
 import com.example.data.model.ChapterEntry
 import com.example.data.model.VolumeEntry
 import kotlinx.coroutines.flow.Flow
 
-@Entity(tableName = "books")
+@Entity(
+    tableName = "books",
+    indices = [
+        Index(value = ["status"]),
+        Index(value = ["createdAt"]),
+    ],
+)
 data class BookEntity(
     @PrimaryKey val id: String,
     val title: String,
@@ -137,8 +146,142 @@ fun BookItem.toEntity(): BookEntity = BookEntity(
     updatedAt = updatedAt,
 )
 
+data class BookSummaryRow(
+    val id: String,
+    val title: String,
+    val status: String,
+    val format: String,
+    val countVolumes: Boolean,
+    val isOngoing: Boolean,
+    val manualWords: Int,
+    val manualVolumes: Int,
+    val totalVolumes: Int?,
+    val manualWebChapters: Int,
+    val totalWebChapters: Int?,
+    val useDetailedVolumes: Boolean,
+    val useDetailedChapters: Boolean,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val detailedVolumeCount: Int,
+    val detailedVolumeWords: Int,
+    val detailedChapterWords: Int,
+)
+
+data class ChapterRangeRow(
+    val bookId: String,
+    val startChapter: Int,
+    val endChapter: Int,
+)
+
+fun BookSummaryRow.toSummary(
+    chapterRanges: List<Pair<Int, Int>>,
+    formatNumber: (Int) -> String,
+): BookSummary {
+    val parsedStatus = BookStatus.fromNameOrNull(status) ?: BookStatus.PLANNED
+    val parsedFormat = BookFormat.fromNameOrNull(format) ?: BookFormat.SERIES
+    val effWords = when {
+        parsedFormat == BookFormat.WEB && useDetailedChapters -> detailedChapterWords
+        parsedFormat != BookFormat.WEB && useDetailedVolumes -> detailedVolumeWords
+        else -> manualWords
+    }
+    val effVolumes = when {
+        parsedFormat == BookFormat.WEB -> 0
+        !countVolumes -> 0
+        useDetailedVolumes -> detailedVolumeCount
+        else -> manualVolumes
+    }
+    val effChapters = when {
+        parsedFormat != BookFormat.WEB -> 0
+        useDetailedChapters -> BookItem.countUniqueChapterRanges(chapterRanges)
+        else -> manualWebChapters
+    }
+    val vLabel = if (parsedFormat == BookFormat.WEB || !countVolumes) {
+        ""
+    } else {
+        when {
+            isOngoing -> "$effVolumes/? т."
+            totalVolumes != null && totalVolumes > 0 -> "$effVolumes/$totalVolumes т."
+            else -> "$effVolumes т."
+        }
+    }
+    val cLabel = if (parsedFormat != BookFormat.WEB) {
+        ""
+    } else {
+        when {
+            isOngoing -> "$effChapters/? гл."
+            totalWebChapters != null && totalWebChapters > 0 -> "$effChapters/$totalWebChapters гл."
+            else -> "$effChapters гл."
+        }
+    }
+    val formattedWords = formatNumber(effWords)
+    val mLine = buildList {
+        add("$formattedWords сл.")
+        if (vLabel.isNotEmpty()) add(vLabel)
+        if (parsedFormat == BookFormat.WEB && cLabel.isNotEmpty()) add(cLabel)
+    }.joinToString("  ·  ")
+    val secStat = when {
+        parsedFormat == BookFormat.WEB -> cLabel
+        countVolumes -> vLabel
+        else -> ""
+    }
+    return BookSummary(
+        id = id,
+        title = title,
+        status = parsedStatus,
+        format = parsedFormat,
+        countVolumes = countVolumes,
+        isOngoing = isOngoing,
+        totalVolumes = totalVolumes,
+        totalWebChapters = totalWebChapters,
+        effectiveWords = effWords,
+        effectiveVolumes = effVolumes,
+        effectiveWebChapters = effChapters,
+        createdAt = createdAt,
+        updatedAt = updatedAt,
+        formattedWords = formattedWords,
+        volumeLabel = vLabel,
+        chapterLabel = cLabel,
+        metricsLine = mLine,
+        secondaryStat = secStat,
+    )
+}
+
 @Dao
 interface BookDao {
+    @Query(
+        """
+        SELECT b.id, b.title, b.status, b.format, b.countVolumes, b.isOngoing,
+               b.manualWords, b.manualVolumes, b.totalVolumes, b.manualWebChapters,
+               b.totalWebChapters, b.useDetailedVolumes, b.useDetailedChapters,
+               b.createdAt, b.updatedAt,
+               COALESCE(v.volCount, 0) AS detailedVolumeCount,
+               COALESCE(v.volWords, 0) AS detailedVolumeWords,
+               COALESCE(c.chapWords, 0) AS detailedChapterWords
+        FROM books b
+        LEFT JOIN (
+            SELECT bookId, COUNT(*) AS volCount, COALESCE(SUM(wordCount), 0) AS volWords
+            FROM volume_entries GROUP BY bookId
+        ) v ON v.bookId = b.id
+        LEFT JOIN (
+            SELECT bookId, COALESCE(SUM(wordCount), 0) AS chapWords
+            FROM chapter_entries GROUP BY bookId
+        ) c ON c.bookId = b.id
+        ORDER BY b.createdAt DESC
+        """,
+    )
+    fun observeBookSummaries(): Flow<List<BookSummaryRow>>
+
+    @Query(
+        """
+        SELECT c.bookId, c.startChapter, c.endChapter
+        FROM chapter_entries c
+        INNER JOIN books b ON b.id = c.bookId
+        WHERE b.format = 'WEB' AND b.useDetailedChapters = 1
+        ORDER BY c.bookId, c.startChapter, c.endChapter
+        """,
+    )
+    suspend fun getDetailedChapterRangesSnapshot(): List<ChapterRangeRow>
+
     @Transaction
     @Query("SELECT * FROM books ORDER BY createdAt DESC")
     fun observeAllBooks(): Flow<List<BookWithEntries>>
@@ -217,13 +360,20 @@ interface BookDao {
 
 @Database(
     entities = [BookEntity::class, VolumeEntryEntity::class, ChapterEntryEntity::class],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class ReadTrackerDatabase : RoomDatabase() {
     abstract fun bookDao(): BookDao
 
     companion object {
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_books_status` ON `books` (`status`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_books_createdAt` ON `books` (`createdAt`)")
+            }
+        }
+
         @Volatile
         private var INSTANCE: ReadTrackerDatabase? = null
 
@@ -233,7 +383,10 @@ abstract class ReadTrackerDatabase : RoomDatabase() {
                     context.applicationContext,
                     ReadTrackerDatabase::class.java,
                     "readtracker_lite.db",
-                ).build().also { INSTANCE = it }
+                )
+                    .addMigrations(MIGRATION_1_2)
+                    .build()
+                    .also { INSTANCE = it }
             }
     }
 }

@@ -1,0 +1,9 @@
+HSPLcom/example/MainActivity;->onCreate(Landroid/os/Bundle;)V
+HSPLcom/example/MainActivityKt;->ReadTrackerLiteApp(Lcom/example/ui/MainViewModel;Landroidx/compose/runtime/Composer;II)V
+HSPLcom/example/ui/MainViewModel;-><init>(Landroid/app/Application;)V
+HSPLcom/example/ui/screens/LibraryScreenKt;->LibraryScreen(**)V
+HSPLcom/example/ui/components/BookCardsKt;->BookCardCompact(**)V
+HSPLcom/example/ui/components/BookCardsKt;->BookCardMinimal(**)V
+HSPLcom/example/ui/components/BookCardsKt;->BookCardNumbers(**)V
+HSPLcom/example/data/local/ReadTrackerDatabase$Companion;->getInstance(Landroid/content/Context;)Lcom/example/data/local/ReadTrackerDatabase;
+HSPLcom/example/data/settings/SettingsRepository;->getInitialPrefs(**)Ljava/lang/Object;

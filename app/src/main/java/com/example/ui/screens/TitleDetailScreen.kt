@@ -62,6 +62,7 @@ import com.example.ui.components.StyledCardContainer
 import com.example.ui.components.fmtNum
 import com.example.ui.components.fmtVolumeNum
 import com.example.ui.theme.LocalAppDesign
+import com.example.ui.theme.LocalSmoothPhysics
 import com.example.ui.theme.NumberTextStyle
 
 private data class BreakdownTileEntry(
@@ -115,7 +116,7 @@ fun TitleDetailScreen(
             )
         },
     ) { innerPadding ->
-        val smoothPhysics = design.settings.smoothPhysics
+        val smoothPhysics = LocalSmoothPhysics.current
         PhysicsVerticalOverscrollContainer(
             enabled = smoothPhysics,
             modifier = Modifier
@@ -140,7 +141,7 @@ fun TitleDetailScreen(
                 } else {
                     val statusColor = design.statusColor(book.status)
                     val tagColor = design.tagColor(book.format)
-                    val breakdownColor = Color(design.settings.tagSeriesColor)
+                    val breakdownColor = design.tagColor(BookFormat.SERIES)
 
                     val breakdownData = remember(book) {
                         if (book.format == BookFormat.WEB && book.useDetailedChapters && book.chapterEntries.isNotEmpty()) {

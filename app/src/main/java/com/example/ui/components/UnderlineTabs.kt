@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.model.LibraryTab
 import com.example.data.settings.StatusDividerPosition
 import com.example.ui.theme.LocalAppDesign
+import com.example.ui.theme.LocalSmoothPhysics
 import kotlinx.coroutines.flow.first
 import kotlin.math.abs
 import kotlin.math.floor
@@ -128,7 +129,7 @@ fun UnderlineStatusTabs(
     onSelectTab: (LibraryTab) -> Unit,
     modifier: Modifier = Modifier,
     dividerPosition: StatusDividerPosition = StatusDividerPosition.BOTTOM,
-    smoothPhysics: Boolean = LocalAppDesign.current.settings.smoothPhysics,
+    smoothPhysics: Boolean = LocalSmoothPhysics.current,
     pagerPositionProvider: (() -> Float)? = null,
 ) {
     val design = LocalAppDesign.current

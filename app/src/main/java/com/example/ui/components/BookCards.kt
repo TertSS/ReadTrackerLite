@@ -44,7 +44,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.BookFormat
-import com.example.data.model.BookItem
+import com.example.data.model.BookSummary
 import com.example.ui.theme.LocalAppDesign
 import com.example.ui.theme.NumberTextStyle
 
@@ -55,7 +55,7 @@ fun FormatBadge(
     modifier: Modifier = Modifier,
     scale: Float = 1.0f,
 ) {
-    val shape = RoundedCornerShape((5f * scale).dp)
+    val shape = remember(scale) { RoundedCornerShape((5f * scale).dp) }
     Box(
         modifier = modifier
             .clip(shape)
@@ -77,28 +77,18 @@ fun FormatBadge(
     }
 }
 
-private fun buildCompactMetricsLine(book: BookItem): String {
-    val parts = mutableListOf("${fmtNum(book.effectiveWords)} сл.")
-    val volLabel = book.volumeLabel()
-    if (volLabel.isNotEmpty()) parts.add(volLabel)
-    if (book.format == BookFormat.WEB) {
-        val chLabel = book.chapterLabel()
-        if (chLabel.isNotEmpty()) parts.add(chLabel)
-    }
-    return parts.joinToString("  ·  ")
-}
-
 /**
  * 1. COMPACT — standard clean card with left vertical status strip.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun BookCardCompact(
-    book: BookItem,
+    book: BookSummary,
     showStatusLabel: Boolean,
     showCardArrow: Boolean = true,
     singleLineTitle: Boolean = false,
     cardScale: Float = 1.0f,
+    smoothPhysics: Boolean = true,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -107,9 +97,9 @@ fun BookCardCompact(
     val statusColor = design.statusColor(book.status)
     val tagColor = design.tagColor(book.format)
     val shape = remember(design.cardRadius) { RoundedCornerShape(design.cardRadius) }
-    val volLabel = remember(book) { book.volumeLabel() }
-    val chLabel = remember(book) { book.chapterLabel() }
-    val wordsText = remember(book.effectiveWords) { "${fmtNum(book.effectiveWords)} сл." }
+    val volLabel = book.volumeLabel
+    val chLabel = book.chapterLabel
+    val wordsText = remember(book.formattedWords) { "${book.formattedWords} сл." }
     val metaFontSize = (11.5f * cardScale).sp
     val metaIconSize = (12f * cardScale).dp
     val interactionSource = remember { MutableInteractionSource() }
@@ -120,7 +110,7 @@ fun BookCardCompact(
         .testTag("book_card_${book.id}")
         .springPressScale(
             interactionSource = interactionSource,
-            enabled = design.settings.smoothPhysics,
+            enabled = smoothPhysics,
             pressedScale = 0.982f,
         )
         .clip(shape)
@@ -275,11 +265,12 @@ fun BookCardCompact(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun BookCardMinimal(
-    book: BookItem,
+    book: BookSummary,
     showStatusLabel: Boolean,
     showCardArrow: Boolean = true,
     singleLineTitle: Boolean = false,
     cardScale: Float = 1.0f,
+    smoothPhysics: Boolean = true,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -289,7 +280,7 @@ fun BookCardMinimal(
     val tagColor = design.tagColor(book.format)
     val shape = remember(design.cardRadius) { RoundedCornerShape(design.cardRadius) }
     val metaFontSize = (11.5f * cardScale).sp
-    val metricsLine = remember(book) { buildCompactMetricsLine(book) }
+    val metricsLine = book.metricsLine
     val interactionSource = remember { MutableInteractionSource() }
     val metaAnnotated = remember(book.status, statusColor, design.mutedTextColor, showStatusLabel, metricsLine, metaFontSize) {
         buildAnnotatedString {
@@ -335,7 +326,7 @@ fun BookCardMinimal(
         .testTag("book_card_${book.id}")
         .springPressScale(
             interactionSource = interactionSource,
-            enabled = design.settings.smoothPhysics,
+            enabled = smoothPhysics,
             pressedScale = 0.982f,
         )
         .clip(shape)
@@ -422,11 +413,12 @@ fun BookCardMinimal(
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun BookCardNumbers(
-    book: BookItem,
+    book: BookSummary,
     showStatusLabel: Boolean,
     showCardArrow: Boolean = true,
     singleLineTitle: Boolean = false,
     cardScale: Float = 1.0f,
+    smoothPhysics: Boolean = true,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -435,14 +427,8 @@ fun BookCardNumbers(
     val statusColor = design.statusColor(book.status)
     val tagColor = design.tagColor(book.format)
     val shape = remember(design.cardRadius) { RoundedCornerShape(design.cardRadius) }
-    val secondaryStat = remember(book) {
-        when {
-            book.format == BookFormat.WEB -> book.chapterLabel()
-            book.countVolumes -> book.volumeLabel()
-            else -> ""
-        }
-    }
-    val wordsFormatted = remember(book.effectiveWords) { fmtNum(book.effectiveWords) }
+    val secondaryStat = book.secondaryStat
+    val wordsFormatted = book.formattedWords
     val interactionSource = remember { MutableInteractionSource() }
 
     val base = modifier
@@ -451,7 +437,7 @@ fun BookCardNumbers(
         .testTag("book_card_${book.id}")
         .springPressScale(
             interactionSource = interactionSource,
-            enabled = design.settings.smoothPhysics,
+            enabled = smoothPhysics,
             pressedScale = 0.982f,
         )
         .clip(shape)

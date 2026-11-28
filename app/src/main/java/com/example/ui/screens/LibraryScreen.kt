@@ -46,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -57,7 +58,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
-import com.example.data.model.BookItem
+import com.example.data.model.BookSummary
 import com.example.data.model.LibraryTab
 import com.example.data.settings.AppSettings
 import com.example.data.settings.CardStyle
@@ -78,8 +79,8 @@ private val TabSlideEasing = CubicBezierEasing(0.32f, 0.05f, 0.15f, 1f)
 
 @Composable
 fun LibraryScreen(
-    allBooks: List<BookItem>,
-    booksByTab: Map<LibraryTab, List<BookItem>>,
+    allBooks: List<BookSummary>,
+    booksByTab: Map<LibraryTab, List<BookSummary>>,
     selectedTab: LibraryTab,
     settings: AppSettings,
     onSelectTab: (LibraryTab) -> Unit,
@@ -90,7 +91,13 @@ fun LibraryScreen(
     onDeleteBook: (String) -> Unit,
 ) {
     val design = LocalAppDesign.current
-    var pendingDelete by remember { mutableStateOf<BookItem?>(null) }
+    var pendingDelete by remember { mutableStateOf<BookSummary?>(null) }
+    var initialRenderDone by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        initialRenderDone = true
+    }
+
     val tabs = LibraryTab.entries
     val pagerState = rememberPagerState(
         initialPage = selectedTab.ordinal,
@@ -239,7 +246,7 @@ fun LibraryScreen(
         }
         HorizontalPager(
             state = pagerState,
-            beyondViewportPageCount = tabs.size - 1,
+            beyondViewportPageCount = 1,
             flingBehavior = flingBehavior,
             key = { tabs[it].name },
             modifier = Modifier
@@ -327,7 +334,7 @@ fun LibraryScreen(
                                     key = { it.id },
                                     contentType = { settings.cardStyle },
                                 ) { book ->
-                                    val itemMod = if (settings.smoothPhysics) {
+                                    val itemMod = if (settings.smoothPhysics && initialRenderDone) {
                                         Modifier.animateItem(
                                             fadeInSpec = spring(stiffness = 450f),
                                             placementSpec = spring(
@@ -339,6 +346,12 @@ fun LibraryScreen(
                                     } else {
                                         Modifier
                                     }
+                                    val onClickBook = remember(book.id, onOpenBook) {
+                                        { onOpenBook(book.id) }
+                                    }
+                                    val onLongClickBook = remember(book) {
+                                        { pendingDelete = book }
+                                    }
                                     when (settings.cardStyle) {
                                         CardStyle.COMPACT -> BookCardCompact(
                                             book = book,
@@ -346,8 +359,9 @@ fun LibraryScreen(
                                             showCardArrow = settings.showCardArrow,
                                             singleLineTitle = settings.singleLineTitle,
                                             cardScale = settings.cardScale,
-                                            onClick = { onOpenBook(book.id) },
-                                            onLongClick = { pendingDelete = book },
+                                            smoothPhysics = settings.smoothPhysics,
+                                            onClick = onClickBook,
+                                            onLongClick = onLongClickBook,
                                             modifier = itemMod,
                                         )
                                         CardStyle.MINIMAL -> BookCardMinimal(
@@ -356,8 +370,9 @@ fun LibraryScreen(
                                             showCardArrow = settings.showCardArrow,
                                             singleLineTitle = settings.singleLineTitle,
                                             cardScale = settings.cardScale,
-                                            onClick = { onOpenBook(book.id) },
-                                            onLongClick = { pendingDelete = book },
+                                            smoothPhysics = settings.smoothPhysics,
+                                            onClick = onClickBook,
+                                            onLongClick = onLongClickBook,
                                             modifier = itemMod,
                                         )
                                         CardStyle.NUMBERS -> BookCardNumbers(
@@ -366,8 +381,9 @@ fun LibraryScreen(
                                             showCardArrow = settings.showCardArrow,
                                             singleLineTitle = settings.singleLineTitle,
                                             cardScale = settings.cardScale,
-                                            onClick = { onOpenBook(book.id) },
-                                            onLongClick = { pendingDelete = book },
+                                            smoothPhysics = settings.smoothPhysics,
+                                            onClick = onClickBook,
+                                            onLongClick = onLongClickBook,
                                             modifier = itemMod,
                                         )
                                     }

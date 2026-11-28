@@ -109,6 +109,7 @@ import com.example.ui.components.SectionLabel
 import com.example.ui.components.StyledCardContainer
 import com.example.ui.components.fmtNum
 import com.example.ui.theme.LocalAppDesign
+import com.example.ui.theme.LocalSmoothPhysics
 import com.example.ui.theme.NumberTextStyle
 import com.example.ui.theme.PresetColorSwatches
 import kotlinx.coroutines.Dispatchers
@@ -415,65 +416,22 @@ fun SettingsScreen(
                     }
                 }
 
-                // 6. Words Card Style
+                // 6. Summary Card Style
                 item(key = "words_card_style") {
                     Column {
-                        SectionLabel("Блок «Прочитано слов»")
+                        SectionLabel("Вид сводки в аналитике")
                         StyledCardContainer {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(6.dp),
-                            ) {
-                                WordsCardStyle.entries.forEach { style ->
-                                    val selected = settings.wordsCardStyle == style
-                                    val bg by animateColorAsState(
-                                        targetValue = if (selected) design.accent.copy(alpha = 0.14f) else design.boxButtonColor.copy(alpha = 0.55f),
-                                        animationSpec = if (settings.smoothPhysics) spring(stiffness = 500f) else snap(),
-                                        label = "words_style_bg",
+                            Column {
+                                WordsCardStyle.entries.forEachIndexed { idx, style ->
+                                    RadioOptionRow(
+                                        title = style.label,
+                                        subtitle = style.subtitle,
+                                        selected = settings.wordsCardStyle == style,
+                                        onClick = { viewModel.setWordsCardStyle(style) },
+                                        testTag = "summary_style_${style.name.lowercase()}",
                                     )
-                                    val borderColor by animateColorAsState(
-                                        targetValue = if (selected) design.accent.copy(alpha = 0.65f) else Color.Transparent,
-                                        animationSpec = if (settings.smoothPhysics) spring(stiffness = 500f) else snap(),
-                                        label = "words_style_border",
-                                    )
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.Center,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 48.dp)
-                                            .clip(RoundedCornerShape(design.smallRadius + 2.dp))
-                                            .background(bg)
-                                            .border(
-                                                width = 1.dp,
-                                                color = borderColor,
-                                                shape = RoundedCornerShape(design.smallRadius + 2.dp),
-                                            )
-                                            .testTag("words_card_style_${style.name.lowercase()}")
-                                            .clickable { viewModel.setWordsCardStyle(style) }
-                                            .padding(horizontal = 10.dp, vertical = 10.dp),
-                                    ) {
-                                        if (selected) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Check,
-                                                contentDescription = null,
-                                                tint = design.accent,
-                                                modifier = Modifier.size(16.dp),
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                        }
-                                        Text(
-                                            text = style.label,
-                                            style = MaterialTheme.typography.bodySmall.copy(
-                                                fontSize = 13.sp,
-                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                                            ),
-                                            color = if (selected) design.accent else design.foregroundColor,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
+                                    if (idx < WordsCardStyle.entries.lastIndex) {
+                                        SettingsDivider()
                                     }
                                 }
                             }
@@ -628,8 +586,8 @@ fun SettingsScreen(
                                     )
                                     SettingsDivider()
                                     SwitchRow(
-                                        title = "Объединить серии и синглы",
-                                        subtitle = "Общая строка «Серии/Синглы»",
+                                        title = "Объединить серии и одиночные тома",
+                                        subtitle = "Общая строка «Серии/Одиночные тома»",
                                         checked = settings.formatCompactMergePrint,
                                         onCheckedChange = viewModel::setFormatCompactMergePrint,
                                     )
@@ -1172,7 +1130,7 @@ private fun CardStyleOptionTile(
     testTag: String,
 ) {
     val design = LocalAppDesign.current
-    val smooth = design.settings.smoothPhysics
+    val smooth = LocalSmoothPhysics.current
     val lineColor = design.foregroundColor.copy(alpha = if (design.isDark) 0.24f else 0.22f)
     val accentColor = if (selected) design.accent else design.mutedTextColor.copy(alpha = 0.7f)
     val previewBg by animateColorAsState(

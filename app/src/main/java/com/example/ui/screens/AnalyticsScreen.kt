@@ -30,6 +30,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AutoStories
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CollectionsBookmark
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Language
@@ -58,12 +59,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
-import com.example.data.model.BookFormat
-import com.example.data.model.BookItem
 import com.example.data.model.BookStatus
 import com.example.data.settings.AnalyticsSectionId
 import com.example.data.settings.AppSettings
@@ -71,6 +71,8 @@ import com.example.data.settings.GoalKey
 import com.example.data.settings.StatsMode
 import com.example.data.settings.WordsCardStyle
 import com.example.ui.AnalyticsMetrics
+import com.example.ui.FormatBreakdownStats
+import com.example.ui.TopWordBook
 import com.example.ui.components.AppHeaderBar
 import com.example.ui.components.BoxedIconButton
 import com.example.ui.components.PhysicsVerticalOverscrollContainer
@@ -81,16 +83,23 @@ import com.example.ui.theme.LocalAppDesign
 import com.example.ui.theme.NumberTextStyle
 import kotlin.math.roundToInt
 
+private data class SummaryRowItem(
+    val icon: ImageVector,
+    val color: Color,
+    val title: String,
+    val value: String,
+    val testTag: String,
+)
+
 private data class CompactFormatEntry(
     val label: String,
     val color: Color,
     val icon: ImageVector,
-    val books: List<BookItem>,
+    val stats: FormatBreakdownStats,
 )
 
 @Composable
 fun AnalyticsScreen(
-    books: List<BookItem>,
     metrics: AnalyticsMetrics,
     settings: AppSettings,
     onBack: () -> Unit,
@@ -135,134 +144,218 @@ fun AnalyticsScreen(
                         .navigationBarsPadding(),
                     verticalArrangement = Arrangement.spacedBy(design.sectionGap),
                 ) {
-                // Summary Cards Grid (StatsMode) + Total Words Card
-                val showWebStats = settings.statsMode == StatsMode.SERIES_WEB || settings.statsMode == StatsMode.ALL
-                val showVolumeStats = (settings.statsMode == StatsMode.SERIES_VOLUMES || settings.statsMode == StatsMode.ALL) &&
-                    metrics.anyCountVolumes
-
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(IntrinsicSize.Max),
-                    ) {
-                        SummaryMetricCard(
-                            icon = Icons.Rounded.EmojiEvents,
-                            color = design.statusColor(BookStatus.READING),
-                            title = "Завершено серий",
-                            value = metrics.completedSeries.toString(),
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight(),
-                        )
-                        if (showWebStats) {
-                            SummaryMetricCard(
-                                icon = Icons.Rounded.Language,
-                                color = design.statusColor(BookStatus.COMPLETED),
-                                title = "Завершено веб",
-                                value = metrics.completedWeb.toString(),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight(),
-                            )
-                        }
-                        if (showVolumeStats) {
-                            SummaryMetricCard(
-                                icon = Icons.Rounded.Layers,
-                                color = design.statusColor(BookStatus.PLANNED),
-                                title = "Прочитано томов",
-                                value = fmtNum(metrics.totalVolumes),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight(),
-                            )
-                        }
-                    }
+                    val showWebStats = settings.statsMode == StatsMode.SERIES_WEB || settings.statsMode == StatsMode.ALL
+                    val showVolumeStats = (settings.statsMode == StatsMode.SERIES_VOLUMES || settings.statsMode == StatsMode.ALL) &&
+                        metrics.anyCountVolumes
 
                     when (settings.wordsCardStyle) {
                         WordsCardStyle.ORIGINAL -> {
-                            SummaryMetricCard(
-                                icon = Icons.Rounded.TextFields,
-                                color = design.accent,
-                                title = "Прочитано слов",
-                                value = fmtNum(metrics.totalWords),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("words_stat_card_original"),
-                            )
-                        }
-                        WordsCardStyle.INLINE -> {
-                            StyledCardContainer(
-                                modifier = Modifier.testTag("words_stat_card_inline"),
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.testTag("summary_cards_large"),
                             ) {
                                 Row(
-                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                                        .height(IntrinsicSize.Max),
                                 ) {
-                                    Box(
-                                        contentAlignment = Alignment.Center,
+                                    SummaryMetricCard(
+                                        icon = Icons.Rounded.EmojiEvents,
+                                        color = design.statusColor(BookStatus.READING),
+                                        title = "Завершено серий",
+                                        value = metrics.completedSeries.toString(),
                                         modifier = Modifier
-                                            .size(26.dp)
-                                            .clip(RoundedCornerShape(design.smallRadius))
-                                            .background(design.accent.copy(alpha = 0.12f)),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.TextFields,
-                                            contentDescription = null,
-                                            tint = design.accent,
-                                            modifier = Modifier.size(15.dp),
+                                            .weight(1f)
+                                            .fillMaxHeight(),
+                                    )
+                                    if (showWebStats) {
+                                        SummaryMetricCard(
+                                            icon = Icons.Rounded.Language,
+                                            color = design.statusColor(BookStatus.COMPLETED),
+                                            title = "Завершено веб",
+                                            value = metrics.completedWeb.toString(),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .fillMaxHeight(),
                                         )
                                     }
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Text(
-                                        text = "Прочитано слов",
-                                        style = MaterialTheme.typography.bodySmall.copy(
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                        ),
-                                        color = design.mutedTextColor,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    Text(
-                                        text = fmtNum(metrics.totalWords),
-                                        style = NumberTextStyle.copy(
-                                            fontSize = 17.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                        ),
-                                        color = design.foregroundColor,
-                                    )
+                                    if (showVolumeStats) {
+                                        SummaryMetricCard(
+                                            icon = Icons.Rounded.Layers,
+                                            color = design.statusColor(BookStatus.PLANNED),
+                                            title = "Прочитано томов",
+                                            value = fmtNum(metrics.totalVolumes),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .fillMaxHeight(),
+                                        )
+                                    }
                                 }
+
+                                SummaryMetricCard(
+                                    icon = Icons.Rounded.TextFields,
+                                    color = design.accent,
+                                    title = "Прочитано слов",
+                                    value = fmtNum(metrics.totalWords),
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
                             }
                         }
-                    }
-                }
 
-                // Dynamic configurable & reorderable sections
-                settings.analyticsSections.forEach { sectionId ->
-                    when (sectionId) {
-                        AnalyticsSectionId.FORMAT_DETAIL -> FormatCompactDetailSection(
-                            books = books,
-                            settings = settings,
-                        )
-                        AnalyticsSectionId.TOP_WORDS -> TopWordsSection(
-                            topBooks = metrics.topByWords,
-                            onOpenBook = onOpenBook,
-                        )
-                        AnalyticsSectionId.STATUS_BREAKDOWN -> StatusBreakdownSection(
-                            metrics = metrics,
-                            smoothPhysics = settings.smoothPhysics,
-                        )
-                        AnalyticsSectionId.GOALS -> GoalsSection(
-                            metrics = metrics,
-                            settings = settings,
-                        )
+                        WordsCardStyle.INLINE -> {
+                            SummaryCompactCard(
+                                metrics = metrics,
+                                showWebStats = showWebStats,
+                                showVolumeStats = showVolumeStats,
+                                modifier = Modifier.testTag("summary_cards_compact"),
+                            )
+                        }
+                    }
+
+                    // Dynamic configurable & reorderable sections
+                    settings.analyticsSections.forEach { sectionId ->
+                        when (sectionId) {
+                            AnalyticsSectionId.FORMAT_DETAIL -> FormatCompactDetailSection(
+                                metrics = metrics,
+                                settings = settings,
+                            )
+                            AnalyticsSectionId.TOP_WORDS -> TopWordsSection(
+                                topBooks = metrics.topByWords,
+                                onOpenBook = onOpenBook,
+                            )
+                            AnalyticsSectionId.STATUS_BREAKDOWN -> StatusBreakdownSection(
+                                metrics = metrics,
+                                smoothPhysics = settings.smoothPhysics,
+                            )
+                            AnalyticsSectionId.GOALS -> GoalsSection(
+                                metrics = metrics,
+                                settings = settings,
+                            )
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SummaryCompactCard(
+    metrics: AnalyticsMetrics,
+    showWebStats: Boolean,
+    showVolumeStats: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val design = LocalAppDesign.current
+    val rows = remember(
+        metrics.completedSeries,
+        metrics.completedWeb,
+        metrics.totalVolumes,
+        metrics.totalWords,
+        showWebStats,
+        showVolumeStats,
+        design,
+    ) {
+        buildList {
+            add(
+                SummaryRowItem(
+                    icon = Icons.Rounded.EmojiEvents,
+                    color = design.statusColor(BookStatus.READING),
+                    title = "Завершено серий",
+                    value = metrics.completedSeries.toString(),
+                    testTag = "summary_row_series",
+                ),
+            )
+            if (showWebStats) {
+                add(
+                    SummaryRowItem(
+                        icon = Icons.Rounded.Language,
+                        color = design.statusColor(BookStatus.COMPLETED),
+                        title = "Завершено веб",
+                        value = metrics.completedWeb.toString(),
+                        testTag = "summary_row_web",
+                    ),
+                )
+            }
+            if (showVolumeStats) {
+                add(
+                    SummaryRowItem(
+                        icon = Icons.Rounded.Layers,
+                        color = design.statusColor(BookStatus.PLANNED),
+                        title = "Прочитано томов",
+                        value = fmtNum(metrics.totalVolumes),
+                        testTag = "summary_row_volumes",
+                    ),
+                )
+            }
+            add(
+                SummaryRowItem(
+                    icon = Icons.Rounded.TextFields,
+                    color = design.accent,
+                    title = "Прочитано слов",
+                    value = fmtNum(metrics.totalWords),
+                    testTag = "summary_row_words",
+                ),
+            )
+        }
+    }
+    val iconShape = remember(design.smallRadius) { RoundedCornerShape(design.smallRadius) }
+
+    StyledCardContainer(modifier = modifier) {
+        Column {
+            rows.forEachIndexed { idx, row ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag(row.testTag)
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(26.dp)
+                            .clip(iconShape)
+                            .background(row.color.copy(alpha = 0.12f)),
+                    ) {
+                        Icon(
+                            imageVector = row.icon,
+                            contentDescription = null,
+                            tint = row.color,
+                            modifier = Modifier.size(15.dp),
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = row.title,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = design.mutedTextColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = row.value,
+                        style = NumberTextStyle.copy(
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                        ),
+                        color = design.foregroundColor,
+                    )
+                }
+                if (idx < rows.lastIndex) {
+                    HorizontalDivider(
+                        thickness = 0.7.dp,
+                        color = design.dividerColor,
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    )
+                }
+            }
         }
     }
 }
@@ -327,7 +420,7 @@ private fun SummaryMetricCard(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FormatCompactDetailSection(
-    books: List<BookItem>,
+    metrics: AnalyticsMetrics,
     settings: AppSettings,
 ) {
     val design = LocalAppDesign.current
@@ -344,55 +437,61 @@ private fun FormatCompactDetailSection(
         )
     }
 
-    val entries = remember(books, printNames, mergePrint, settings.formatSeriesColor, settings.formatWebColor, settings.formatSingleColor) {
+    val entries = remember(
+        metrics.seriesBreakdown,
+        metrics.webBreakdown,
+        metrics.singleBreakdown,
+        metrics.mergedPrintBreakdown,
+        printNames,
+        mergePrint,
+        design.formatSeriesColor,
+        design.formatWebColor,
+        design.formatSingleColor,
+    ) {
         buildList {
             if (mergePrint) {
-                val printBooks = books.filter { it.format == BookFormat.SERIES || it.format == BookFormat.SINGLE }
-                if (printBooks.isNotEmpty()) {
+                metrics.mergedPrintBreakdown?.let { stats ->
                     add(
                         CompactFormatEntry(
-                            label = if (printNames) "Печатное" else "Серии/Синглы",
-                            color = Color(settings.formatSeriesColor),
+                            label = if (printNames) "Печатное" else "Серии/Одиночные тома",
+                            color = design.formatSeriesColor,
                             icon = Icons.Rounded.CollectionsBookmark,
-                            books = printBooks,
+                            stats = stats,
                         ),
                     )
                 }
             } else {
-                val seriesBooks = books.filter { it.format == BookFormat.SERIES }
-                if (seriesBooks.isNotEmpty()) {
+                metrics.seriesBreakdown?.let { stats ->
                     add(
                         CompactFormatEntry(
                             label = "Серии",
-                            color = Color(settings.formatSeriesColor),
+                            color = design.formatSeriesColor,
                             icon = Icons.Rounded.CollectionsBookmark,
-                            books = seriesBooks,
+                            stats = stats,
                         ),
                     )
                 }
             }
 
-            val webBooks = books.filter { it.format == BookFormat.WEB }
-            if (webBooks.isNotEmpty()) {
+            metrics.webBreakdown?.let { stats ->
                 add(
                     CompactFormatEntry(
                         label = if (printNames) "Веб" else "Веб-новеллы",
-                        color = Color(settings.formatWebColor),
+                        color = design.formatWebColor,
                         icon = Icons.Rounded.Language,
-                        books = webBooks,
+                        stats = stats,
                     ),
                 )
             }
 
             if (!mergePrint) {
-                val singleBooks = books.filter { it.format == BookFormat.SINGLE }
-                if (singleBooks.isNotEmpty()) {
+                metrics.singleBreakdown?.let { stats ->
                     add(
                         CompactFormatEntry(
-                            label = "Синглы",
-                            color = Color(settings.formatSingleColor),
+                            label = "Одиночные тома",
+                            color = design.formatSingleColor,
                             icon = Icons.Rounded.AutoStories,
-                            books = singleBooks,
+                            stats = stats,
                         ),
                     )
                 }
@@ -406,11 +505,9 @@ private fun FormatCompactDetailSection(
         SectionLabel("Подробно по форматам")
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             entries.forEach { entry ->
-                val totalCount = entry.books.size
-                val wordsSum = remember(entry.books) { entry.books.sumOf { it.effectiveWords } }
-                val byStatus = remember(entry.books) {
-                    statusOrder.associateWith { st -> entry.books.count { it.status == st } }
-                }
+                val totalCount = entry.stats.count
+                val wordsSum = entry.stats.totalWords
+                val byStatus = entry.stats.countByStatus
 
                 StyledCardContainer {
                     Column(
@@ -456,10 +553,11 @@ private fun FormatCompactDetailSection(
                                     fontWeight = FontWeight.Bold,
                                 ),
                                 color = design.foregroundColor,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f),
                             )
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "${fmtNum(wordsSum)} сл.",
                                 style = NumberTextStyle.copy(
@@ -467,6 +565,7 @@ private fun FormatCompactDetailSection(
                                     fontWeight = FontWeight.Medium,
                                 ),
                                 color = design.mutedTextColor,
+                                maxLines = 1,
                                 modifier = Modifier.padding(
                                     end = if (settings.formatCompactHideCount) 0.dp else 8.dp,
                                 ),
@@ -584,7 +683,7 @@ private fun FormatCompactDetailSection(
 
 @Composable
 private fun TopWordsSection(
-    topBooks: List<BookItem>,
+    topBooks: List<TopWordBook>,
     onOpenBook: (String) -> Unit,
 ) {
     val design = LocalAppDesign.current
@@ -744,20 +843,30 @@ private fun GoalsSection(
     settings: AppSettings,
 ) {
     val design = LocalAppDesign.current
-    val activeGoals = GoalKey.entries.filter { (settings.goals[it] ?: 0) > 0 }
+    val activeGoals = remember(settings.goals) {
+        GoalKey.entries.filter { (settings.goals[it] ?: 0) > 0 }
+    }
     var revealed by remember { mutableStateOf(!settings.smoothPhysics) }
     LaunchedEffect(settings.smoothPhysics) { revealed = true }
 
     Column {
         SectionLabel("Цели")
         if (activeGoals.isEmpty()) {
-            StyledCardContainer {
+            StyledCardContainer(modifier = Modifier.testTag("goals_empty_card")) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                        .padding(horizontal = 12.dp, vertical = 13.dp),
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .width(4.dp)
+                            .height(24.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(design.dividerColor),
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
                     Text(
                         text = "Цели не заданы — укажите ориентиры в настройках",
                         style = MaterialTheme.typography.bodySmall,
@@ -769,87 +878,142 @@ private fun GoalsSection(
             return
         }
 
-        StyledCardContainer {
-            Column {
-                activeGoals.forEachIndexed { idx, goal ->
-                    val target = settings.goals[goal] ?: 0
-                    val current = metrics.goalCurrent(goal)
-                    val ratio = if (target <= 0) 0f else (current.toFloat() / target.toFloat()).coerceIn(0f, 1f)
-                    val animatedRatio by animateFloatAsState(
-                        targetValue = if (revealed) ratio else 0f,
-                        animationSpec = if (settings.smoothPhysics) {
-                            spring(dampingRatio = 0.84f, stiffness = 240f)
-                        } else {
-                            snap()
-                        },
-                        label = "goal_progress_${goal.key}",
-                    )
-                    val done = current >= target
-                    val color = if (done) design.statusColor(BookStatus.COMPLETED) else design.accent
-                    val pct = if (target <= 0) 0 else ((current * 100f) / target).roundToInt()
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            activeGoals.forEach { goal ->
+                val target = settings.goals[goal] ?: 0
+                val current = metrics.goalCurrent(goal)
+                val ratio = if (target <= 0) 0f else (current.toFloat() / target.toFloat()).coerceIn(0f, 1f)
+                val animatedRatio by animateFloatAsState(
+                    targetValue = if (revealed) ratio else 0f,
+                    animationSpec = if (settings.smoothPhysics) {
+                        spring(dampingRatio = 0.84f, stiffness = 240f)
+                    } else {
+                        snap()
+                    },
+                    label = "goal_progress_${goal.key}",
+                )
+                val done = current >= target
+                val color = if (done) design.statusColor(BookStatus.COMPLETED) else design.accent
+                val pct = if (target <= 0) 0 else ((current.toFloat() * 100f) / target.toFloat()).roundToInt()
 
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                    ) {
+                GoalProgressCard(
+                    title = goal.label,
+                    currentFormatted = fmtNum(current),
+                    targetFormatted = fmtNum(target),
+                    percent = pct,
+                    done = done,
+                    progress = animatedRatio,
+                    accentColor = color,
+                    modifier = Modifier.testTag("goal_card_${goal.key}"),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GoalProgressCard(
+    title: String,
+    currentFormatted: String,
+    targetFormatted: String,
+    percent: Int,
+    done: Boolean,
+    progress: Float,
+    accentColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val design = LocalAppDesign.current
+
+    StyledCardContainer(modifier = modifier) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 11.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(4.dp)
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(accentColor),
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontSize = 14.sp,
+                            lineHeight = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                        color = design.foregroundColor,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            text = currentFormatted,
+                            style = NumberTextStyle.copy(
+                                fontSize = 17.sp,
+                                lineHeight = 20.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = (-0.3).sp,
+                            ),
+                            color = if (done) accentColor else design.foregroundColor,
+                            maxLines = 1,
+                            textAlign = TextAlign.End,
+                        )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Text(
-                                text = goal.label,
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontSize = 13.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                ),
-                                color = design.foregroundColor,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Text(
-                                text = "${fmtNum(current)} / ${fmtNum(target)}",
+                                text = "из $targetFormatted",
                                 style = NumberTextStyle.copy(
-                                    fontSize = 12.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.Medium,
                                 ),
                                 color = design.mutedTextColor,
+                                maxLines = 1,
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(5.dp))
-                                    .background(color.copy(alpha = 0.14f))
-                                    .padding(horizontal = 7.dp, vertical = 2.dp),
-                            ) {
+                            if (done) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = "Цель выполнена",
+                                    tint = accentColor,
+                                    modifier = Modifier.size(13.dp),
+                                )
+                            } else {
                                 Text(
-                                    text = if (done) "100%" else "$pct%",
+                                    text = "· $percent%",
                                     style = NumberTextStyle.copy(
-                                        fontSize = 10.5.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium,
                                     ),
-                                    color = color,
+                                    color = design.mutedTextColor,
+                                    maxLines = 1,
                                 )
                             }
                         }
-                        Spacer(modifier = Modifier.height(7.dp))
-                        LinearProgressIndicator(
-                            progress = { animatedRatio },
-                            color = color,
-                            trackColor = color.copy(alpha = 0.12f),
-                            strokeCap = StrokeCap.Round,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(5.dp),
-                        )
-                    }
-                    if (idx < activeGoals.lastIndex) {
-                        HorizontalDivider(
-                            thickness = 0.7.dp,
-                            color = design.dividerColor,
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                        )
                     }
                 }
+                Spacer(modifier = Modifier.height(8.dp))
+                LinearProgressIndicator(
+                    progress = { progress },
+                    color = accentColor,
+                    trackColor = accentColor.copy(alpha = 0.12f),
+                    strokeCap = StrokeCap.Round,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp),
+                )
             }
         }
     }

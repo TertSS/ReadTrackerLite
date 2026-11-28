@@ -107,6 +107,7 @@ import com.example.ui.components.fmtNum
 import com.example.ui.components.fmtVolumeNum
 import com.example.ui.components.springPressScale
 import com.example.ui.theme.LocalAppDesign
+import com.example.ui.theme.LocalSmoothPhysics
 import com.example.ui.theme.NumberTextStyle
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -141,7 +142,7 @@ fun AddEditBookScreen(
     onSaveBook: (BookItem) -> Unit,
 ) {
     val design = LocalAppDesign.current
-    val smoothPhysics = design.settings.smoothPhysics
+    val smoothPhysics = LocalSmoothPhysics.current
     val isEdit = existingBook != null
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()

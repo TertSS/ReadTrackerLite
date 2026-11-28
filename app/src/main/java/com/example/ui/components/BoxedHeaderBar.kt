@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.LocalAppDesign
+import com.example.ui.theme.LocalSmoothPhysics
 
 /**
  * Compact icon button inside a subtle rounded box with >=48dp interactive hit target.
@@ -50,6 +51,7 @@ fun BoxedIconButton(
     testTag: String? = null,
 ) {
     val design = LocalAppDesign.current
+    val smoothPhysics = LocalSmoothPhysics.current
     val shape = RoundedCornerShape(design.smallRadius + 2.dp)
     val iconColor = tint ?: design.accent
     val interactionSource = remember { MutableInteractionSource() }
@@ -66,7 +68,7 @@ fun BoxedIconButton(
                 .size(36.dp)
                 .springPressScale(
                     interactionSource = interactionSource,
-                    enabled = design.settings.smoothPhysics,
+                    enabled = smoothPhysics,
                     pressedScale = 0.90f,
                 )
                 .clip(shape)

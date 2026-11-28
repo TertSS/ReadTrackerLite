@@ -1,9 +1,11 @@
 package com.example
 
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
@@ -20,6 +22,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -28,12 +32,17 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.data.settings.ThemeMode
+import com.example.ui.BookDetailState
 import com.example.ui.MainViewModel
 import com.example.ui.screens.AddEditBookScreen
 import com.example.ui.screens.AnalyticsScreen
 import com.example.ui.screens.LibraryScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.TitleDetailScreen
+import com.example.ui.theme.AmoledBg
+import com.example.ui.theme.DarkBg
+import com.example.ui.theme.LightBg
 import com.example.ui.theme.ReadTrackerTheme
 import kotlin.math.roundToInt
 
@@ -52,20 +61,42 @@ private object Routes {
 private val NavEaseOut = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
 
 class MainActivity : ComponentActivity() {
+    private val viewModel: MainViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+
+        val initialBg = when (viewModel.getCachedThemeMode()) {
+            ThemeMode.AMOLED -> AmoledBg.toArgb()
+            ThemeMode.DARK -> DarkBg.toArgb()
+            ThemeMode.LIGHT -> LightBg.toArgb()
+        }
+        window.setBackgroundDrawable(ColorDrawable(initialBg))
+
+        splashScreen.setKeepOnScreenCondition { !viewModel.isReady.value }
         enableEdgeToEdge()
         setContent {
-            ReadTrackerLiteApp()
+            ReadTrackerLiteApp(viewModel = viewModel)
         }
     }
 }
 
 @Composable
 fun ReadTrackerLiteApp(viewModel: MainViewModel = viewModel()) {
+    val isReady by viewModel.isReady.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
 
     ReadTrackerTheme(settings = settings) {
+        if (!isReady) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background),
+            )
+            return@ReadTrackerTheme
+        }
+
         val navController = rememberNavController()
         val safeNavigate: (String) -> Unit = remember(navController) {
             { route ->
@@ -131,30 +162,21 @@ fun ReadTrackerLiteApp(viewModel: MainViewModel = viewModel()) {
             },
         ) {
             composable(Routes.LIBRARY) {
-                val allBooks by viewModel.books.collectAsStateWithLifecycle()
+                val allBooks by viewModel.bookSummaries.collectAsStateWithLifecycle()
                 val booksByTab by viewModel.booksByTab.collectAsStateWithLifecycle()
                 val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
-                val resolvedTab = selectedTab
-                if (resolvedTab != null) {
-                    LibraryScreen(
-                        allBooks = allBooks,
-                        booksByTab = booksByTab,
-                        selectedTab = resolvedTab,
-                        settings = settings,
-                        onSelectTab = viewModel::selectTab,
-                        onOpenAnalytics = { safeNavigate(Routes.ANALYTICS) },
-                        onOpenSettings = { safeNavigate(Routes.SETTINGS) },
-                        onAddBook = { safeNavigate(Routes.ADD) },
-                        onOpenBook = { bookId -> safeNavigate(Routes.detail(bookId)) },
-                        onDeleteBook = viewModel::deleteBook,
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.background),
-                    )
-                }
+                LibraryScreen(
+                    allBooks = allBooks,
+                    booksByTab = booksByTab,
+                    selectedTab = selectedTab,
+                    settings = settings,
+                    onSelectTab = viewModel::selectTab,
+                    onOpenAnalytics = { safeNavigate(Routes.ANALYTICS) },
+                    onOpenSettings = { safeNavigate(Routes.SETTINGS) },
+                    onAddBook = { safeNavigate(Routes.ADD) },
+                    onOpenBook = { bookId -> safeNavigate(Routes.detail(bookId)) },
+                    onDeleteBook = viewModel::deleteBook,
+                )
             }
 
             composable(Routes.ADD) {
@@ -174,20 +196,31 @@ fun ReadTrackerLiteApp(viewModel: MainViewModel = viewModel()) {
                 arguments = listOf(navArgument("bookId") { type = NavType.StringType }),
             ) { entry ->
                 val bookId = entry.arguments?.getString("bookId").orEmpty()
-                val allBooks by viewModel.books.collectAsStateWithLifecycle()
-                val book = remember(bookId, allBooks) {
-                    allBooks.firstOrNull { it.id == bookId }
+                val detailState by remember(bookId) {
+                    viewModel.observeBookState(bookId)
+                }.collectAsStateWithLifecycle(initialValue = BookDetailState.Loading)
+
+                when (val state = detailState) {
+                    BookDetailState.Loading -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(MaterialTheme.colorScheme.background),
+                        )
+                    }
+                    is BookDetailState.Loaded -> {
+                        TitleDetailScreen(
+                            book = state.book,
+                            centeredTitle = settings.centerAppBarTitle,
+                            onBack = safePopBackStack,
+                            onEdit = { id -> safeNavigate(Routes.edit(id)) },
+                            onDelete = { id ->
+                                viewModel.deleteBook(id)
+                                safePopBackStack()
+                            },
+                        )
+                    }
                 }
-                TitleDetailScreen(
-                    book = book,
-                    centeredTitle = settings.centerAppBarTitle,
-                    onBack = safePopBackStack,
-                    onEdit = { id -> safeNavigate(Routes.edit(id)) },
-                    onDelete = { id ->
-                        viewModel.deleteBook(id)
-                        safePopBackStack()
-                    },
-                )
             }
 
             composable(
@@ -195,26 +228,35 @@ fun ReadTrackerLiteApp(viewModel: MainViewModel = viewModel()) {
                 arguments = listOf(navArgument("bookId") { type = NavType.StringType }),
             ) { entry ->
                 val bookId = entry.arguments?.getString("bookId").orEmpty()
-                val allBooks by viewModel.books.collectAsStateWithLifecycle()
-                val book = remember(bookId, allBooks) {
-                    allBooks.firstOrNull { it.id == bookId }
+                val detailState by remember(bookId) {
+                    viewModel.observeBookState(bookId)
+                }.collectAsStateWithLifecycle(initialValue = BookDetailState.Loading)
+
+                when (val state = detailState) {
+                    BookDetailState.Loading -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(MaterialTheme.colorScheme.background),
+                        )
+                    }
+                    is BookDetailState.Loaded -> {
+                        AddEditBookScreen(
+                            existingBook = state.book,
+                            centeredTitle = settings.centerAppBarTitle,
+                            onCancel = safePopBackStack,
+                            onSaveBook = { updated ->
+                                viewModel.saveBook(updated)
+                                safePopBackStack()
+                            },
+                        )
+                    }
                 }
-                AddEditBookScreen(
-                    existingBook = book,
-                    centeredTitle = settings.centerAppBarTitle,
-                    onCancel = safePopBackStack,
-                    onSaveBook = { updated ->
-                        viewModel.saveBook(updated)
-                        safePopBackStack()
-                    },
-                )
             }
 
             composable(Routes.ANALYTICS) {
-                val allBooks by viewModel.books.collectAsStateWithLifecycle()
                 val analyticsMetrics by viewModel.analyticsMetrics.collectAsStateWithLifecycle()
                 AnalyticsScreen(
-                    books = allBooks,
                     metrics = analyticsMetrics,
                     settings = settings,
                     onBack = safePopBackStack,

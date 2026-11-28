@@ -44,7 +44,7 @@ enum class BookFormat(
 ) {
     SERIES("Серия", "Серии", "Серии"),
     WEB("Веб", "Веб", "Веб-новеллы"),
-    SINGLE("Сингл", "Одиночный том", "Синглы");
+    SINGLE("Сингл", "Одиночный том", "Одиночные тома");
 
     companion object {
         fun fromNameOrNull(name: String): BookFormat? =
@@ -171,5 +171,85 @@ data class BookItem(
             total += curEnd - curStart + 1
             return total
         }
+
+        fun countUniqueChapterRanges(ranges: List<Pair<Int, Int>>): Int {
+            if (ranges.isEmpty()) return 0
+            val sorted = ranges
+                .filter { it.first > 0 && it.second >= it.first }
+                .sortedWith(compareBy<Pair<Int, Int>> { it.first }.thenBy { it.second })
+            if (sorted.isEmpty()) return 0
+            var total = 0
+            var curStart = sorted.first().first
+            var curEnd = sorted.first().second
+            for (i in 1 until sorted.size) {
+                val e = sorted[i]
+                if (e.first <= curEnd + 1) {
+                    curEnd = max(curEnd, e.second)
+                } else {
+                    total += curEnd - curStart + 1
+                    curStart = e.first
+                    curEnd = e.second
+                }
+            }
+            total += curEnd - curStart + 1
+            return total
+        }
     }
+}
+
+@Immutable
+data class BookSummary(
+    val id: String,
+    val title: String,
+    val status: BookStatus,
+    val format: BookFormat,
+    val countVolumes: Boolean = true,
+    val isOngoing: Boolean = false,
+    val totalVolumes: Int? = null,
+    val totalWebChapters: Int? = null,
+    val effectiveWords: Int = 0,
+    val effectiveVolumes: Int = 0,
+    val effectiveWebChapters: Int = 0,
+    val createdAt: Long = 0L,
+    val updatedAt: Long = 0L,
+    val formattedWords: String = "",
+    val volumeLabel: String = "",
+    val chapterLabel: String = "",
+    val metricsLine: String = "",
+    val secondaryStat: String = "",
+)
+
+fun BookItem.toSummary(formattedWordsStr: String = effectiveWords.toString()): BookSummary {
+    val vLabel = volumeLabel()
+    val cLabel = chapterLabel()
+    val mLine = buildList {
+        add("$formattedWordsStr сл.")
+        if (vLabel.isNotEmpty()) add(vLabel)
+        if (format == BookFormat.WEB && cLabel.isNotEmpty()) add(cLabel)
+    }.joinToString("  ·  ")
+    val secStat = when {
+        format == BookFormat.WEB -> cLabel
+        countVolumes -> vLabel
+        else -> ""
+    }
+    return BookSummary(
+        id = id,
+        title = title,
+        status = status,
+        format = format,
+        countVolumes = countVolumes,
+        isOngoing = isOngoing,
+        totalVolumes = totalVolumes,
+        totalWebChapters = totalWebChapters,
+        effectiveWords = effectiveWords,
+        effectiveVolumes = effectiveVolumes,
+        effectiveWebChapters = effectiveWebChapters,
+        createdAt = createdAt,
+        updatedAt = updatedAt,
+        formattedWords = formattedWordsStr,
+        volumeLabel = vLabel,
+        chapterLabel = cLabel,
+        metricsLine = mLine,
+        secondaryStat = secStat,
+    )
 }

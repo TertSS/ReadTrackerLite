@@ -69,8 +69,8 @@ enum class StatusDividerPosition(val label: String, val subtitle: String) {
 }
 
 enum class WordsCardStyle(val label: String, val subtitle: String) {
-    ORIGINAL("Как в оригинале", "Крупная карточка с иконкой сверху"),
-    INLINE("Компактный", "Иконка, подпись и число в одну строку");
+    ORIGINAL("Крупные карточки", "Отдельная карточка на каждую метрику"),
+    INLINE("Компактный список", "Все метрики в одном блоке, по строке на метрику");
 
     companion object {
         fun fromName(name: String?): WordsCardStyle =
@@ -135,7 +135,7 @@ enum class ColorTarget(val key: String, val label: String, val defaultColor: Lon
     TAG_SINGLE("tagSingleValue", "Тег «Сингл»", DefaultColors.TAG_SINGLE),
     FORMAT_SERIES("formatSeriesValue", "Формат: Серии", DefaultColors.FORMAT_SERIES),
     FORMAT_WEB("formatWebValue", "Формат: Веб", DefaultColors.FORMAT_WEB),
-    FORMAT_SINGLE("formatSingleValue", "Формат: Синглы", DefaultColors.FORMAT_SINGLE),
+    FORMAT_SINGLE("formatSingleValue", "Формат: Одиночные тома", DefaultColors.FORMAT_SINGLE),
 }
 
 @Immutable
@@ -271,7 +271,25 @@ class SettingsRepository(private val context: Context) {
         val LAST_SELECTED_TAB = stringPreferencesKey("last_selected_tab")
     }
 
-    val settingsFlow: Flow<AppSettings> = context.settingsDataStore.data.map { prefs ->
+    data class InitialAppPrefs(
+        val settings: AppSettings,
+        val lastSelectedTab: LibraryTab,
+    )
+
+    private val themeCachePrefs by lazy {
+        context.applicationContext.getSharedPreferences("readtracker_theme_cache", Context.MODE_PRIVATE)
+    }
+
+    fun getCachedThemeMode(): ThemeMode {
+        val code = themeCachePrefs.getInt("theme_mode", ThemeMode.DARK.code)
+        return ThemeMode.fromCode(code)
+    }
+
+    private fun cacheThemeMode(mode: ThemeMode) {
+        themeCachePrefs.edit().putInt("theme_mode", mode.code).apply()
+    }
+
+    private fun mapPrefsToSettings(prefs: Preferences): AppSettings {
         val parsedSections = prefs[Keys.ANALYTICS_SECTIONS]?.let { raw ->
             try {
                 val arr = JSONArray(raw)
@@ -304,9 +322,10 @@ class SettingsRepository(private val context: Context) {
 
         val printNames = prefs[Keys.FMT_PRINT_NAMES] ?: false
         val mergePrint = if (printNames) false else (prefs[Keys.FMT_MERGE_PRINT] ?: false)
+        val themeMode = ThemeMode.fromCode(prefs[Keys.THEME_MODE] ?: ThemeMode.DARK.code)
 
-        AppSettings(
-            themeMode = ThemeMode.fromCode(prefs[Keys.THEME_MODE] ?: ThemeMode.DARK.code),
+        return AppSettings(
+            themeMode = themeMode,
             statsMode = StatsMode.fromCode(prefs[Keys.STATS_MODE] ?: StatsMode.ALL.code),
             wordsCardStyle = WordsCardStyle.fromName(prefs[Keys.WORDS_CARD_STYLE]),
             cardStyle = CardStyle.fromName(prefs[Keys.CARD_STYLE]),
@@ -317,7 +336,7 @@ class SettingsRepository(private val context: Context) {
             libraryTitleScale = AppSettings.clampLibraryTitleScale(prefs[Keys.LIBRARY_TITLE_SCALE] ?: 1.0f),
             statusDividerPosition = StatusDividerPosition.fromName(prefs[Keys.STATUS_DIVIDER_POSITION]),
             centerAppBarTitle = prefs[Keys.CENTER_APPBAR_TITLE] ?: false,
-            smoothPhysics = true,
+            smoothPhysics = prefs[Keys.SMOOTH_PHYSICS] ?: true,
             customLibraryTitle = prefs[Keys.CUSTOM_LIBRARY_TITLE] ?: "",
             analyticsSections = parsedSections,
             formatCompactHideIcons = prefs[Keys.FMT_HIDE_ICONS] ?: false,
@@ -342,6 +361,18 @@ class SettingsRepository(private val context: Context) {
         )
     }
 
+    val settingsFlow: Flow<AppSettings> = context.settingsDataStore.data.map { prefs ->
+        mapPrefsToSettings(prefs).also { cacheThemeMode(it.themeMode) }
+    }
+
+    suspend fun getInitialPrefs(): InitialAppPrefs {
+        val prefs = context.settingsDataStore.data.first()
+        val settings = mapPrefsToSettings(prefs)
+        cacheThemeMode(settings.themeMode)
+        val tab = LibraryTab.fromName(prefs[Keys.LAST_SELECTED_TAB])
+        return InitialAppPrefs(settings = settings, lastSelectedTab = tab)
+    }
+
     suspend fun getSnapshot(): AppSettings = settingsFlow.first()
 
     suspend fun getLastSelectedTab(): LibraryTab {
@@ -354,6 +385,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun updateThemeMode(mode: ThemeMode) {
+        cacheThemeMode(mode)
         context.settingsDataStore.edit { it[Keys.THEME_MODE] = mode.code }
     }
 
@@ -491,6 +523,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun applySettings(settings: AppSettings) {
+        cacheThemeMode(settings.themeMode)
         context.settingsDataStore.edit { prefs ->
             prefs[Keys.THEME_MODE] = settings.themeMode.code
             prefs[Keys.STATS_MODE] = settings.statsMode.code

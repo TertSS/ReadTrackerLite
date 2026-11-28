@@ -12,7 +12,13 @@ import com.example.data.settings.DefaultColors
 import com.example.data.settings.StatsMode
 import com.example.data.settings.StatusDividerPosition
 import com.example.data.settings.WordsCardStyle
+import com.example.data.model.BookSummary
+import com.example.data.model.toSummary
+import com.example.data.settings.ColorTarget
+import com.example.ui.computeAnalyticsMetrics
+import com.example.ui.groupBookSummariesByTab
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -50,6 +56,10 @@ class ReadTrackerLogicTest {
             ChapterEntry(startChapter = 100, endChapter = 100, wordCount = 2_000),
         )
         assertEquals(81, BookItem.countUniqueChapters(entries))
+        assertEquals(
+            81,
+            BookItem.countUniqueChapterRanges(listOf(1 to 50, 40 to 80, 100 to 100)),
+        )
     }
 
     @Test
@@ -117,6 +127,8 @@ class ReadTrackerLogicTest {
         assertEquals(WordsCardStyle.ORIGINAL, defaults.wordsCardStyle)
         assertEquals(WordsCardStyle.INLINE, WordsCardStyle.fromName("INLINE"))
         assertEquals(WordsCardStyle.ORIGINAL, WordsCardStyle.fromName("UNKNOWN"))
+        assertEquals("Крупные карточки", WordsCardStyle.ORIGINAL.label)
+        assertEquals("Компактный список", WordsCardStyle.INLINE.label)
         assertEquals(CardStyle.COMPACT, defaults.cardStyle)
         assertEquals(3, CardStyle.entries.size)
         assertEquals(CardStyle.COMPACT, CardStyle.fromName("RING"))
@@ -131,6 +143,67 @@ class ReadTrackerLogicTest {
         assertEquals(StatusDividerPosition.HIDDEN, StatusDividerPosition.fromName("HIDDEN"))
         assertEquals(StatusDividerPosition.BOTTOM, StatusDividerPosition.fromName("UNKNOWN"))
         assertEquals(2, StatusDividerPosition.entries.size)
+    }
+
+    @Test
+    fun singleFormatAnalyticsLabelsUseStandaloneVolumesName() {
+        assertEquals("Одиночные тома", BookFormat.SINGLE.analyticsLabel)
+        assertEquals("Формат: Одиночные тома", ColorTarget.FORMAT_SINGLE.label)
+    }
+
+    @Test
+    fun analyticsMetricsAndTabGroupingAggregateCorrectly() {
+        val summaries = listOf(
+            BookItem(
+                id = "1",
+                title = "Series A",
+                status = BookStatus.COMPLETED,
+                format = BookFormat.SERIES,
+                manualWords = 300_000,
+                manualVolumes = 5,
+                createdAt = 100L,
+            ).toSummary(),
+            BookItem(
+                id = "2",
+                title = "Web B",
+                status = BookStatus.COMPLETED,
+                format = BookFormat.WEB,
+                countVolumes = false,
+                manualWords = 500_000,
+                manualWebChapters = 120,
+                createdAt = 200L,
+            ).toSummary(),
+            BookItem(
+                id = "3",
+                title = "Single C",
+                status = BookStatus.READING,
+                format = BookFormat.SINGLE,
+                manualWords = 80_000,
+                manualVolumes = 1,
+                createdAt = 300L,
+            ).toSummary(),
+        )
+
+        val metrics = computeAnalyticsMetrics(summaries)
+        assertEquals(880_000, metrics.totalWords)
+        assertEquals(6, metrics.totalVolumes)
+        assertEquals(true, metrics.anyCountVolumes)
+        assertEquals(1, metrics.completedSeries)
+        assertEquals(1, metrics.completedWeb)
+        assertEquals(3, metrics.totalBooks)
+        assertNotNull(metrics.seriesBreakdown)
+        assertNotNull(metrics.webBreakdown)
+        assertNotNull(metrics.singleBreakdown)
+        assertNotNull(metrics.mergedPrintBreakdown)
+        assertEquals(2, metrics.mergedPrintBreakdown?.count)
+        assertEquals(380_000, metrics.mergedPrintBreakdown?.totalWords)
+        assertEquals("2", metrics.topByWords.first().id)
+
+        val grouped = groupBookSummariesByTab(summaries)
+        assertEquals(3, grouped[LibraryTab.ALL]?.size)
+        assertEquals(2, grouped[LibraryTab.COMPLETED]?.size)
+        assertEquals(1, grouped[LibraryTab.READING]?.size)
+        assertEquals(0, grouped[LibraryTab.PLANNED]?.size)
     }
 
     @Test
