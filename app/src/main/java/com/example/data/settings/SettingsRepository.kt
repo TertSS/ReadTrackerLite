@@ -72,6 +72,9 @@ enum class WordsCardStyle(val label: String, val subtitle: String) {
     ORIGINAL("Крупные карточки", "Отдельные карточки для сводки, форматов и целей"),
     INLINE("Компактный список", "Плотные единые блоки по всей аналитике");
 
+    val isCompact: Boolean
+        get() = this == INLINE
+
     companion object {
         fun fromName(name: String?): WordsCardStyle =
             entries.firstOrNull { it.name == name } ?: ORIGINAL

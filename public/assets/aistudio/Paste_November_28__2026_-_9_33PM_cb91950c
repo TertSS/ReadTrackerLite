@@ -1,0 +1,440 @@
+2026-11-28T19:29:43.0894254Z Current runner version: '2.338.2'
+2026-11-28T19:29:43.0919033Z ##[group]Runner Image Provisioner
+2026-11-28T19:29:43.0919960Z Hosted Compute Agent
+2026-11-28T19:29:43.0920604Z Version: 20261111.635
+2026-11-28T19:29:43.0921321Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-11-28T19:29:43.0922083Z Build Date: 2026-11-11T01:49:01Z
+2026-11-28T19:29:43.0922779Z Worker ID: {ad9f09b5-09da-4130-acc9-2349918cf0dd}
+2026-11-28T19:29:43.0923515Z Region: us-east-1
+2026-11-28T19:29:43.0924035Z Cloud: AWS
+2026-11-28T19:29:43.0924616Z ##[endgroup]
+2026-11-28T19:29:43.0926124Z ##[group]Operating System
+2026-11-28T19:29:43.0926981Z Ubuntu
+2026-11-28T19:29:43.0927497Z 26.04.1
+2026-11-28T19:29:43.0928059Z LTS
+2026-11-28T19:29:43.0928555Z ##[endgroup]
+2026-11-28T19:29:43.0929113Z ##[group]Runner Image
+2026-11-28T19:29:43.0929735Z Image: ubuntu-26.04
+2026-11-28T19:29:43.0930274Z Version: 20261122.9.1
+2026-11-28T19:29:43.0931616Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261122.9/images/ubuntu/Ubuntu2604-Readme.md
+2026-11-28T19:29:43.0933193Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261122.9
+2026-11-28T19:29:43.0934103Z ##[endgroup]
+2026-11-28T19:29:43.0935186Z ##[group]GITHUB_TOKEN Permissions
+2026-11-28T19:29:43.0937741Z Contents: write
+2026-11-28T19:29:43.0938330Z Metadata: read
+2026-11-28T19:29:43.0938927Z ##[endgroup]
+2026-11-28T19:29:43.0941395Z Secret source: Actions
+2026-11-28T19:29:43.0942390Z Cache mode: write
+2026-11-28T19:29:43.0943077Z Prepare workflow directory
+2026-11-28T19:29:43.1274532Z Prepare all required actions
+2026-11-28T19:29:43.1322332Z Getting action download info
+2026-11-28T19:29:43.2953303Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-11-28T19:29:44.2931817Z Download action repository 'actions/setup-java@v5' (SHA:b6effb05e454b25005698d916606bdc6ffcbf961)
+2026-11-28T19:29:44.4268409Z Download action repository 'gradle/actions@v4' (SHA:ed408507eac070d1f99cc633dbcf757c94c7933a)
+2026-11-28T19:29:44.7650479Z Download action repository 'actions/upload-artifact@v4' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+2026-11-28T19:29:45.0102919Z Download action repository 'softprops/action-gh-release@v2' (SHA:3bb12739c298aeb8a4eeaf626c5b8d85266b0e65)
+2026-11-28T19:29:45.2354500Z Complete job name: Assemble Release APK
+2026-11-28T19:29:45.3079498Z ##[group]Run actions/checkout@v4
+2026-11-28T19:29:45.3080604Z with:
+2026-11-28T19:29:45.3081370Z   repository: TertSS/ReadTrackerLite
+2026-11-28T19:29:45.3087422Z   token: ***
+2026-11-28T19:29:45.3088130Z   ssh-strict: true
+2026-11-28T19:29:45.3088840Z   ssh-user: git
+2026-11-28T19:29:45.3089631Z   persist-credentials: true
+2026-11-28T19:29:45.3090472Z   clean: true
+2026-11-28T19:29:45.3091206Z   sparse-checkout-cone-mode: true
+2026-11-28T19:29:45.3092059Z   fetch-depth: 1
+2026-11-28T19:29:45.3092774Z   fetch-tags: false
+2026-11-28T19:29:45.3093513Z   show-progress: true
+2026-11-28T19:29:45.3094247Z   lfs: false
+2026-11-28T19:29:45.3094911Z   submodules: false
+2026-11-28T19:29:45.3095680Z   set-safe-directory: true
+2026-11-28T19:29:45.3096498Z   allow-unsafe-pr-checkout: false
+2026-11-28T19:29:45.3097720Z ##[endgroup]
+2026-11-28T19:29:47.3836162Z Syncing repository: TertSS/ReadTrackerLite
+2026-11-28T19:29:47.3837712Z ##[group]Getting Git version info
+2026-11-28T19:29:47.3838503Z Working directory is '/home/runner/work/ReadTrackerLite/ReadTrackerLite'
+2026-11-28T19:29:47.3839475Z [command]/usr/bin/git version
+2026-11-28T19:29:47.3848590Z git version 2.56.1
+2026-11-28T19:29:47.3861681Z ##[endgroup]
+2026-11-28T19:29:47.3870948Z Temporarily overriding HOME='/home/runner/work/_temp/98796aba-beb4-4575-a9f5-4ed4f475c2e4' before making global git config changes
+2026-11-28T19:29:47.3871761Z Adding repository directory to the temporary git global config as a safe directory
+2026-11-28T19:29:47.3874468Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/ReadTrackerLite/ReadTrackerLite
+2026-11-28T19:29:47.4313806Z Deleting the contents of '/home/runner/work/ReadTrackerLite/ReadTrackerLite'
+2026-11-28T19:29:47.4315459Z ##[group]Initializing the repository
+2026-11-28T19:29:47.4328940Z [command]/usr/bin/git init /home/runner/work/ReadTrackerLite/ReadTrackerLite
+2026-11-28T19:29:47.4779566Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-11-28T19:29:47.4780327Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-11-28T19:29:47.4780847Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-11-28T19:29:47.4781233Z hint: call:
+2026-11-28T19:29:47.4781460Z hint:
+2026-11-28T19:29:47.4781781Z hint: 	git config --global init.defaultBranch <name>
+2026-11-28T19:29:47.4782102Z hint:
+2026-11-28T19:29:47.4782398Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-11-28T19:29:47.4782817Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-11-28T19:29:47.4783157Z hint:
+2026-11-28T19:29:47.4783398Z hint: 	git branch -m <name>
+2026-11-28T19:29:47.4783634Z hint:
+2026-11-28T19:29:47.4783969Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-11-28T19:29:47.4795517Z Initialized empty Git repository in /home/runner/work/ReadTrackerLite/ReadTrackerLite/.git/
+2026-11-28T19:29:47.4803817Z [command]/usr/bin/git remote add origin https://github.com/TertSS/ReadTrackerLite
+2026-11-28T19:29:47.4849788Z ##[endgroup]
+2026-11-28T19:29:47.4850366Z ##[group]Disabling automatic garbage collection
+2026-11-28T19:29:47.4852503Z [command]/usr/bin/git config --local gc.auto 0
+2026-11-28T19:29:47.4873151Z ##[endgroup]
+2026-11-28T19:29:47.4873710Z ##[group]Setting up auth
+2026-11-28T19:29:47.4878324Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-11-28T19:29:47.4900194Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-11-28T19:29:47.7932162Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-28T19:29:47.7958860Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-11-28T19:29:47.8132759Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-28T19:29:47.8154655Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-11-28T19:29:47.8319687Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-11-28T19:29:47.8343519Z ##[endgroup]
+2026-11-28T19:29:47.8344142Z ##[group]Fetching the repository
+2026-11-28T19:29:47.8350047Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +581851668e85ebf9b9aaad582b9c7d440b64e4bd:refs/remotes/origin/main
+2026-11-28T19:29:48.2599407Z From https://github.com/TertSS/ReadTrackerLite
+2026-11-28T19:29:48.2607605Z  * [new ref]         581851668e85ebf9b9aaad582b9c7d440b64e4bd -> origin/main
+2026-11-28T19:29:48.2609004Z ##[endgroup]
+2026-11-28T19:29:48.2609453Z ##[group]Determining the checkout info
+2026-11-28T19:29:48.2609966Z ##[endgroup]
+2026-11-28T19:29:48.2610868Z [command]/usr/bin/git sparse-checkout disable
+2026-11-28T19:29:48.2672214Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-11-28T19:29:48.2692886Z ##[group]Checking out the ref
+2026-11-28T19:29:48.2695574Z [command]/usr/bin/git checkout --progress --force -B main refs/remotes/origin/main
+2026-11-28T19:29:48.2842202Z Switched to a new branch 'main'
+2026-11-28T19:29:48.2848207Z branch 'main' set up to track 'origin/main'.
+2026-11-28T19:29:48.2852624Z ##[endgroup]
+2026-11-28T19:29:48.2885089Z [command]/usr/bin/git log -1 --format=%H
+2026-11-28T19:29:48.2901341Z 581851668e85ebf9b9aaad582b9c7d440b64e4bd
+2026-11-28T19:29:48.3131040Z ##[group]Run actions/setup-java@v5
+2026-11-28T19:29:48.3131319Z with:
+2026-11-28T19:29:48.3131556Z   distribution: temurin
+2026-11-28T19:29:48.3131789Z   java-version: 21
+2026-11-28T19:29:48.3132015Z   java-package: jdk
+2026-11-28T19:29:48.3132260Z   check-latest: false
+2026-11-28T19:29:48.3132484Z   set-default: true
+2026-11-28T19:29:48.3132759Z   verify-signature: false
+2026-11-28T19:29:48.3133030Z   server-id: github
+2026-11-28T19:29:48.3133261Z   server-username: GITHUB_ACTOR
+2026-11-28T19:29:48.3133564Z   server-password: GITHUB_TOKEN
+2026-11-28T19:29:48.3133865Z   overwrite-settings: true
+2026-11-28T19:29:48.3134139Z   job-status: success
+2026-11-28T19:29:48.3135937Z   token: ***
+2026-11-28T19:29:48.3136180Z   show-download-progress: false
+2026-11-28T19:29:48.3136463Z ##[endgroup]
+2026-11-28T19:29:48.4262889Z ##[group]Installed distributions
+2026-11-28T19:29:48.5058835Z Resolved Java 21.0.13+2 from tool-cache
+2026-11-28T19:29:48.5059829Z Setting Java 21.0.13+2 as the default
+2026-11-28T19:29:48.5066029Z Creating toolchains.xml for JDK version 21 from temurin
+2026-11-28T19:29:48.5117857Z Writing to /home/runner/.m2/toolchains.xml
+2026-11-28T19:29:48.5118345Z 
+2026-11-28T19:29:48.5118533Z Java configuration:
+2026-11-28T19:29:48.5118854Z   Distribution: temurin
+2026-11-28T19:29:48.5119342Z   Version: 21.0.13+2
+2026-11-28T19:29:48.5119795Z   Path: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-11-28T19:29:48.5120147Z 
+2026-11-28T19:29:48.5120694Z ##[endgroup]
+2026-11-28T19:29:48.5151023Z Creating settings.xml with server-id: github
+2026-11-28T19:29:48.5151487Z Writing to /home/runner/.m2/settings.xml
+2026-11-28T19:29:48.5152256Z Configured MAVEN_ARGS to include -ntp to suppress Maven transfer progress logs. Set 'show-download-progress: true' to keep the download progress output.
+2026-11-28T19:29:48.5264734Z ##[group]Run SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+2026-11-28T19:29:48.5265494Z [36;1mSDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"[0m
+2026-11-28T19:29:48.5266364Z [36;1mSDKMANAGER="$(command -v sdkmanager || find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1)"[0m
+2026-11-28T19:29:48.5267322Z [36;1mif [ -n "$SDKMANAGER" ]; then[0m
+2026-11-28T19:29:48.5267680Z [36;1m  set +o pipefail[0m
+2026-11-28T19:29:48.5268172Z [36;1m  yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null 2>&1 || true[0m
+2026-11-28T19:29:48.5268659Z [36;1mfi[0m
+2026-11-28T19:29:48.5269011Z [36;1mecho "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"[0m
+2026-11-28T19:29:48.5269483Z [36;1mecho "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"[0m
+2026-11-28T19:29:48.7845193Z shell: /usr/bin/bash -e {0}
+2026-11-28T19:29:48.7845509Z env:
+2026-11-28T19:29:48.7846071Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-11-28T19:29:48.7846486Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-11-28T19:29:48.7847101Z   MAVEN_ARGS: -ntp
+2026-11-28T19:29:48.7847341Z ##[endgroup]
+2026-11-28T19:29:57.4032303Z yes: standard output: Broken pipe
+2026-11-28T19:29:57.4191441Z ##[group]Run gradle/actions/setup-gradle@v4
+2026-11-28T19:29:57.4191729Z with:
+2026-11-28T19:29:57.4191946Z   gradle-version: 9.3.1
+2026-11-28T19:29:57.4192204Z   cache-disabled: false
+2026-11-28T19:29:57.4192477Z   cache-read-only: false
+2026-11-28T19:29:57.4192713Z   cache-write-only: false
+2026-11-28T19:29:57.4192972Z   cache-overwrite-existing: false
+2026-11-28T19:29:57.4193259Z   cache-cleanup: on-success
+2026-11-28T19:29:57.4193594Z   gradle-home-cache-includes: caches
+notifications
+
+2026-11-28T19:29:57.4193885Z   add-job-summary: always
+2026-11-28T19:29:57.4194140Z   add-job-summary-as-pr-comment: never
+2026-11-28T19:29:57.4194420Z   dependency-graph: disabled
+2026-11-28T19:29:57.4194725Z   dependency-graph-report-dir: dependency-graph-reports
+2026-11-28T19:29:57.4195066Z   dependency-graph-continue-on-failure: true
+2026-11-28T19:29:57.4195456Z   build-scan-publish: false
+2026-11-28T19:29:57.4195837Z   validate-wrappers: true
+2026-11-28T19:29:57.4196169Z   allow-snapshot-wrappers: false
+2026-11-28T19:29:57.4196516Z   gradle-home-cache-strict-match: false
+2026-11-28T19:29:57.4196963Z   workflow-job-context: null
+2026-11-28T19:29:57.4198652Z   github-token: ***
+2026-11-28T19:29:57.4198883Z env:
+2026-11-28T19:29:57.4199179Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-11-28T19:29:57.4199619Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-11-28T19:29:57.4199968Z   MAVEN_ARGS: -ntp
+2026-11-28T19:29:57.4200203Z   ANDROID_HOME: /usr/local/lib/android/sdk
+2026-11-28T19:29:57.4200725Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+2026-11-28T19:29:57.4201008Z ##[endgroup]
+2026-11-28T19:29:57.7663592Z Merged default JDK locations into /home/runner/.m2/toolchains.xml
+2026-11-28T19:29:57.7664351Z Preparing cache for cleanup.
+2026-11-28T19:29:57.7668233Z ##[group]Restore Gradle state from cache
+2026-11-28T19:29:57.8270767Z Cache hit for restore-key: gradle-home-v1|Linux-X64|build-release[c4346d2f90cb10f39259e32865a43598]-97ec10f1acc745d95098b2b59ecfc74d251f1c6f
+2026-11-28T19:29:58.0211134Z Received 20756928 of 20756928 (100.0%), 126.1 MBs/sec
+2026-11-28T19:29:58.0212646Z Cache Size: ~20 MB (20756928 B)
+2026-11-28T19:29:58.0231390Z [command]/usr/bin/tar -xf /home/runner/work/_temp/54378bd5-fdd7-47e3-a9d0-a307765af6c6/cache.tzst -P -C /home/runner/work/ReadTrackerLite/ReadTrackerLite --use-compress-program unzstd
+2026-11-28T19:29:58.0812324Z Cache restored successfully
+2026-11-28T19:29:58.0821326Z Restored cache entry with key gradle-home-v1|Linux-X64|build-release[c4346d2f90cb10f39259e32865a43598]-581851668e85ebf9b9aaad582b9c7d440b64e4bd to /home/runner/.gradle/caches,/home/runner/.gradle/notifications,/home/runner/.gradle/.setup-gradle in 314ms
+2026-11-28T19:29:58.1331982Z Cache hit for: gradle-groovy-dsl-v1-f552fbb1a09f993ae0c75ea29bbb9341
+2026-11-28T19:29:58.1351888Z Cache hit for: gradle-instrumented-jars-v1-12b5721b2c37a17d93e06de652cb6481
+2026-11-28T19:29:58.1368692Z Cache hit for: gradle-transforms-v1-21dab5827544b7d81cfd3d8bc515f16d
+2026-11-28T19:29:58.1370846Z Cache hit for: gradle-kotlin-dsl-v1-d472cd2952b3748e522dc00100dd58cd
+2026-11-28T19:29:58.1403874Z Cache hit for: gradle-dependencies-v1-c1f865eee20405bb263a84e6226a7b63
+2026-11-28T19:29:58.1419668Z Cache hit for: gradle-generated-gradle-jars-v1-cb4b032a7d08b9bf1e84e9eacaebcc29
+2026-11-28T19:29:58.2254611Z Received 97526 of 97526 (100.0%), 1.6 MBs/sec
+2026-11-28T19:29:58.2255256Z Cache Size: ~0 MB (97526 B)
+2026-11-28T19:29:58.2568490Z Received 64574 of 64574 (100.0%), 0.9 MBs/sec
+2026-11-28T19:29:58.2569183Z Cache Size: ~0 MB (64574 B)
+2026-11-28T19:29:58.2650377Z Received 144504 of 144504 (100.0%), 1.5 MBs/sec
+2026-11-28T19:29:58.2650963Z Cache Size: ~0 MB (144504 B)
+2026-11-28T19:29:58.2662722Z [command]/usr/bin/tar -xf /home/runner/work/_temp/5c38a971-a919-4145-8f0a-bc2f9fa83cc8/cache.tzst -P -C /home/runner/work/ReadTrackerLite/ReadTrackerLite --use-compress-program unzstd
+2026-11-28T19:29:58.2843113Z Cache restored successfully
+2026-11-28T19:29:58.2850910Z Restored cache entry with key gradle-groovy-dsl-v1-f552fbb1a09f993ae0c75ea29bbb9341 to /home/runner/.gradle/caches/*/groovy-dsl/*/ in 201ms
+2026-11-28T19:29:58.2854783Z [command]/usr/bin/tar -xf /home/runner/work/_temp/8840e0ad-d320-4e21-97cf-c92aab2c0ee6/cache.tzst -P -C /home/runner/work/ReadTrackerLite/ReadTrackerLite --use-compress-program unzstd
+2026-11-28T19:29:58.2877900Z [command]/usr/bin/tar -xf /home/runner/work/_temp/7791dc9e-a07c-416b-8c48-a7009f136cef/cache.tzst -P -C /home/runner/work/ReadTrackerLite/ReadTrackerLite --use-compress-program unzstd
+2026-11-28T19:29:58.2918661Z Cache restored successfully
+2026-11-28T19:29:58.2930608Z Restored cache entry with key gradle-instrumented-jars-v1-12b5721b2c37a17d93e06de652cb6481 to /home/runner/.gradle/caches/jars-*/*/ in 210ms
+2026-11-28T19:29:58.3161613Z Cache restored successfully
+2026-11-28T19:29:58.3173201Z Restored cache entry with key gradle-kotlin-dsl-v1-d472cd2952b3748e522dc00100dd58cd to /home/runner/.gradle/caches/*/kotlin-dsl/accessors/*/,/home/runner/.gradle/caches/*/kotlin-dsl/scripts/*/ in 234ms
+2026-11-28T19:29:58.8938319Z Received 41993399 of 41993399 (100.0%), 59.3 MBs/sec
+2026-11-28T19:29:58.8939197Z Cache Size: ~40 MB (41993399 B)
+2026-11-28T19:29:58.9070640Z [command]/usr/bin/tar -xf /home/runner/work/_temp/60e29aa4-a444-404e-b45c-3be3abc5ea56/cache.tzst -P -C /home/runner/work/ReadTrackerLite/ReadTrackerLite --use-compress-program unzstd
+2026-11-28T19:29:59.0597560Z Received 192856435 of 192856435 (100.0%), 208.1 MBs/sec
+2026-11-28T19:29:59.0598795Z Cache Size: ~184 MB (192856435 B)
+2026-11-28T19:29:59.1025167Z [command]/usr/bin/tar -xf /home/runner/work/_temp/a85be55a-c602-46f0-8269-f076b48dcc99/cache.tzst -P -C /home/runner/work/ReadTrackerLite/ReadTrackerLite --use-compress-program unzstd
+2026-11-28T19:29:59.1673911Z Cache restored successfully
+2026-11-28T19:29:59.1692897Z Restored cache entry with key gradle-generated-gradle-jars-v1-cb4b032a7d08b9bf1e84e9eacaebcc29 to /home/runner/.gradle/caches/9.3.1/generated-gradle-jars/gradle-api-9.3.1.jar in 1087ms
+2026-11-28T19:29:59.2018845Z Received 192937984 of 662072547 (29.1%), 183.4 MBs/sec
+2026-11-28T19:30:00.0013975Z Cache restored successfully
+2026-11-28T19:30:00.0090641Z Restored cache entry with key gradle-transforms-v1-21dab5827544b7d81cfd3d8bc515f16d to /home/runner/.gradle/caches/transforms-4/*/,/home/runner/.gradle/caches/*/transforms/*/ in 1925ms
+2026-11-28T19:30:00.2058676Z Received 528482304 of 662072547 (79.8%), 251.5 MBs/sec
+2026-11-28T19:30:00.6078373Z Received 662072547 of 662072547 (100.0%), 262.1 MBs/sec
+2026-11-28T19:30:00.6091533Z Cache Size: ~631 MB (662072547 B)
+2026-11-28T19:30:00.6181310Z [command]/usr/bin/tar -xf /home/runner/work/_temp/72a77fbb-bc2e-492e-a6b0-669a5810fc6e/cache.tzst -P -C /home/runner/work/ReadTrackerLite/ReadTrackerLite --use-compress-program unzstd
+2026-11-28T19:30:01.0394250Z Cache restored successfully
+2026-11-28T19:30:01.0611958Z Restored cache entry with key gradle-dependencies-v1-c1f865eee20405bb263a84e6226a7b63 to /home/runner/.gradle/caches/modules-*/files-*/*/*/*/* in 2978ms
+2026-11-28T19:30:01.0732729Z ##[endgroup]
+2026-11-28T19:30:01.0768560Z ##[group]All Gradle Wrapper jars are valid
+2026-11-28T19:30:01.0769211Z 
+2026-11-28T19:30:01.0769531Z ##[endgroup]
+2026-11-28T19:30:01.1103159Z ##[group]Provision Gradle 9.3.1
+2026-11-28T19:30:03.5827657Z Cache hit for: gradle-9.3.1
+2026-11-28T19:30:04.2687971Z Received 136943103 of 136943103 (100.0%), 203.7 MBs/sec
+2026-11-28T19:30:04.2688963Z Cache Size: ~131 MB (136943103 B)
+2026-11-28T19:30:04.2702962Z [command]/usr/bin/tar -xf /home/runner/work/_temp/4caf9d30-5ea8-4bf2-9a95-8ea61bf4e39f/cache.tzst -P -C /home/runner/work/ReadTrackerLite/ReadTrackerLite --use-compress-program unzstd
+2026-11-28T19:30:04.3596357Z Cache restored successfully
+2026-11-28T19:30:04.3642393Z Restored Gradle distribution gradle-9.3.1 from cache to /home/runner/work/_temp/.gradle-actions/gradle-installations/downloads/gradle-9.3.1-bin.zip
+2026-11-28T19:30:04.3651338Z [command]/usr/bin/unzip -o -q /home/runner/work/_temp/.gradle-actions/gradle-installations/downloads/gradle-9.3.1-bin.zip
+2026-11-28T19:30:05.2238582Z Extracted Gradle 9.3.1 to /home/runner/work/_temp/.gradle-actions/gradle-installations/installs/gradle-9.3.1
+2026-11-28T19:30:05.2240238Z Provisioned Gradle executable /home/runner/work/_temp/.gradle-actions/gradle-installations/installs/gradle-9.3.1/bin/gradle
+2026-11-28T19:30:05.2241606Z ##[endgroup]
+2026-11-28T19:30:05.2414443Z ##[group]Run if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
+2026-11-28T19:30:05.2415029Z [36;1mif [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then[0m
+2026-11-28T19:30:05.2415506Z [36;1m  base64 -d debug.keystore.base64 > debug.keystore[0m
+2026-11-28T19:30:05.2415849Z [36;1mfi[0m
+2026-11-28T19:30:05.2416146Z [36;1m[0m
+2026-11-28T19:30:05.2416535Z [36;1mKEYSTORE_FILE="/home/runner/work/ReadTrackerLite/ReadTrackerLite/my-upload-key.jks"[0m
+2026-11-28T19:30:05.2417528Z [36;1mif [ -n "$SECRET_KEYSTORE_BASE64" ] && [ -n "$SECRET_STORE_PASSWORD" ] && [ -n "$SECRET_KEY_PASSWORD" ]; then[0m
+2026-11-28T19:30:05.2418075Z [36;1m  echo "$SECRET_KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_FILE"[0m
+2026-11-28T19:30:05.2418669Z [36;1m  echo "KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"[0m
+2026-11-28T19:30:05.2419137Z [36;1m  echo "STORE_PASSWORD=$SECRET_STORE_PASSWORD" >> "$GITHUB_ENV"[0m
+2026-11-28T19:30:05.2419658Z [36;1m  echo "KEY_PASSWORD=$SECRET_KEY_PASSWORD" >> "$GITHUB_ENV"[0m
+2026-11-28T19:30:05.2420062Z [36;1melse[0m
+2026-11-28T19:30:05.2420354Z [36;1m  FALLBACK_PASS="readtracker-ci-release"[0m
+2026-11-28T19:30:05.2420730Z [36;1m  keytool -genkeypair -v \[0m
+2026-11-28T19:30:05.2421135Z [36;1m    -keystore "$KEYSTORE_FILE" \[0m
+2026-11-28T19:30:05.2421527Z [36;1m    -storetype JKS \[0m
+2026-11-28T19:30:05.2421894Z [36;1m    -keyalg RSA \[0m
+2026-11-28T19:30:05.2422202Z [36;1m    -keysize 2048 \[0m
+2026-11-28T19:30:05.2422526Z [36;1m    -validity 10000 \[0m
+2026-11-28T19:30:05.2422870Z [36;1m    -alias upload \[0m
+2026-11-28T19:30:05.2423186Z [36;1m    -storepass "$FALLBACK_PASS" \[0m
+2026-11-28T19:30:05.2423518Z [36;1m    -keypass "$FALLBACK_PASS" \[0m
+2026-11-28T19:30:05.2423992Z [36;1m    -dname "CN=ReadTrackerLite, OU=Mobile, O=ReadTrackerLite, L=Unknown, ST=Unknown, C=US"[0m
+2026-11-28T19:30:05.2424502Z [36;1m  echo "KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"[0m
+2026-11-28T19:30:05.2424923Z [36;1m  echo "STORE_PASSWORD=$FALLBACK_PASS" >> "$GITHUB_ENV"[0m
+2026-11-28T19:30:05.2425339Z [36;1m  echo "KEY_PASSWORD=$FALLBACK_PASS" >> "$GITHUB_ENV"[0m
+2026-11-28T19:30:05.2425712Z [36;1mfi[0m
+2026-11-28T19:30:05.2455891Z shell: /usr/bin/bash -e {0}
+2026-11-28T19:30:05.2456278Z env:
+2026-11-28T19:30:05.2456986Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-11-28T19:30:05.2457494Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-11-28T19:30:05.2457928Z   MAVEN_ARGS: -ntp
+2026-11-28T19:30:05.2458244Z   ANDROID_HOME: /usr/local/lib/android/sdk
+2026-11-28T19:30:05.2458620Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+2026-11-28T19:30:05.2458985Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+2026-11-28T19:30:05.2459351Z   GRADLE_USER_HOME: /home/runner/.gradle
+2026-11-28T19:30:05.2459689Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+2026-11-28T19:30:05.2460049Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+2026-11-28T19:30:05.2460533Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+2026-11-28T19:30:05.2460991Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+2026-11-28T19:30:05.2461367Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+2026-11-28T19:30:05.2461717Z   SECRET_KEYSTORE_BASE64: 
+2026-11-28T19:30:05.2462040Z   SECRET_STORE_PASSWORD: 
+2026-11-28T19:30:05.2462337Z   SECRET_KEY_PASSWORD: 
+2026-11-28T19:30:05.2462630Z ##[endgroup]
+2026-11-28T19:30:05.7778259Z Generating 2,048 bit RSA key pair and self-signed certificate (SHA384withRSA) with a validity of 10,000 days
+2026-11-28T19:30:05.7784789Z 	for: CN=ReadTrackerLite, OU=Mobile, O=ReadTrackerLite, L=Unknown, ST=Unknown, C=US
+2026-11-28T19:30:05.7796533Z [Storing /home/runner/work/ReadTrackerLite/ReadTrackerLite/my-upload-key.jks]
+2026-11-28T19:30:05.8067107Z 
+2026-11-28T19:30:05.8068786Z Warning:
+2026-11-28T19:30:05.8071150Z The JKS keystore uses a proprietary format. It is recommended to migrate to PKCS12 which is an industry standard format using "keytool -importkeystore -srckeystore /home/runner/work/ReadTrackerLite/ReadTrackerLite/my-upload-key.jks -destkeystore /home/runner/work/ReadTrackerLite/ReadTrackerLite/my-upload-key.jks -deststoretype pkcs12".
+2026-11-28T19:30:05.8248419Z ##[group]Run gradle :app:testDebugUnitTest --tests "com.example.ReadTrackerLogicTest" --tests "com.example.ExampleUnitTest"
+2026-11-28T19:30:05.8249572Z [36;1mgradle :app:testDebugUnitTest --tests "com.example.ReadTrackerLogicTest" --tests "com.example.ExampleUnitTest"[0m
+2026-11-28T19:30:05.8287753Z shell: /usr/bin/bash -e {0}
+2026-11-28T19:30:05.8288226Z env:
+2026-11-28T19:30:05.8288729Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-11-28T19:30:05.8289471Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-11-28T19:30:05.8290061Z   MAVEN_ARGS: -ntp
+2026-11-28T19:30:05.8290476Z   ANDROID_HOME: /usr/local/lib/android/sdk
+2026-11-28T19:30:05.8291001Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+2026-11-28T19:30:05.8291486Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+2026-11-28T19:30:05.8291994Z   GRADLE_USER_HOME: /home/runner/.gradle
+2026-11-28T19:30:05.8292491Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+2026-11-28T19:30:05.8293103Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+2026-11-28T19:30:05.8293754Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+2026-11-28T19:30:05.8294443Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+2026-11-28T19:30:05.8295024Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+2026-11-28T19:30:05.8295640Z   KEYSTORE_PATH: /home/runner/work/ReadTrackerLite/ReadTrackerLite/my-upload-key.jks
+2026-11-28T19:30:05.8296296Z   STORE_PASSWORD: readtracker-ci-release
+2026-11-28T19:30:05.8296872Z   KEY_PASSWORD: readtracker-ci-release
+2026-11-28T19:30:05.8297404Z ##[endgroup]
+2026-11-28T19:30:06.4328656Z Starting a Gradle Daemon (subsequent builds will be faster)
+2026-11-28T19:30:08.3276931Z Calculating task graph as no cached configuration is available for tasks: :app:testDebugUnitTest --tests com.example.ReadTrackerLogicTest --tests com.example.ExampleUnitTest
+2026-11-28T19:30:14.8288898Z > Task :app:preBuild UP-TO-DATE
+2026-11-28T19:30:14.8298653Z > Task :app:generateDebugAssets UP-TO-DATE
+2026-11-28T19:30:14.8299571Z > Task :app:preDebugUnitTestBuild UP-TO-DATE
+2026-11-28T19:30:14.8300247Z > Task :app:preDebugBuild UP-TO-DATE
+2026-11-28T19:30:14.9299046Z > Task :app:generateDebugBuildConfig FROM-CACHE
+2026-11-28T19:30:14.9300066Z > Task :app:javaPreCompileDebugUnitTest FROM-CACHE
+2026-11-28T19:30:14.9300820Z > Task :app:generateDebugResources FROM-CACHE
+2026-11-28T19:30:14.9301522Z > Task :app:processDebugGoogleServices FROM-CACHE
+2026-11-28T19:30:15.0288164Z > Task :app:javaPreCompileDebug FROM-CACHE
+2026-11-28T19:30:15.0337859Z > Task :app:packageDebugResources FROM-CACHE
+2026-11-28T19:30:15.0340708Z > Task :app:mapDebugSourceSetPaths
+2026-11-28T19:30:15.2273505Z > Task :app:processDebugNavigationResources FROM-CACHE
+2026-11-28T19:30:16.5318534Z > Task :app:parseDebugLocalResources FROM-CACHE
+2026-11-28T19:30:16.5319665Z > Task :app:generateDebugRFile FROM-CACHE
+2026-11-28T19:30:16.5334825Z > Task :app:compileDebugNavigationResources FROM-CACHE
+2026-11-28T19:30:16.6308407Z > Task :app:createDebugCompatibleScreenManifests
+2026-11-28T19:30:16.6342817Z > Task :app:checkDebugAarMetadata
+2026-11-28T19:30:16.6357842Z > Task :app:extractDeepLinksDebug FROM-CACHE
+2026-11-28T19:30:16.7283304Z > Task :app:mergeDebugResources FROM-CACHE
+2026-11-28T19:30:16.7285533Z > Task :app:processDebugMainManifest FROM-CACHE
+2026-11-28T19:30:16.7286293Z > Task :app:processDebugManifest FROM-CACHE
+2026-11-28T19:30:16.7308429Z > Task :app:processDebugManifestForPackage FROM-CACHE
+2026-11-28T19:30:16.8287846Z > Task :app:mergeDebugAssets
+2026-11-28T19:30:16.9272568Z > Task :app:processDebugResources FROM-CACHE
+2026-11-28T19:30:17.1298518Z > Task :app:packageDebugUnitTestForUnitTest
+2026-11-28T19:30:17.2279007Z > Task :app:processDebugUnitTestManifest
+2026-11-28T19:30:17.2281718Z > Task :app:generateDebugUnitTestConfig
+2026-11-28T19:30:22.1287364Z > Task :app:kspDebugKotlin
+2026-11-28T19:30:40.7276048Z 
+2026-11-28T19:30:40.7280196Z > Task :app:compileDebugKotlin
+2026-11-28T19:30:40.7281539Z w: file:///home/runner/work/ReadTrackerLite/ReadTrackerLite/app/src/main/java/com/example/data/backup/BackupSerializer.kt:89:26 'when' expression over a subject of type 'Any?' is not exhaustive. Add a 'null' or 'else' branch.
+2026-11-28T19:30:40.7282812Z w: file:///home/runner/work/ReadTrackerLite/ReadTrackerLite/app/src/main/java/com/example/data/backup/BackupSerializer.kt:259:17 'when' expression over a subject of type 'Any?' is not exhaustive. Add a 'null' or 'else' branch.
+2026-11-28T19:30:40.7284171Z w: file:///home/runner/work/ReadTrackerLite/ReadTrackerLite/app/src/main/java/com/example/ui/screens/LibraryScreen.kt:287:57 'val Icons.Rounded.MenuBook: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.MenuBook.
+2026-11-28T19:30:41.4317338Z 
+2026-11-28T19:30:41.4318661Z > Task :app:processDebugJavaRes
+2026-11-28T19:30:43.2279013Z > Task :app:compileDebugJavaWithJavac
+2026-11-28T19:30:43.2307199Z > Task :app:bundleDebugClassesToCompileJar
+2026-11-28T19:30:43.2339053Z > Task :app:bundleDebugClassesToRuntimeJar
+2026-11-28T19:30:44.2312973Z ##[error]Exception in thread "AWT-EventQueue-0" java.lang.NullPointerException: Cannot invoke "ksp.com.intellij.openapi.application.Application.getService(java.lang.Class)" because the return value of "ksp.com.intellij.openapi.application.ApplicationManager.getApplication()" is null
+2026-11-28T19:30:44.2382392Z > Task :app:kspDebugUnitTestKotlin
+2026-11-28T19:30:44.2383321Z 	at ksp.com.intellij.openapi.fileEditor.FileDocumentManager.getInstance(FileDocumentManager.java:35)
+2026-11-28T19:30:44.2384579Z 	at ksp.com.intellij.openapi.fileTypes.BinaryFileTypeDecompilers.lambda$notifyDecompilerSetChange$1(BinaryFileTypeDecompilers.java:29)
+2026-11-28T19:30:44.2385614Z 	at java.desktop/java.awt.event.InvocationEvent.dispatch(InvocationEvent.java:318)
+2026-11-28T19:30:44.2386390Z 	at java.desktop/java.awt.EventQueue.dispatchEventImpl(EventQueue.java:773)
+2026-11-28T19:30:44.2387452Z 	at java.desktop/java.awt.EventQueue$4.run(EventQueue.java:720)
+2026-11-28T19:30:44.2388067Z 	at java.desktop/java.awt.EventQueue$4.run(EventQueue.java:714)
+2026-11-28T19:30:44.2388797Z 	at java.base/java.security.AccessController.doPrivileged(AccessController.java:400)
+2026-11-28T19:30:44.2389673Z 	at java.base/java.security.ProtectionDomain$JavaSecurityAccessImpl.doIntersectionPrivilege(ProtectionDomain.java:87)
+2026-11-28T19:30:44.2390672Z 	at java.desktop/java.awt.EventQueue.dispatchEvent(EventQueue.java:742)
+2026-11-28T19:30:44.2391513Z 	at java.desktop/java.awt.EventDispatchThread.pumpOneEventForFilters(EventDispatchThread.java:203)
+2026-11-28T19:30:44.2392474Z 	at java.desktop/java.awt.EventDispatchThread.pumpEventsForFilter(EventDispatchThread.java:124)
+2026-11-28T19:30:44.2393440Z 	at java.desktop/java.awt.EventDispatchThread.pumpEventsForHierarchy(EventDispatchThread.java:113)
+2026-11-28T19:30:44.2394414Z 	at java.desktop/java.awt.EventDispatchThread.pumpEvents(EventDispatchThread.java:109)
+2026-11-28T19:30:44.2395279Z 	at java.desktop/java.awt.EventDispatchThread.pumpEvents(EventDispatchThread.java:101)
+2026-11-28T19:30:44.2396134Z 	at java.desktop/java.awt.EventDispatchThread.run(EventDispatchThread.java:90)
+2026-11-28T19:30:45.1272077Z 
+2026-11-28T19:30:45.1279395Z e: file:///home/runner/work/ReadTrackerLite/ReadTrackerLite/app/src/test/java/com/example/ReadTrackerLogicTest.kt:132:53 Unresolved reference 'isCompact' on receiver of type 'WordsCardStyle'.
+2026-11-28T19:30:45.1281334Z e: file:///home/runner/work/ReadTrackerLite/ReadTrackerLite/app/src/test/java/com/example/ReadTrackerLogicTest.kt:133:50 Unresolved reference 'isCompact' on receiver of type 'WordsCardStyle'.
+2026-11-28T19:30:45.1282507Z > Task :app:compileDebugUnitTestKotlin FAILED
+2026-11-28T19:30:45.2279238Z 
+2026-11-28T19:30:45.2280418Z gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1795894208980.json
+2026-11-28T19:30:45.2298484Z FAILURE: Build failed with an exception.
+2026-11-28T19:30:45.2298981Z 
+2026-11-28T19:30:45.2299160Z * What went wrong:
+2026-11-28T19:30:45.2299917Z Execution failed for task ':app:compileDebugUnitTestKotlin'.
+2026-11-28T19:30:45.2300890Z > A failure occurred while executing org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork
+2026-11-28T19:30:45.2301703Z    > Kotlin compiler: UNRESOLVED_REFERENCE
+2026-11-28T19:30:45.2302462Z        Kotlin compiler error
+2026-11-28T19:30:45.2303061Z          Unresolved reference 'isCompact' on receiver of type 'WordsCardStyle'.
+2026-11-28T19:30:45.2304049Z          Location: /home/runner/work/ReadTrackerLite/ReadTrackerLite/app/src/test/java/com/example/ReadTrackerLogicTest.kt line 132
+2026-11-28T19:30:45.2304533Z 
+2026-11-28T19:30:45.2304722Z * Try:
+2026-11-28T19:30:45.2305176Z > Run with --stacktrace option to get the stack trace.
+2026-11-28T19:30:45.2305806Z > Run with --info or --debug option to get more log output.
+2026-11-28T19:30:45.2306473Z > Run with --scan to get full insights from a Build Scan (powered by Develocity).
+2026-11-28T19:30:45.2307383Z > Get more help at https://help.gradle.org.
+2026-11-28T19:30:45.2307695Z 
+2026-11-28T19:30:45.2307892Z BUILD FAILED in 39s
+2026-11-28T19:30:45.2308168Z 
+2026-11-28T19:30:45.2308785Z [Incubating] Problems report is available at: file:///home/runner/work/ReadTrackerLite/ReadTrackerLite/build/reports/problems/problems-report.html
+2026-11-28T19:30:45.2309674Z 31 actionable tasks: 15 executed, 16 from cache
+2026-11-28T19:30:45.2310198Z Configuration cache entry stored.
+2026-11-28T19:30:45.6474054Z ##[error]Process completed with exit code 1.
+2026-11-28T19:30:45.6683154Z Post job cleanup.
+2026-11-28T19:30:45.8738237Z In post-action step
+2026-11-28T19:30:45.8745297Z ##[group]Stopping Gradle daemons
+2026-11-28T19:30:45.8746208Z Stopping Gradle daemons for /home/runner/work/_temp/.gradle-actions/gradle-installations/installs/gradle-9.3.1
+2026-11-28T19:30:45.8756880Z [command]/home/runner/work/_temp/.gradle-actions/gradle-installations/installs/gradle-9.3.1/bin/gradle --stop
+2026-11-28T19:30:46.3806400Z Stopping Daemon(s)
+2026-11-28T19:30:46.3817735Z 1 Daemon stopped
+2026-11-28T19:30:46.3886396Z ##[endgroup]
+2026-11-28T19:30:46.3887545Z Not performing cache-cleanup due to build failure
+2026-11-28T19:30:46.3918578Z ##[group]Caching Gradle state
+2026-11-28T19:30:46.3976878Z Not saving configuration-cache state, as no encryption key was provided
+2026-11-28T19:30:47.0133390Z [command]/usr/bin/tar --posix -cf cache.tzst --exclude cache.tzst -P -C /home/runner/work/ReadTrackerLite/ReadTrackerLite --files-from manifest.txt --use-compress-program zstdmt
+2026-11-28T19:30:49.1032276Z Sent 191840848 of 191840848 (100.0%), 187.6 MBs/sec
+2026-11-28T19:30:49.1855668Z Saved cache entry with key gradle-transforms-v1-241d275251d8b6c4732db4721b4968c4 from /home/runner/.gradle/caches/transforms-4/*/,/home/runner/.gradle/caches/*/transforms/*/ in 2407ms
+2026-11-28T19:30:49.3521111Z [command]/usr/bin/tar --posix -cf cache.tzst --exclude cache.tzst -P -C /home/runner/work/ReadTrackerLite/ReadTrackerLite --files-from manifest.txt --use-compress-program zstdmt
+2026-11-28T19:30:49.9369097Z Sent 21877036 of 21877036 (100.0%), 48.4 MBs/sec
+2026-11-28T19:30:49.9997107Z Saved cache entry with key gradle-home-v1|Linux-X64|build-release[c4346d2f90cb10f39259e32865a43598]-581851668e85ebf9b9aaad582b9c7d440b64e4bd from /home/runner/.gradle/caches,/home/runner/.gradle/notifications,/home/runner/.gradle/.setup-gradle in 659ms
+2026-11-28T19:30:49.9998620Z ##[endgroup]
+2026-11-28T19:30:50.0002348Z Generating Job Summary
+2026-11-28T19:30:50.0011349Z Completed post-action step
+2026-11-28T19:30:50.0169781Z Post job cleanup.
+2026-11-28T19:30:50.1221429Z Post job cleanup.
+2026-11-28T19:30:50.1876154Z [command]/usr/bin/git version
+2026-11-28T19:30:50.1903197Z git version 2.56.1
+2026-11-28T19:30:50.1927906Z Temporarily overriding HOME='/home/runner/work/_temp/6e93ef43-e8d9-42d3-8f13-94f05e5512c9' before making global git config changes
+2026-11-28T19:30:50.1929363Z Adding repository directory to the temporary git global config as a safe directory
+2026-11-28T19:30:50.1930460Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/ReadTrackerLite/ReadTrackerLite
+2026-11-28T19:30:50.1962303Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-11-28T19:30:50.1985996Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-11-28T19:30:50.2177249Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-28T19:30:50.2192661Z http.https://github.com/.extraheader
+2026-11-28T19:30:50.2199631Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-11-28T19:30:50.2222678Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-11-28T19:30:50.2412164Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-28T19:30:50.2433725Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-11-28T19:30:50.2704033Z Cleaning up orphan processes
+2026-11-28T19:30:50.2949550Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, gradle/actions/setup-gradle@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
