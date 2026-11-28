@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.LocalAppDesign
@@ -222,6 +223,7 @@ fun StyledCardContainer(
 fun SectionLabel(
     text: String,
     modifier: Modifier = Modifier,
+    bottomPadding: Dp = 8.dp,
 ) {
     val design = LocalAppDesign.current
     Text(
@@ -232,6 +234,6 @@ fun SectionLabel(
             letterSpacing = 0.2.sp,
         ),
         color = design.mutedTextColor,
-        modifier = modifier.padding(bottom = 8.dp),
+        modifier = modifier.padding(bottom = bottomPadding),
     )
 }

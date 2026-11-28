@@ -416,10 +416,10 @@ fun SettingsScreen(
                     }
                 }
 
-                // 6. Summary Card Style
+                // 6. Analytics Density Style
                 item(key = "words_card_style") {
                     Column {
-                        SectionLabel("Вид сводки в аналитике")
+                        SectionLabel("Вид аналитики")
                         StyledCardContainer {
                             Column {
                                 WordsCardStyle.entries.forEachIndexed { idx, style ->
