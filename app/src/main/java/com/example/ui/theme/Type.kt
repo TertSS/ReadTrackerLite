@@ -148,26 +148,26 @@ val EditorialTypography = Typography(
         lineHeight = 20.sp,
     ),
     bodySmall = TextStyle(
-        fontFamily = IbmPlexMonoFontFamily,
+        fontFamily = LiterataFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         lineHeight = 16.sp,
     ),
     labelLarge = TextStyle(
-        fontFamily = IbmPlexMonoFontFamily,
+        fontFamily = LiterataFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 13.sp,
         lineHeight = 17.sp,
     ),
     labelMedium = TextStyle(
-        fontFamily = IbmPlexMonoFontFamily,
+        fontFamily = LiterataFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
         lineHeight = 14.sp,
         letterSpacing = 0.6.sp,
     ),
     labelSmall = TextStyle(
-        fontFamily = IbmPlexMonoFontFamily,
+        fontFamily = LiterataFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 10.5.sp,
         lineHeight = 13.sp,
@@ -176,7 +176,7 @@ val EditorialTypography = Typography(
 )
 
 val EditorialMonoTextStyle = TextStyle(
-    fontFamily = IbmPlexMonoFontFamily,
+    fontFamily = LiterataFontFamily,
     fontFeatureSettings = "tnum",
 )
 
