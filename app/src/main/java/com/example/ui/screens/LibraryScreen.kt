@@ -416,6 +416,7 @@ fun LibraryScreen(
                                                     smoothPhysics = settings.smoothPhysics,
                                                     onClick = onClickBook,
                                                     onLongClick = onLongClickBook,
+                                                    isFirst = idx == 0,
                                                 )
                                                 CardStyle.MINIMAL -> EditorialBookRowMinimal(
                                                     book = book,
@@ -426,6 +427,7 @@ fun LibraryScreen(
                                                     smoothPhysics = settings.smoothPhysics,
                                                     onClick = onClickBook,
                                                     onLongClick = onLongClickBook,
+                                                    isFirst = idx == 0,
                                                 )
                                                 CardStyle.NUMBERS -> EditorialBookRowNumbers(
                                                     book = book,
@@ -436,6 +438,7 @@ fun LibraryScreen(
                                                     smoothPhysics = settings.smoothPhysics,
                                                     onClick = onClickBook,
                                                     onLongClick = onLongClickBook,
+                                                    isFirst = idx == 0,
                                                 )
                                             }
                                         }

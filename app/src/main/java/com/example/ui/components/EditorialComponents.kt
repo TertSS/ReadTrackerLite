@@ -198,7 +198,7 @@ fun EditorialScreenTopBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .height(52.dp)
+                .height(48.dp)
                 .padding(horizontal = 7.dp),
         ) {
             if (centered) {
@@ -237,7 +237,7 @@ fun EditorialScreenTopBar(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp)
+                        .height(48.dp)
                         .align(Alignment.CenterStart),
                 ) {
                     if (leading != null) {

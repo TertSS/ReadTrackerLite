@@ -27,7 +27,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -120,6 +122,7 @@ fun EditorialBookRowCompact(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
+    isFirst: Boolean = false,
 ) {
     val design = LocalAppDesign.current
     val statusColor = design.statusColor(book.status)
@@ -148,8 +151,8 @@ fun EditorialBookRowCompact(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
-                    top = (15f * cardScale).dp,
-                    bottom = (13f * cardScale).dp,
+                    top = ((if (isFirst) 6f else 10f) * cardScale).dp,
+                    bottom = (10f * cardScale).dp,
                 ),
         ) {
             Row(
@@ -163,6 +166,11 @@ fun EditorialBookRowCompact(
                         fontWeight = FontWeight.SemiBold,
                         fontSize = (17f * cardScale).sp,
                         lineHeight = (21.5f * cardScale).sp,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        lineHeightStyle = LineHeightStyle(
+                            alignment = LineHeightStyle.Alignment.Center,
+                            trim = LineHeightStyle.Trim.FirstLineTop,
+                        ),
                     ),
                     color = design.foregroundColor,
                     maxLines = if (singleLineTitle) 1 else 2,
@@ -199,7 +207,7 @@ fun EditorialBookRowCompact(
                     )
                 }
             }
-            Spacer(modifier = Modifier.height((7f * cardScale).dp))
+            Spacer(modifier = Modifier.height((5f * cardScale).dp))
             Text(
                 text = metaLine,
                 style = EditorialMonoTextStyle.copy(
@@ -210,7 +218,7 @@ fun EditorialBookRowCompact(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(modifier = Modifier.height((9f * cardScale).dp))
+            Spacer(modifier = Modifier.height((7f * cardScale).dp))
             EditorialSegmentedBar(
                 filled = filledSeg,
                 total = totalSeg,
@@ -238,6 +246,7 @@ fun EditorialBookRowMinimal(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
+    isFirst: Boolean = false,
 ) {
     val design = LocalAppDesign.current
     val statusColor = design.statusColor(book.status)
@@ -266,8 +275,8 @@ fun EditorialBookRowMinimal(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
-                    top = (14f * cardScale).dp,
-                    bottom = (13f * cardScale).dp,
+                    top = ((if (isFirst) 6f else 10f) * cardScale).dp,
+                    bottom = (10f * cardScale).dp,
                 ),
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -278,12 +287,17 @@ fun EditorialBookRowMinimal(
                         fontWeight = FontWeight.SemiBold,
                         fontSize = (16.5f * cardScale).sp,
                         lineHeight = (21f * cardScale).sp,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        lineHeightStyle = LineHeightStyle(
+                            alignment = LineHeightStyle.Alignment.Center,
+                            trim = LineHeightStyle.Trim.FirstLineTop,
+                        ),
                     ),
                     color = design.foregroundColor,
                     maxLines = if (singleLineTitle) 1 else 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(modifier = Modifier.height((5f * cardScale).dp))
+                Spacer(modifier = Modifier.height((4f * cardScale).dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy((7f * cardScale).dp),
@@ -347,6 +361,7 @@ fun EditorialBookRowNumbers(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
+    isFirst: Boolean = false,
 ) {
     val design = LocalAppDesign.current
     val statusColor = design.statusColor(book.status)
@@ -374,8 +389,8 @@ fun EditorialBookRowNumbers(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
-                    top = (14f * cardScale).dp,
-                    bottom = (13f * cardScale).dp,
+                    top = ((if (isFirst) 6f else 10f) * cardScale).dp,
+                    bottom = (10f * cardScale).dp,
                 ),
         ) {
             Row(
@@ -390,12 +405,17 @@ fun EditorialBookRowNumbers(
                             fontWeight = FontWeight.SemiBold,
                             fontSize = (16f * cardScale).sp,
                             lineHeight = (20.5f * cardScale).sp,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            lineHeightStyle = LineHeightStyle(
+                                alignment = LineHeightStyle.Alignment.Center,
+                                trim = LineHeightStyle.Trim.FirstLineTop,
+                            ),
                         ),
                         color = design.foregroundColor,
                         maxLines = if (singleLineTitle) 1 else 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Spacer(modifier = Modifier.height((5f * cardScale).dp))
+                    Spacer(modifier = Modifier.height((4f * cardScale).dp))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy((6f * cardScale).dp),

@@ -47,8 +47,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -95,12 +98,12 @@ fun EditorialAnalyticsContent(
     LaunchedEffect(settings.smoothPhysics) { revealed = true }
 
     Column(
-        verticalArrangement = Arrangement.spacedBy(if (isCompact) 20.dp else 24.dp),
+        verticalArrangement = Arrangement.spacedBy(if (isCompact) 14.dp else 18.dp),
         modifier = Modifier
             .fillMaxSize()
             .widthIn(max = 640.dp)
             .verticalScroll(rememberScrollState())
-            .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 28.dp)
+            .padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 24.dp)
             .navigationBarsPadding(),
     ) {
         // Hero words section matching the HTML Analytics board
@@ -198,23 +201,39 @@ private fun EditorialHeroWordsBlock(
     Column(modifier = Modifier.fillMaxWidth()) {
         EditorialSectionLabel(
             text = "Прочитано слов",
-            bottomPadding = 6.dp,
+            bottomPadding = 0.dp,
         )
         Text(
             text = fmtNum(metrics.totalWords),
             style = EditorialLiterataNumberStyle.copy(
                 fontSize = if (isCompact) 42.sp else 52.sp,
-                lineHeight = if (isCompact) 46.sp else 56.sp,
+                lineHeight = if (isCompact) 44.sp else 52.sp,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = (-1.0).sp,
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                lineHeightStyle = LineHeightStyle(
+                    alignment = LineHeightStyle.Alignment.Center,
+                    trim = LineHeightStyle.Trim.Both,
+                ),
             ),
             color = design.foregroundColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                val topTrim = (if (isCompact) 6.dp else 8.dp).roundToPx()
+                val bottomTrim = 3.dp.roundToPx()
+                layout(
+                    placeable.width,
+                    (placeable.height - topTrim - bottomTrim).coerceAtLeast(0),
+                ) {
+                    placeable.placeRelative(0, -topTrim)
+                }
+            },
         )
 
         if (breakdownHint.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = breakdownHint,
                 style = EditorialMonoTextStyle.copy(
@@ -229,7 +248,7 @@ private fun EditorialHeroWordsBlock(
 
         if (wordsTarget != null) {
             val pct = ((metrics.totalWords.toFloat() * 100f) / wordsTarget.toFloat()).roundToInt()
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = "$pct% от цели ${fmtNum(wordsTarget)}",
                 style = EditorialMonoTextStyle.copy(
@@ -238,7 +257,7 @@ private fun EditorialHeroWordsBlock(
                 ),
                 color = design.mutedTextColor,
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             EditorialProportionalBar(
                 ratio = animatedRatio,
                 fillColor = design.accent,
@@ -287,7 +306,7 @@ private fun EditorialSummaryStrip(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag(tag)
-                        .padding(vertical = 12.dp),
+                        .padding(vertical = 10.dp),
                 ) {
                     Text(
                         text = label,
@@ -346,8 +365,8 @@ private fun EditorialSummaryStrip(
                             .padding(
                                 start = if (idx == 0) 0.dp else 14.dp,
                                 end = if (idx == cells.lastIndex) 0.dp else 14.dp,
-                                top = 14.dp,
-                                bottom = 14.dp,
+                                top = 11.dp,
+                                bottom = 11.dp,
                             ),
                     ) {
                         Text(
@@ -360,7 +379,7 @@ private fun EditorialSummaryStrip(
                             color = design.foregroundColor,
                             maxLines = 1,
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = label.uppercase(),
                             style = EditorialMonoTextStyle.copy(
@@ -399,7 +418,7 @@ private fun EditorialGoalsSection(
     }
 
     Column {
-        EditorialSectionLabel("Цели", bottomPadding = 10.dp)
+        EditorialSectionLabel("Цели", bottomPadding = 7.dp)
         if (activeGoals.isEmpty()) {
             Column(modifier = Modifier.testTag("goals_empty_card")) {
                 EditorialHairlineDivider()
@@ -433,7 +452,7 @@ private fun EditorialGoalsSection(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("goal_card_${goal.key}")
-                        .padding(vertical = if (isCompact) 11.dp else 14.dp),
+                        .padding(vertical = if (isCompact) 9.dp else 11.dp),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -503,7 +522,7 @@ private fun EditorialStatusBreakdownSection(
     )
 
     Column {
-        EditorialSectionLabel("По статусам", bottomPadding = 10.dp)
+        EditorialSectionLabel("По статусам", bottomPadding = 7.dp)
         Column(
             modifier = Modifier.testTag(
                 if (isCompact) "status_breakdown_compact" else "status_breakdown_large",
@@ -541,7 +560,7 @@ private fun EditorialStatusBreakdownSection(
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(10.dp))
             EditorialHairlineDivider()
             BookStatus.entries.forEach { status ->
                 val count = metrics.countByStatus[status] ?: 0
@@ -550,7 +569,7 @@ private fun EditorialStatusBreakdownSection(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = if (isCompact) 11.dp else 13.dp),
+                        .padding(vertical = if (isCompact) 9.dp else 11.dp),
                 ) {
                     Text(
                         text = status.label,
@@ -675,7 +694,7 @@ private fun EditorialFormatDetailSection(
     )
 
     Column {
-        EditorialSectionLabel("Подробно по форматам", bottomPadding = 10.dp)
+        EditorialSectionLabel("Подробно по форматам", bottomPadding = 7.dp)
         Column(
             modifier = Modifier.testTag(
                 if (isCompact) "formats_section_compact" else "formats_section_large",
@@ -690,7 +709,7 @@ private fun EditorialFormatDetailSection(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = if (isCompact) 11.dp else 14.dp),
+                        .padding(vertical = if (isCompact) 9.dp else 11.dp),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -835,7 +854,7 @@ private fun EditorialTopWordsSection(
     if (topBooks.isEmpty()) return
 
     Column {
-        EditorialSectionLabel("Топ-5 по словам", bottomPadding = 10.dp)
+        EditorialSectionLabel("Топ-5 по словам", bottomPadding = 7.dp)
         Column(modifier = Modifier.testTag("top_words_card")) {
             EditorialHairlineDivider()
             topBooks.forEachIndexed { idx, book ->
@@ -844,7 +863,7 @@ private fun EditorialTopWordsSection(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { onOpenBook(book.id) }
-                        .padding(vertical = if (isCompact) 11.dp else 13.dp),
+                        .padding(vertical = if (isCompact) 9.dp else 11.dp),
                 ) {
                     Text(
                         text = "${idx + 1}".padStart(2, '0'),

@@ -46,9 +46,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -590,10 +593,9 @@ private fun EditorialTitleDetailContent(
             .fillMaxSize()
             .widthIn(max = 640.dp)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 12.dp)
+            .padding(start = 24.dp, end = 24.dp, top = 0.dp, bottom = 20.dp)
             .navigationBarsPadding(),
     ) {
-        Spacer(modifier = Modifier.height(10.dp))
         Text(
             text = book.title,
             style = MaterialTheme.typography.headlineLarge.copy(
@@ -602,10 +604,22 @@ private fun EditorialTitleDetailContent(
                 fontSize = 33.sp,
                 lineHeight = 37.sp,
                 letterSpacing = (-0.3).sp,
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                lineHeightStyle = LineHeightStyle(
+                    alignment = LineHeightStyle.Alignment.Center,
+                    trim = LineHeightStyle.Trim.FirstLineTop,
+                ),
             ),
             color = design.foregroundColor,
+            modifier = Modifier.layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                val topTrim = 4.dp.roundToPx()
+                layout(placeable.width, (placeable.height - topTrim).coerceAtLeast(0)) {
+                    placeable.placeRelative(0, -topTrim)
+                }
+            },
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         Row(
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -633,7 +647,7 @@ private fun EditorialTitleDetailContent(
             )
         }
 
-        Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(20.dp))
 
         // Editorial spec rows
         EditorialHairlineDivider()
@@ -708,7 +722,7 @@ private fun EditorialTitleDetailContent(
         // Breakdown section (По томам / По главам)
         if (breakdownTiles.isNotEmpty()) {
             val maxW = remember(breakdownTiles) { breakdownTiles.maxOfOrNull { it.words } ?: 0 }
-            Spacer(modifier = Modifier.height(34.dp))
+            Spacer(modifier = Modifier.height(22.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth(),
@@ -727,7 +741,7 @@ private fun EditorialTitleDetailContent(
                     color = design.mutedTextColor,
                 )
             }
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             breakdownTiles.forEach { entry ->
                 EditorialHairlineDivider()
                 Column(
@@ -767,7 +781,7 @@ private fun EditorialDetailRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 15.dp),
+            .padding(vertical = 12.dp),
     ) {
         Text(
             text = label,

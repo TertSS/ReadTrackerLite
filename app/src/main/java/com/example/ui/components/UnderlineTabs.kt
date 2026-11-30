@@ -379,7 +379,7 @@ fun UnderlineStatusTabs(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(if (isNoAi) 2.dp else 2.4.dp))
+                Spacer(modifier = Modifier.height(if (isNoAi) 1.5.dp else 2.4.dp))
             }
         }
 
@@ -448,7 +448,7 @@ private fun UnderlineTabItem(
                 start = horizontalPadDp,
                 end = horizontalPadDp,
                 top = 0.dp,
-                bottom = if (isNoAi) 7.dp else 5.dp,
+                bottom = if (isNoAi) 4.dp else 5.dp,
             ),
     ) {
         Text(
