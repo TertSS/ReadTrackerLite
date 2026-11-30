@@ -108,6 +108,8 @@ import com.example.ui.components.PhysicsVerticalOverscrollContainer
 import com.example.ui.components.SectionLabel
 import com.example.ui.components.StyledCardContainer
 import com.example.ui.components.fmtNum
+import com.example.ui.theme.EditorialMonoTextStyle
+import com.example.ui.theme.LiterataFontFamily
 import com.example.ui.theme.LocalAppDesign
 import com.example.ui.theme.LocalSmoothPhysics
 import com.example.ui.theme.NumberTextStyle
@@ -239,7 +241,10 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 LazyColumn(
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                    contentPadding = PaddingValues(
+                        horizontal = if (design.isNoAi) 20.dp else 16.dp,
+                        vertical = 14.dp,
+                    ),
                     verticalArrangement = Arrangement.spacedBy(design.sectionGap),
                     modifier = Modifier
                         .fillMaxSize()
@@ -247,6 +252,26 @@ fun SettingsScreen(
                         .navigationBarsPadding()
                         .imePadding(),
                 ) {
+                // 0. Interface Mode (no AI)
+                item(key = "interface_mode") {
+                    Column {
+                        SectionLabel("Интерфейс")
+                        StyledCardContainer {
+                            SwitchRow(
+                                title = "no AI",
+                                subtitle = if (settings.noAiMode) {
+                                    "Книжно-журнальный интерфейс включён"
+                                } else {
+                                    "Переключить весь интерфейс в книжно-журнальный стиль"
+                                },
+                                checked = settings.noAiMode,
+                                onCheckedChange = viewModel::setNoAiMode,
+                                testTag = "switch_no_ai_mode",
+                            )
+                        }
+                    }
+                }
+
                 // 1. Themes (AMOLED / Dark / Light)
                 item(key = "theme") {
                     Column {
@@ -465,12 +490,14 @@ fun SettingsScreen(
                                                 },
                                                 colors = CheckboxDefaults.colors(
                                                     checkedColor = design.accent,
-                                                    checkmarkColor = if (design.isDark) Color.Black else Color.White,
+                                                    checkmarkColor = if (design.isNoAi) design.backgroundColor else if (design.isDark) Color.Black else Color.White,
                                                 ),
                                             )
                                             Text(
                                                 text = section.label,
-                                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                                style = MaterialTheme.typography.bodyMedium.copy(
+                                                    fontWeight = if (design.isNoAi) FontWeight.Medium else FontWeight.SemiBold,
+                                                ),
                                                 color = design.foregroundColor,
                                                 modifier = Modifier.weight(1f),
                                             )
@@ -770,7 +797,7 @@ fun SettingsScreen(
                     onValueChange = { raw -> text = raw.filter { it.isDigit() } },
                     singleLine = true,
                     label = { Text("Целевое значение (0 — убрать)") },
-                    textStyle = NumberTextStyle.copy(fontSize = 15.sp),
+                    textStyle = (if (design.isNoAi) EditorialMonoTextStyle else NumberTextStyle).copy(fontSize = 15.sp),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = design.accent,
@@ -1131,15 +1158,27 @@ private fun CardStyleOptionTile(
 ) {
     val design = LocalAppDesign.current
     val smooth = LocalSmoothPhysics.current
-    val lineColor = design.foregroundColor.copy(alpha = if (design.isDark) 0.24f else 0.22f)
+    val lineColor = if (design.isNoAi) {
+        design.foregroundColor.copy(alpha = 0.28f)
+    } else {
+        design.foregroundColor.copy(alpha = if (design.isDark) 0.24f else 0.22f)
+    }
     val accentColor = if (selected) design.accent else design.mutedTextColor.copy(alpha = 0.7f)
     val previewBg by animateColorAsState(
-        targetValue = if (selected) design.accent.copy(alpha = 0.08f) else design.boxButtonColor,
+        targetValue = when {
+            selected -> design.accent.copy(alpha = 0.08f)
+            design.isNoAi -> design.backgroundColor
+            else -> design.boxButtonColor
+        },
         animationSpec = if (smooth) spring(stiffness = 500f) else snap(),
         label = "card_style_bg",
     )
     val previewBorder by animateColorAsState(
-        targetValue = if (selected) design.accent.copy(alpha = 0.7f) else lineColor,
+        targetValue = when {
+            selected -> design.accent.copy(alpha = if (design.isNoAi) 0.85f else 0.7f)
+            design.isNoAi -> design.dividerColor
+            else -> lineColor
+        },
         animationSpec = if (smooth) spring(stiffness = 500f) else snap(),
         label = "card_style_border",
     )
@@ -1160,7 +1199,7 @@ private fun CardStyleOptionTile(
                 .clip(RoundedCornerShape(design.smallRadius))
                 .background(previewBg)
                 .border(
-                    width = if (selected) 1.5.dp else 0.8.dp,
+                    width = if (selected) 1.5.dp else if (design.isNoAi) 1.dp else 0.8.dp,
                     color = previewBorder,
                     shape = RoundedCornerShape(design.smallRadius),
                 )
@@ -1170,6 +1209,8 @@ private fun CardStyleOptionTile(
                 style = style,
                 accentColor = accentColor,
                 lineColor = lineColor,
+                isEditorial = design.isNoAi,
+                hairlineColor = design.dividerColor,
             )
         }
 
@@ -1179,14 +1220,18 @@ private fun CardStyleOptionTile(
             Text(
                 text = style.label,
                 style = MaterialTheme.typography.bodyMedium.copy(
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                    fontWeight = if (selected) FontWeight.Bold else if (design.isNoAi) FontWeight.Medium else FontWeight.SemiBold,
                 ),
                 color = if (selected) design.accent else design.foregroundColor,
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = style.subtitle,
-                style = MaterialTheme.typography.bodySmall,
+                style = if (design.isNoAi) {
+                    EditorialMonoTextStyle.copy(fontSize = 11.sp)
+                } else {
+                    MaterialTheme.typography.bodySmall
+                },
                 color = design.mutedTextColor,
             )
         }
@@ -1207,7 +1252,100 @@ private fun CardStyleMiniPreview(
     style: CardStyle,
     accentColor: Color,
     lineColor: Color,
+    isEditorial: Boolean = false,
+    hairlineColor: Color = lineColor,
 ) {
+    if (isEditorial) {
+        when (style) {
+            CardStyle.COMPACT -> {
+                Column(
+                    verticalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(hairlineColor))
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Box(modifier = Modifier.weight(1f).height(3.5.dp).background(lineColor))
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Box(modifier = Modifier.width(8.dp).height(3.5.dp).background(accentColor))
+                        }
+                        Box(modifier = Modifier.width(20.dp).height(2.5.dp).background(lineColor.copy(alpha = 0.65f)))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(1.5.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            repeat(5) { idx ->
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(2.5.dp)
+                                        .background(if (idx < 3) accentColor else hairlineColor),
+                                )
+                            }
+                        }
+                    }
+                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(hairlineColor))
+                }
+            }
+            CardStyle.MINIMAL -> {
+                Column(
+                    verticalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(hairlineColor))
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Box(modifier = Modifier.weight(1f).height(3.5.dp).background(lineColor))
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Box(modifier = Modifier.width(8.dp).height(3.5.dp).background(accentColor))
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Box(modifier = Modifier.size(4.dp).clip(CircleShape).background(accentColor))
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Box(modifier = Modifier.width(22.dp).height(2.5.dp).background(lineColor.copy(alpha = 0.65f)))
+                        }
+                    }
+                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(hairlineColor))
+                }
+            }
+            CardStyle.NUMBERS -> {
+                Column(
+                    verticalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(hairlineColor))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Box(modifier = Modifier.fillMaxWidth().height(3.5.dp).background(lineColor))
+                            Box(modifier = Modifier.width(12.dp).height(2.5.dp).background(lineColor.copy(alpha = 0.65f)))
+                        }
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Box(modifier = Modifier.width(10.dp).height(4.5.dp).background(accentColor))
+                            Box(modifier = Modifier.width(7.dp).height(2.5.dp).background(lineColor.copy(alpha = 0.65f)))
+                        }
+                    }
+                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(hairlineColor))
+                }
+            }
+        }
+        return
+    }
     when (style) {
         CardStyle.COMPACT -> {
             Row(
@@ -1369,9 +1507,9 @@ private fun CardStyleMiniPreview(
 private fun SettingsDivider() {
     val design = LocalAppDesign.current
     HorizontalDivider(
-        thickness = 0.7.dp,
+        thickness = if (design.isNoAi) 1.dp else 0.7.dp,
         color = design.dividerColor,
-        modifier = Modifier.padding(horizontal = 16.dp),
+        modifier = Modifier.padding(horizontal = if (design.isNoAi) 0.dp else 16.dp),
     )
 }
 
@@ -1404,12 +1542,18 @@ private fun RadioOptionRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontWeight = if (design.isNoAi) FontWeight.Medium else FontWeight.SemiBold,
+                ),
                 color = design.foregroundColor,
             )
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
+                style = if (design.isNoAi) {
+                    EditorialMonoTextStyle.copy(fontSize = 11.sp)
+                } else {
+                    MaterialTheme.typography.bodySmall
+                },
                 color = design.mutedTextColor,
             )
         }
@@ -1444,21 +1588,42 @@ private fun ScaleSettingRow(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontWeight = if (design.isNoAi) FontWeight.Medium else FontWeight.SemiBold,
+                    ),
                     color = design.foregroundColor,
                 )
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = if (design.isNoAi) {
+                        EditorialMonoTextStyle.copy(fontSize = 11.sp)
+                    } else {
+                        MaterialTheme.typography.bodySmall
+                    },
                     color = design.mutedTextColor,
                 )
             }
             Spacer(modifier = Modifier.width(8.dp))
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(RoundedCornerShape(design.smallRadius))
                     .background(
-                        if (isDefault) design.boxButtonColor else design.accent.copy(alpha = 0.14f),
+                        when {
+                            !isDefault -> design.accent.copy(alpha = 0.14f)
+                            design.isNoAi -> design.backgroundColor
+                            else -> design.boxButtonColor
+                        },
+                    )
+                    .then(
+                        if (design.isNoAi) {
+                            Modifier.border(
+                                1.dp,
+                                if (isDefault) design.dividerColor else design.accent.copy(alpha = 0.6f),
+                                RoundedCornerShape(design.smallRadius),
+                            )
+                        } else {
+                            Modifier
+                        },
                     )
                     .then(
                         if (!isDefault) {
@@ -1472,9 +1637,9 @@ private fun ScaleSettingRow(
             ) {
                 Text(
                     text = if (isDefault) "$pct%" else "$pct% · сброс",
-                    style = NumberTextStyle.copy(
+                    style = (if (design.isNoAi) EditorialMonoTextStyle else NumberTextStyle).copy(
                         fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = if (design.isNoAi) FontWeight.Medium else FontWeight.Bold,
                     ),
                     color = if (isDefault) design.mutedTextColor else design.accent,
                 )
@@ -1505,7 +1670,7 @@ private fun ScaleSettingRow(
                 colors = SliderDefaults.colors(
                     thumbColor = design.accent,
                     activeTrackColor = design.accent,
-                    inactiveTrackColor = design.dividerColor,
+                    inactiveTrackColor = design.trackColor,
                     activeTickColor = Color.Transparent,
                     inactiveTickColor = Color.Transparent,
                 ),
@@ -1548,12 +1713,18 @@ private fun SwitchRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontWeight = if (design.isNoAi) FontWeight.Medium else FontWeight.SemiBold,
+                ),
                 color = design.foregroundColor,
             )
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
+                style = if (design.isNoAi) {
+                    EditorialMonoTextStyle.copy(fontSize = 11.sp)
+                } else {
+                    MaterialTheme.typography.bodySmall
+                },
                 color = design.mutedTextColor,
             )
         }
@@ -1562,10 +1733,20 @@ private fun SwitchRow(
             checked = checked,
             onCheckedChange = onCheckedChange,
             modifier = if (testTag != null) Modifier.testTag(testTag) else Modifier,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = design.accent,
-            ),
+            colors = if (design.isNoAi) {
+                SwitchDefaults.colors(
+                    checkedThumbColor = design.backgroundColor,
+                    checkedTrackColor = design.accent,
+                    uncheckedThumbColor = design.mutedTextColor,
+                    uncheckedTrackColor = design.trackColor,
+                    uncheckedBorderColor = design.dividerColor,
+                )
+            } else {
+                SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = design.accent,
+                )
+            },
         )
     }
 }
@@ -1600,12 +1781,18 @@ private fun ActionRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontWeight = if (design.isNoAi) FontWeight.Medium else FontWeight.SemiBold,
+                ),
                 color = tint ?: design.foregroundColor,
             )
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
+                style = if (design.isNoAi) {
+                    EditorialMonoTextStyle.copy(fontSize = 11.sp)
+                } else {
+                    MaterialTheme.typography.bodySmall
+                },
                 color = design.mutedTextColor,
             )
         }

@@ -23,17 +23,24 @@ import com.example.data.model.VolumeEntry
 import com.example.data.model.toSummary
 import com.example.data.repository.LibraryRepository
 import com.example.data.settings.AppSettings
+import com.example.data.settings.CardStyle
 import com.example.data.settings.GoalKey
 import com.example.data.settings.StatsMode
 import com.example.data.settings.ThemeMode
 import com.example.data.settings.WordsCardStyle
 import com.example.ui.AnalyticsMetrics
 import com.example.ui.computeAnalyticsMetrics
+import com.example.ui.groupBookSummariesByTab
+import com.example.ui.screens.AddEditBookScreen
 import com.example.ui.screens.AnalyticsScreen
+import com.example.ui.screens.LibraryScreen
+import com.example.ui.screens.TitleDetailScreen
 import com.example.ui.theme.ReadTrackerTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -387,5 +394,162 @@ class AnalyticsAndSettingsUiTest {
         } finally {
             db.close()
         }
+    }
+
+    @Test
+    fun backupSerializerRoundTripsNoAiModeAndDefaultsToFalse() {
+        val legacyJson = """{"version": 2, "themeMode": 1}"""
+        val legacyParsed = BackupSerializer.parseSettingsJson(legacyJson, AppSettings())
+        assertFalse(legacyParsed.noAiMode)
+
+        val enabledSettings = AppSettings(noAiMode = true, cardStyle = CardStyle.NUMBERS)
+        val exported = BackupSerializer.exportSettingsJson(enabledSettings)
+        val reparsed = BackupSerializer.parseSettingsJson(exported, AppSettings())
+        assertTrue(reparsed.noAiMode)
+        assertEquals(CardStyle.NUMBERS, reparsed.cardStyle)
+    }
+
+    @Test
+    fun noAiModeAnalyticsRendersEditorialSectionsAndIconOnlyBackButton() {
+        val metrics = computeAnalyticsMetrics(sampleSummaries())
+
+        composeRule.setContent {
+            val settings = AppSettings(
+                noAiMode = true,
+                themeMode = ThemeMode.DARK,
+                statsMode = StatsMode.ALL,
+                wordsCardStyle = WordsCardStyle.ORIGINAL,
+                smoothPhysics = false,
+                goals = mapOf(
+                    GoalKey.WORDS to 10_000_000,
+                    GoalKey.SERIES to 5,
+                ),
+            )
+            ReadTrackerTheme(settings = settings) {
+                AnalyticsScreen(
+                    metrics = metrics,
+                    settings = settings,
+                    onBack = {},
+                    onOpenBook = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("analytics_back_button").assertIsDisplayed()
+        composeRule.onNodeWithText("← Библиотека").assertDoesNotExist()
+        composeRule.onNodeWithText("5 915 855").assertIsDisplayed()
+        composeRule.onNodeWithTag("summary_cards_large").assertIsDisplayed()
+        composeRule.onNodeWithTag("goals_section_large").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("5 915 855 / 10 000 000").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("status_breakdown_large").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("formats_section_large").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("top_words_card").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun noAiModeLibraryRendersEditorialRowsAcrossAllCardStylesWithIconOnlyActions() {
+        val summaries = sampleSummaries()
+        val grouped = groupBookSummariesByTab(summaries)
+        val cardStyleState = androidx.compose.runtime.mutableStateOf(CardStyle.COMPACT)
+
+        composeRule.setContent {
+            val settings = AppSettings(
+                noAiMode = true,
+                cardStyle = cardStyleState.value,
+                smoothPhysics = false,
+            )
+            ReadTrackerTheme(settings = settings) {
+                LibraryScreen(
+                    allBooks = summaries,
+                    booksByTab = grouped,
+                    selectedTab = com.example.data.model.LibraryTab.ALL,
+                    settings = settings,
+                    onSelectTab = {},
+                    onOpenAnalytics = {},
+                    onOpenSettings = {},
+                    onAddBook = {},
+                    onOpenBook = {},
+                    onDeleteBook = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("analytics_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("book_card_s1").assertIsDisplayed()
+        composeRule.onNodeWithText("Аналитика").assertDoesNotExist()
+        composeRule.onNodeWithText("Настройки").assertDoesNotExist()
+
+        cardStyleState.value = CardStyle.MINIMAL
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("book_card_s1").assertIsDisplayed()
+
+        cardStyleState.value = CardStyle.NUMBERS
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("book_card_s1").assertIsDisplayed()
+    }
+
+    @Test
+    fun noAiModeTitleDetailUsesIconOnlyActionsAndEditorialBreakdown() {
+        val detailBook = BookItem(
+            id = "ser-ed",
+            title = "Повелитель тайн",
+            status = BookStatus.READING,
+            format = BookFormat.SERIES,
+            countVolumes = true,
+            manualVolumes = 2,
+            totalVolumes = 8,
+            useDetailedVolumes = true,
+            volumeEntries = listOf(
+                VolumeEntry(volumeNumber = 1.0, wordCount = 180_000),
+                VolumeEntry(volumeNumber = 2.0, wordCount = 210_000),
+            ),
+        )
+
+        composeRule.setContent {
+            val settings = AppSettings(noAiMode = true, smoothPhysics = false)
+            ReadTrackerTheme(settings = settings) {
+                TitleDetailScreen(
+                    book = detailBook,
+                    centeredTitle = false,
+                    onBack = {},
+                    onEdit = {},
+                    onDelete = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("detail_back_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("detail_edit_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("detail_delete_button").assertIsDisplayed()
+        composeRule.onNodeWithText("← Библиотека").assertDoesNotExist()
+        composeRule.onNodeWithText("Изменить").assertDoesNotExist()
+        composeRule.onNodeWithText("Удалить").assertDoesNotExist()
+        composeRule.onNodeWithText("Повелитель тайн").assertIsDisplayed()
+        composeRule.onNodeWithText("Том 1").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("210 000").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun noAiModeAddEditRendersEditorialStepperAndInputs() {
+        composeRule.setContent {
+            val settings = AppSettings(noAiMode = true, smoothPhysics = false)
+            ReadTrackerTheme(settings = settings) {
+                AddEditBookScreen(
+                    existingBook = null,
+                    centeredTitle = false,
+                    onCancel = {},
+                    onSaveBook = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("add_edit_back_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("input_book_title").assertIsDisplayed()
+        composeRule.onNodeWithTag("step_next_button").assertIsDisplayed()
     }
 }

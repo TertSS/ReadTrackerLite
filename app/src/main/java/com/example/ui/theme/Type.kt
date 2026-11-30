@@ -2,9 +2,26 @@ package com.example.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.example.R
+
+val LiterataFontFamily = FontFamily(
+    Font(R.font.literata, FontWeight.Normal),
+    Font(R.font.literata, FontWeight.Medium),
+    Font(R.font.literata, FontWeight.SemiBold),
+    Font(R.font.literata, FontWeight.Bold),
+    Font(R.font.literata, FontWeight.ExtraBold),
+)
+
+val IbmPlexMonoFontFamily = FontFamily(
+    Font(R.font.ibm_plex_mono, FontWeight.Normal),
+    Font(R.font.ibm_plex_mono, FontWeight.Medium),
+    Font(R.font.ibm_plex_mono, FontWeight.SemiBold),
+    Font(R.font.ibm_plex_mono, FontWeight.Bold),
+)
 
 val AppTypography = Typography(
     headlineLarge = TextStyle(
@@ -81,5 +98,89 @@ val AppTypography = Typography(
 
 val NumberTextStyle = TextStyle(
     fontFamily = FontFamily.Default,
+    fontFeatureSettings = "tnum",
+)
+
+val EditorialTypography = Typography(
+    headlineLarge = TextStyle(
+        fontFamily = LiterataFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 32.sp,
+        lineHeight = 36.sp,
+        letterSpacing = (-0.4).sp,
+    ),
+    headlineMedium = TextStyle(
+        fontFamily = LiterataFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 24.sp,
+        lineHeight = 29.sp,
+        letterSpacing = (-0.25).sp,
+    ),
+    titleLarge = TextStyle(
+        fontFamily = LiterataFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 21.sp,
+        lineHeight = 26.sp,
+        letterSpacing = (-0.2).sp,
+    ),
+    titleMedium = TextStyle(
+        fontFamily = LiterataFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 17.sp,
+        lineHeight = 22.sp,
+    ),
+    titleSmall = TextStyle(
+        fontFamily = LiterataFontFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 15.sp,
+        lineHeight = 20.sp,
+    ),
+    bodyLarge = TextStyle(
+        fontFamily = LiterataFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 15.sp,
+        lineHeight = 22.sp,
+    ),
+    bodyMedium = TextStyle(
+        fontFamily = LiterataFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 14.5.sp,
+        lineHeight = 20.sp,
+    ),
+    bodySmall = TextStyle(
+        fontFamily = IbmPlexMonoFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+    ),
+    labelLarge = TextStyle(
+        fontFamily = IbmPlexMonoFontFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 13.sp,
+        lineHeight = 17.sp,
+    ),
+    labelMedium = TextStyle(
+        fontFamily = IbmPlexMonoFontFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 11.sp,
+        lineHeight = 14.sp,
+        letterSpacing = 0.6.sp,
+    ),
+    labelSmall = TextStyle(
+        fontFamily = IbmPlexMonoFontFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 10.5.sp,
+        lineHeight = 13.sp,
+        letterSpacing = 0.5.sp,
+    ),
+)
+
+val EditorialMonoTextStyle = TextStyle(
+    fontFamily = IbmPlexMonoFontFamily,
+    fontFeatureSettings = "tnum",
+)
+
+val EditorialLiterataNumberStyle = TextStyle(
+    fontFamily = LiterataFontFamily,
     fontFeatureSettings = "tnum",
 )

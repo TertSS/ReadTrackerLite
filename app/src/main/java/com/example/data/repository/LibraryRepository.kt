@@ -5,6 +5,7 @@ import com.example.data.local.toDomain
 import com.example.data.local.toSummary
 import com.example.data.model.BookFormat
 import com.example.data.model.BookItem
+import com.example.data.model.BookStatus
 import com.example.data.model.BookSummary
 import com.example.ui.components.fmtNum
 import kotlinx.coroutines.Dispatchers
@@ -42,6 +43,10 @@ class LibraryRepository(private val bookDao: BookDao) {
 
     suspend fun saveBook(book: BookItem) {
         bookDao.upsertBookWithEntries(book)
+    }
+
+    suspend fun updateBookStatus(id: String, status: BookStatus) {
+        bookDao.updateBookStatus(id, status.name, System.currentTimeMillis())
     }
 
     suspend fun deleteBook(id: String) {

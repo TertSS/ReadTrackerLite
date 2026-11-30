@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.LibraryTab
 import com.example.data.settings.StatusDividerPosition
+import com.example.ui.theme.EditorialMonoTextStyle
 import com.example.ui.theme.LocalAppDesign
 import com.example.ui.theme.LocalSmoothPhysics
 import kotlinx.coroutines.flow.first
@@ -142,12 +143,15 @@ fun UnderlineStatusTabs(
         }
     }
     var viewportWidthPx by remember { mutableIntStateOf(0) }
-    val outerPadPx = with(density) { 6.dp.roundToPx() }
-    val horizontalPadPx = with(density) { 10.dp.roundToPx() }
-    val edgeMarginPx = with(density) { 16.dp.toPx() }
+    val isNoAi = design.isNoAi
+    val outerPadDp = if (isNoAi) 15.dp else 6.dp
+    val outerPadPx = with(density) { outerPadDp.roundToPx() }
+    val itemHorizontalPadDp = if (isNoAi) 5.dp else 10.dp
+    val horizontalPadPx = with(density) { itemHorizontalPadDp.roundToPx() }
+    val edgeMarginPx = with(density) { (if (isNoAi) 20.dp else 16.dp).toPx() }
     val fadePx = with(density) { 14.dp.toPx() }
-    val indicatorHeightPx = with(density) { 2.4.dp.toPx() }
-    val indicatorCornerPx = with(density) { 2.dp.toPx() }
+    val indicatorHeightPx = with(density) { (if (isNoAi) 2.dp else 2.4.dp).toPx() }
+    val indicatorCornerPx = with(density) { (if (isNoAi) 0.dp else 2.dp).toPx() }
 
     val currentSelectedTab by rememberUpdatedState(selectedTab)
     val currentProvider by rememberUpdatedState(pagerPositionProvider)
@@ -310,7 +314,7 @@ fun UnderlineStatusTabs(
                     }
                 }
                 .horizontalScroll(scrollState)
-                .padding(horizontal = 6.dp),
+                .padding(horizontal = outerPadDp),
         ) {
             Column(
                 modifier = Modifier.drawBehind {
@@ -357,8 +361,10 @@ fun UnderlineStatusTabs(
                         UnderlineTabItem(
                             tab = tab,
                             index = idx,
-                            activeColor = design.accent,
+                            activeColor = if (isNoAi) design.foregroundColor else design.accent,
                             mutedColor = design.mutedTextColor,
+                            isNoAi = isNoAi,
+                            horizontalPadDp = itemHorizontalPadDp,
                             smoothPhysics = smoothPhysics,
                             positionProvider = {
                                 (leadPos + trailPos) * 0.5f
@@ -373,13 +379,13 @@ fun UnderlineStatusTabs(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(2.4.dp))
+                Spacer(modifier = Modifier.height(if (isNoAi) 2.dp else 2.4.dp))
             }
         }
 
         if (dividerPosition == StatusDividerPosition.BOTTOM) {
             HorizontalDivider(
-                thickness = 0.7.dp,
+                thickness = if (isNoAi) 1.dp else 0.7.dp,
                 color = design.dividerColor,
             )
         }
@@ -392,6 +398,8 @@ private fun UnderlineTabItem(
     index: Int,
     activeColor: Color,
     mutedColor: Color,
+    isNoAi: Boolean,
+    horizontalPadDp: androidx.compose.ui.unit.Dp,
     smoothPhysics: Boolean,
     positionProvider: () -> Float,
     onPositioned: (TabBounds) -> Unit,
@@ -404,6 +412,14 @@ private fun UnderlineTabItem(
         }
     }
     val interactionSource = remember { MutableInteractionSource() }
+    val baseStyle = if (isNoAi) {
+        EditorialMonoTextStyle.copy(
+            fontSize = 10.5.sp,
+            letterSpacing = (-0.1).sp,
+        )
+    } else {
+        MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp)
+    }
 
     Box(
         contentAlignment = Alignment.Center,
@@ -428,13 +444,17 @@ private fun UnderlineTabItem(
                 indication = androidx.compose.material3.ripple(),
                 onClick = onClick,
             )
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+            .padding(
+                start = horizontalPadDp,
+                end = horizontalPadDp,
+                top = 0.dp,
+                bottom = if (isNoAi) 7.dp else 5.dp,
+            ),
     ) {
         Text(
             text = tab.label,
-            style = MaterialTheme.typography.labelLarge.copy(
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
+            style = baseStyle.copy(
+                fontWeight = if (isNoAi) FontWeight.Normal else FontWeight.Medium,
             ),
             color = mutedColor,
             maxLines = 1,
@@ -444,9 +464,8 @@ private fun UnderlineTabItem(
         )
         Text(
             text = tab.label,
-            style = MaterialTheme.typography.labelLarge.copy(
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
+            style = baseStyle.copy(
+                fontWeight = if (isNoAi) FontWeight.Medium else FontWeight.Bold,
             ),
             color = activeColor,
             maxLines = 1,

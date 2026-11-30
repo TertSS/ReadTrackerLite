@@ -43,6 +43,9 @@ import com.example.ui.screens.TitleDetailScreen
 import com.example.ui.theme.AmoledBg
 import com.example.ui.theme.DarkBg
 import com.example.ui.theme.LightBg
+import com.example.ui.theme.NoAiAmoledBg
+import com.example.ui.theme.NoAiDarkBg
+import com.example.ui.theme.NoAiLightBg
 import com.example.ui.theme.ReadTrackerTheme
 import kotlin.math.roundToInt
 
@@ -67,10 +70,11 @@ class MainActivity : ComponentActivity() {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
 
+        val cachedNoAi = viewModel.getCachedNoAiMode()
         val initialBg = when (viewModel.getCachedThemeMode()) {
-            ThemeMode.AMOLED -> AmoledBg.toArgb()
-            ThemeMode.DARK -> DarkBg.toArgb()
-            ThemeMode.LIGHT -> LightBg.toArgb()
+            ThemeMode.AMOLED -> (if (cachedNoAi) NoAiAmoledBg else AmoledBg).toArgb()
+            ThemeMode.DARK -> (if (cachedNoAi) NoAiDarkBg else DarkBg).toArgb()
+            ThemeMode.LIGHT -> (if (cachedNoAi) NoAiLightBg else LightBg).toArgb()
         }
         window.setBackgroundDrawable(ColorDrawable(initialBg))
 

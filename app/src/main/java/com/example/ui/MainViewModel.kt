@@ -230,12 +230,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val settingsRepository = SettingsRepository(application)
 
     private val initialCachedThemeMode: ThemeMode = settingsRepository.getCachedThemeMode()
+    private val initialCachedNoAiMode: Boolean = settingsRepository.getCachedNoAiMode()
 
     val settings: StateFlow<AppSettings> = settingsRepository.settingsFlow
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.Eagerly,
-            initialValue = AppSettings(themeMode = initialCachedThemeMode),
+            initialValue = AppSettings(
+                themeMode = initialCachedThemeMode,
+                noAiMode = initialCachedNoAiMode,
+            ),
         )
 
     private val processedLibrary: StateFlow<ProcessedLibraryState> = libraryRepository.bookSummariesFlow
@@ -311,6 +315,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun getCachedThemeMode(): ThemeMode = initialCachedThemeMode
 
+    fun getCachedNoAiMode(): Boolean = initialCachedNoAiMode
+
     fun observeBookState(id: String): Flow<BookDetailState> =
         libraryRepository.observeBook(id).map { BookDetailState.Loaded(it) }
 
@@ -381,6 +387,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setSmoothPhysics(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.updateSmoothPhysics(enabled) }
+    }
+
+    fun setNoAiMode(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.updateNoAiMode(enabled) }
     }
 
     fun setCustomLibraryTitle(title: String) {

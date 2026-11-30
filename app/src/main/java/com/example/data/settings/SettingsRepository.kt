@@ -155,6 +155,7 @@ data class AppSettings(
     val statusDividerPosition: StatusDividerPosition = StatusDividerPosition.BOTTOM,
     val centerAppBarTitle: Boolean = false,
     val smoothPhysics: Boolean = true,
+    val noAiMode: Boolean = false,
     val customLibraryTitle: String = "",
     val analyticsSections: List<AnalyticsSectionId> = AnalyticsSectionId.defaultOrder,
     val formatCompactHideIcons: Boolean = false,
@@ -250,6 +251,7 @@ class SettingsRepository(private val context: Context) {
         val STATUS_DIVIDER_POSITION = stringPreferencesKey("status_divider_position")
         val CENTER_APPBAR_TITLE = booleanPreferencesKey("center_appbar_title")
         val SMOOTH_PHYSICS = booleanPreferencesKey("smooth_physics")
+        val NO_AI_MODE = booleanPreferencesKey("no_ai_mode")
         val CUSTOM_LIBRARY_TITLE = stringPreferencesKey("custom_library_title")
         val ANALYTICS_SECTIONS = stringPreferencesKey("analytics_sections")
         val FMT_HIDE_ICONS = booleanPreferencesKey("fmt_hide_icons")
@@ -288,8 +290,14 @@ class SettingsRepository(private val context: Context) {
         return ThemeMode.fromCode(code)
     }
 
-    private fun cacheThemeMode(mode: ThemeMode) {
-        themeCachePrefs.edit().putInt("theme_mode", mode.code).apply()
+    fun getCachedNoAiMode(): Boolean =
+        themeCachePrefs.getBoolean("no_ai_mode", false)
+
+    private fun cacheVisualPrefs(mode: ThemeMode, noAiMode: Boolean) {
+        themeCachePrefs.edit()
+            .putInt("theme_mode", mode.code)
+            .putBoolean("no_ai_mode", noAiMode)
+            .apply()
     }
 
     private fun mapPrefsToSettings(prefs: Preferences): AppSettings {
@@ -340,6 +348,7 @@ class SettingsRepository(private val context: Context) {
             statusDividerPosition = StatusDividerPosition.fromName(prefs[Keys.STATUS_DIVIDER_POSITION]),
             centerAppBarTitle = prefs[Keys.CENTER_APPBAR_TITLE] ?: false,
             smoothPhysics = prefs[Keys.SMOOTH_PHYSICS] ?: true,
+            noAiMode = prefs[Keys.NO_AI_MODE] ?: false,
             customLibraryTitle = prefs[Keys.CUSTOM_LIBRARY_TITLE] ?: "",
             analyticsSections = parsedSections,
             formatCompactHideIcons = prefs[Keys.FMT_HIDE_ICONS] ?: false,
@@ -365,13 +374,13 @@ class SettingsRepository(private val context: Context) {
     }
 
     val settingsFlow: Flow<AppSettings> = context.settingsDataStore.data.map { prefs ->
-        mapPrefsToSettings(prefs).also { cacheThemeMode(it.themeMode) }
+        mapPrefsToSettings(prefs).also { cacheVisualPrefs(it.themeMode, it.noAiMode) }
     }
 
     suspend fun getInitialPrefs(): InitialAppPrefs {
         val prefs = context.settingsDataStore.data.first()
         val settings = mapPrefsToSettings(prefs)
-        cacheThemeMode(settings.themeMode)
+        cacheVisualPrefs(settings.themeMode, settings.noAiMode)
         val tab = LibraryTab.fromName(prefs[Keys.LAST_SELECTED_TAB])
         return InitialAppPrefs(settings = settings, lastSelectedTab = tab)
     }
@@ -388,7 +397,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun updateThemeMode(mode: ThemeMode) {
-        cacheThemeMode(mode)
+        cacheVisualPrefs(mode, getCachedNoAiMode())
         context.settingsDataStore.edit { it[Keys.THEME_MODE] = mode.code }
     }
 
@@ -434,6 +443,11 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun updateSmoothPhysics(enabled: Boolean) {
         context.settingsDataStore.edit { it[Keys.SMOOTH_PHYSICS] = enabled }
+    }
+
+    suspend fun updateNoAiMode(enabled: Boolean) {
+        cacheVisualPrefs(getCachedThemeMode(), enabled)
+        context.settingsDataStore.edit { it[Keys.NO_AI_MODE] = enabled }
     }
 
     suspend fun updateCustomLibraryTitle(title: String) {
@@ -526,7 +540,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun applySettings(settings: AppSettings) {
-        cacheThemeMode(settings.themeMode)
+        cacheVisualPrefs(settings.themeMode, settings.noAiMode)
         context.settingsDataStore.edit { prefs ->
             prefs[Keys.THEME_MODE] = settings.themeMode.code
             prefs[Keys.STATS_MODE] = settings.statsMode.code
@@ -540,6 +554,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.STATUS_DIVIDER_POSITION] = settings.statusDividerPosition.name
             prefs[Keys.CENTER_APPBAR_TITLE] = settings.centerAppBarTitle
             prefs[Keys.SMOOTH_PHYSICS] = settings.smoothPhysics
+            prefs[Keys.NO_AI_MODE] = settings.noAiMode
             prefs[Keys.CUSTOM_LIBRARY_TITLE] = settings.customLibraryTitle.trim()
 
             val arr = JSONArray()

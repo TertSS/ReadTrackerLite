@@ -46,10 +46,31 @@ enum class BookFormat(
     WEB("Веб", "Веб", "Веб-новеллы"),
     SINGLE("Сингл", "Одиночный том", "Одиночные тома");
 
+    fun formatBadgeLabel(noAiUi: Boolean): String = when {
+        !noAiUi -> badgeLabel
+        this == SINGLE -> "Одиночный том"
+        else -> badgeLabel
+    }
+
+    fun formatFullLabel(noAiUi: Boolean): String = when {
+        !noAiUi -> fullLabel
+        this == SERIES -> "Серия"
+        this == WEB -> "Веб-новелла"
+        this == SINGLE -> "Одиночный том"
+        else -> fullLabel
+    }
+
     companion object {
         fun fromNameOrNull(name: String): BookFormat? =
             entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
     }
+}
+
+enum class LibrarySortOrder(val label: String) {
+    DEFAULT("По умолчанию"),
+    RECENT("Сначала новые"),
+    WORDS_DESC("Больше слов"),
+    TITLE_ASC("По названию"),
 }
 
 @Immutable

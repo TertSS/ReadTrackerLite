@@ -57,10 +57,18 @@ import com.example.data.model.BookItem
 import com.example.data.model.BookStatus
 import com.example.ui.components.AppHeaderBar
 import com.example.ui.components.BoxedIconButton
+import com.example.ui.components.EditorialHairlineDivider
+import com.example.ui.components.EditorialIconButton
+import com.example.ui.components.EditorialProportionalBar
+import com.example.ui.components.EditorialScreenTopBar
+import com.example.ui.components.EditorialSectionLabel
+import com.example.ui.components.EditorialSegmentedBar
 import com.example.ui.components.PhysicsVerticalOverscrollContainer
 import com.example.ui.components.StyledCardContainer
 import com.example.ui.components.fmtNum
 import com.example.ui.components.fmtVolumeNum
+import com.example.ui.theme.EditorialMonoTextStyle
+import com.example.ui.theme.LiterataFontFamily
 import com.example.ui.theme.LocalAppDesign
 import com.example.ui.theme.LocalSmoothPhysics
 import com.example.ui.theme.NumberTextStyle
@@ -85,35 +93,67 @@ fun TitleDetailScreen(
         containerColor = design.backgroundColor,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            AppHeaderBar(
-                title = "Тайтл",
-                centered = centeredTitle,
-                leading = {
-                    BoxedIconButton(
-                        icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = stringResource(R.string.cd_back),
-                        onClick = onBack,
-                        testTag = "detail_back_button",
-                    )
-                },
-                actions = {
-                    if (book != null) {
-                        BoxedIconButton(
-                            icon = Icons.Rounded.Edit,
-                            contentDescription = stringResource(R.string.cd_edit_title),
-                            onClick = { onEdit(book.id) },
-                            testTag = "detail_edit_button",
+            if (design.isNoAi) {
+                EditorialScreenTopBar(
+                    title = null,
+                    centered = centeredTitle,
+                    leading = {
+                        EditorialIconButton(
+                            icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.cd_back),
+                            onClick = onBack,
+                            testTag = "detail_back_button",
                         )
+                    },
+                    actions = {
+                        if (book != null) {
+                            EditorialIconButton(
+                                icon = Icons.Rounded.Edit,
+                                contentDescription = stringResource(R.string.cd_edit_title),
+                                onClick = { onEdit(book.id) },
+                                testTag = "detail_edit_button",
+                            )
+                            EditorialIconButton(
+                                icon = Icons.Rounded.DeleteOutline,
+                                contentDescription = stringResource(R.string.cd_delete),
+                                tint = design.statusColor(BookStatus.DROPPED),
+                                onClick = { showDeleteConfirm = true },
+                                testTag = "detail_delete_button",
+                            )
+                        }
+                    },
+                )
+            } else {
+                AppHeaderBar(
+                    title = "Тайтл",
+                    centered = centeredTitle,
+                    leading = {
                         BoxedIconButton(
-                            icon = Icons.Rounded.DeleteOutline,
-                            contentDescription = "Удалить",
-                            tint = design.statusColor(BookStatus.DROPPED),
-                            onClick = { showDeleteConfirm = true },
-                            testTag = "detail_delete_button",
+                            icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.cd_back),
+                            onClick = onBack,
+                            testTag = "detail_back_button",
                         )
-                    }
-                },
-            )
+                    },
+                    actions = {
+                        if (book != null) {
+                            BoxedIconButton(
+                                icon = Icons.Rounded.Edit,
+                                contentDescription = stringResource(R.string.cd_edit_title),
+                                onClick = { onEdit(book.id) },
+                                testTag = "detail_edit_button",
+                            )
+                            BoxedIconButton(
+                                icon = Icons.Rounded.DeleteOutline,
+                                contentDescription = "Удалить",
+                                tint = design.statusColor(BookStatus.DROPPED),
+                                onClick = { showDeleteConfirm = true },
+                                testTag = "detail_delete_button",
+                            )
+                        }
+                    },
+                )
+            }
         },
     ) { innerPadding ->
         val smoothPhysics = LocalSmoothPhysics.current
@@ -174,7 +214,16 @@ fun TitleDetailScreen(
                     val breakdownPerWord = breakdownData.second
                     val breakdownTiles = breakdownData.third
 
-                    Column(
+                    if (design.isNoAi) {
+                        EditorialTitleDetailContent(
+                            book = book,
+                            statusColor = statusColor,
+                            breakdownTitle = breakdownTitle,
+                            breakdownPerWord = breakdownPerWord,
+                            breakdownTiles = breakdownTiles,
+                        )
+                    } else {
+                        Column(
                         modifier = Modifier
                             .fillMaxSize()
                             .widthIn(max = 640.dp)
@@ -305,9 +354,10 @@ fun TitleDetailScreen(
                             smoothPhysics = smoothPhysics,
                         )
                     }
+                        }
+                    }
                 }
             }
-        }
         }
     }
 
@@ -507,5 +557,236 @@ private fun TilesBreakdownCard(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun EditorialTitleDetailContent(
+    book: BookItem,
+    statusColor: Color,
+    breakdownTitle: String,
+    breakdownPerWord: String,
+    breakdownTiles: List<BreakdownTileEntry>,
+) {
+    val design = LocalAppDesign.current
+    val unitCount = when {
+        book.format == BookFormat.WEB -> book.effectiveWebChapters
+        book.countVolumes -> book.effectiveVolumes
+        else -> 0
+    }
+    val avgWords = when {
+        breakdownTiles.isNotEmpty() -> book.effectiveWords / breakdownTiles.size
+        unitCount > 0 -> book.effectiveWords / unitCount
+        else -> 0
+    }
+    val avgLabel = when {
+        book.format == BookFormat.WEB && book.useDetailedChapters && breakdownTiles.isNotEmpty() -> "В среднем на запись"
+        book.format == BookFormat.WEB -> "В среднем на главу"
+        else -> "В среднем на том"
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .widthIn(max = 640.dp)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 12.dp)
+            .navigationBarsPadding(),
+    ) {
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            text = book.title,
+            style = MaterialTheme.typography.headlineLarge.copy(
+                fontFamily = LiterataFontFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 33.sp,
+                lineHeight = 37.sp,
+                letterSpacing = (-0.3).sp,
+            ),
+            color = design.foregroundColor,
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = book.status.label.uppercase(),
+                style = EditorialMonoTextStyle.copy(
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 0.7.sp,
+                ),
+                color = statusColor,
+            )
+            Text(
+                text = buildString {
+                    append(" · ")
+                    append(book.format.fullLabel.uppercase())
+                    if (book.isOngoing) append(" · ОНГОИНГ")
+                },
+                style = EditorialMonoTextStyle.copy(
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 0.7.sp,
+                ),
+                color = design.mutedTextColor,
+            )
+        }
+
+        Spacer(modifier = Modifier.height(32.dp))
+
+        // Editorial spec rows
+        EditorialHairlineDivider()
+        EditorialDetailRow(
+            label = "Слов прочитано",
+            value = fmtNum(book.effectiveWords),
+        )
+
+        if (book.format == BookFormat.WEB) {
+            EditorialHairlineDivider()
+            val chVal = when {
+                book.isOngoing -> "${book.effectiveWebChapters} из ?"
+                book.totalWebChapters != null && book.totalWebChapters > 0 ->
+                    "${book.effectiveWebChapters} из ${book.totalWebChapters}"
+                else -> book.effectiveWebChapters.toString()
+            }
+            EditorialDetailRow(label = "Глав", value = chVal)
+            val totalCh = book.totalWebChapters
+            if (book.isOngoing || (totalCh != null && totalCh > 0)) {
+                val (filled, total) = if (book.isOngoing) {
+                    (if (book.effectiveWebChapters > 0) 5 else 0) to 10
+                } else {
+                    book.effectiveWebChapters.coerceIn(0, totalCh!!) to totalCh
+                }
+                EditorialSegmentedBar(
+                    filled = filled,
+                    total = total,
+                    fillColor = statusColor,
+                    trackColor = design.trackColor,
+                    height = 6.dp,
+                    gap = 3.dp,
+                    modifier = Modifier.padding(bottom = 16.dp),
+                )
+            }
+        } else if (book.countVolumes) {
+            EditorialHairlineDivider()
+            val volVal = when {
+                book.isOngoing -> "${book.effectiveVolumes} из ?"
+                book.totalVolumes != null && book.totalVolumes > 0 ->
+                    "${book.effectiveVolumes} из ${book.totalVolumes}"
+                else -> book.effectiveVolumes.toString()
+            }
+            EditorialDetailRow(label = "Томов", value = volVal)
+            val totalVol = book.totalVolumes
+            if (book.isOngoing || (totalVol != null && totalVol > 0)) {
+                val (filled, total) = if (book.isOngoing) {
+                    (if (book.effectiveVolumes > 0) 5 else 0) to 10
+                } else {
+                    book.effectiveVolumes.coerceIn(0, totalVol!!) to totalVol
+                }
+                EditorialSegmentedBar(
+                    filled = filled,
+                    total = total,
+                    fillColor = statusColor,
+                    trackColor = design.trackColor,
+                    height = 6.dp,
+                    gap = 3.dp,
+                    modifier = Modifier.padding(bottom = 16.dp),
+                )
+            }
+        }
+
+        if (unitCount > 0 || breakdownTiles.isNotEmpty()) {
+            EditorialHairlineDivider()
+            EditorialDetailRow(
+                label = avgLabel,
+                value = fmtNum(avgWords),
+            )
+        }
+        EditorialHairlineDivider()
+
+        // Breakdown section (По томам / По главам)
+        if (breakdownTiles.isNotEmpty()) {
+            val maxW = remember(breakdownTiles) { breakdownTiles.maxOfOrNull { it.words } ?: 0 }
+            Spacer(modifier = Modifier.height(34.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                EditorialSectionLabel(
+                    text = breakdownTitle,
+                    bottomPadding = 0.dp,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = "${breakdownTiles.size} · $breakdownPerWord",
+                    style = EditorialMonoTextStyle.copy(
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Normal,
+                    ),
+                    color = design.mutedTextColor,
+                )
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            breakdownTiles.forEach { entry ->
+                EditorialHairlineDivider()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp),
+                ) {
+                    EditorialDetailRow(
+                        label = entry.title,
+                        value = if (entry.words > 0) fmtNum(entry.words) else "—",
+                        labelColor = design.foregroundColor,
+                    )
+                    val ratio = if (maxW > 0) entry.words.toFloat() / maxW.toFloat() else 0f
+                    EditorialProportionalBar(
+                        ratio = ratio,
+                        fillColor = design.mutedTextColor,
+                        trackColor = design.trackColor,
+                        height = 4.dp,
+                    )
+                }
+            }
+            EditorialHairlineDivider()
+        }
+
+        Spacer(modifier = Modifier.height(28.dp))
+    }
+}
+
+@Composable
+private fun EditorialDetailRow(
+    label: String,
+    value: String,
+    labelColor: Color? = null,
+) {
+    val design = LocalAppDesign.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 15.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge.copy(
+                fontFamily = LiterataFontFamily,
+                fontWeight = FontWeight.Normal,
+                fontSize = 15.sp,
+            ),
+            color = labelColor ?: design.mutedTextColor,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(
+            text = value,
+            style = EditorialMonoTextStyle.copy(
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+            ),
+            color = design.foregroundColor,
+        )
     }
 }

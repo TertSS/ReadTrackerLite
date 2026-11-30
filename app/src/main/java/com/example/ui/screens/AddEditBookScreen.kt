@@ -20,6 +20,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -106,6 +107,8 @@ import com.example.ui.components.StyledCardContainer
 import com.example.ui.components.fmtNum
 import com.example.ui.components.fmtVolumeNum
 import com.example.ui.components.springPressScale
+import com.example.ui.theme.EditorialMonoTextStyle
+import com.example.ui.theme.LiterataFontFamily
 import com.example.ui.theme.LocalAppDesign
 import com.example.ui.theme.LocalSmoothPhysics
 import com.example.ui.theme.NumberTextStyle
@@ -434,7 +437,10 @@ fun AddEditBookScreen(
                         .background(design.backgroundColor)
                         .navigationBarsPadding()
                         .imePadding()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .padding(
+                            horizontal = if (design.isNoAi) 20.dp else 16.dp,
+                            vertical = 12.dp,
+                        ),
                 ) {
                     Button(
                         onClick = {
@@ -447,7 +453,7 @@ fun AddEditBookScreen(
                         interactionSource = nextInteraction,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = design.accent,
-                            contentColor = Color.White,
+                            contentColor = if (design.isNoAi) design.backgroundColor else Color.White,
                         ),
                         shape = RoundedCornerShape(design.cardRadius),
                         modifier = Modifier
@@ -463,10 +469,18 @@ fun AddEditBookScreen(
                     ) {
                         Text(
                             text = if (step < 1) "Далее" else "Добавить",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontSize = 15.5.sp,
-                                fontWeight = FontWeight.Bold,
-                            ),
+                            style = if (design.isNoAi) {
+                                EditorialMonoTextStyle.copy(
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    letterSpacing = 0.4.sp,
+                                )
+                            } else {
+                                MaterialTheme.typography.titleMedium.copy(
+                                    fontSize = 15.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            },
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Icon(
@@ -497,7 +511,10 @@ fun AddEditBookScreen(
                             .fillMaxSize()
                             .widthIn(max = 560.dp)
                             .verticalScroll(scrollState)
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                            .padding(
+                                horizontal = if (design.isNoAi) 20.dp else 16.dp,
+                                vertical = 14.dp,
+                            ),
                         verticalArrangement = Arrangement.spacedBy(18.dp),
                     ) {
                         StepTitleSection(
@@ -646,7 +663,10 @@ fun AddEditBookScreen(
                                 .fillMaxSize()
                                 .widthIn(max = 560.dp)
                                 .verticalScroll(stepScrollState)
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                                .padding(
+                                    horizontal = if (design.isNoAi) 20.dp else 16.dp,
+                                    vertical = 14.dp,
+                                ),
                             verticalArrangement = Arrangement.spacedBy(18.dp),
                         ) {
                             when (currentStep) {
@@ -820,14 +840,17 @@ private fun StepIndicatorBar(
     onStepClick: (Int) -> Unit,
 ) {
     val design = LocalAppDesign.current
-    val tabShape = remember { RoundedCornerShape(6.dp) }
-    val barShape = remember { RoundedCornerShape(2.dp) }
+    val tabShape = remember(design.smallRadius) { RoundedCornerShape(design.smallRadius) }
+    val barShape = remember(design.isNoAi) { RoundedCornerShape(if (design.isNoAi) 0.dp else 2.dp) }
     Row(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier
             .fillMaxWidth()
             .background(design.backgroundColor)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(
+                horizontal = if (design.isNoAi) 20.dp else 16.dp,
+                vertical = 8.dp,
+            ),
     ) {
         stepTitles.forEachIndexed { idx, label ->
             val active = idx <= currentStep
@@ -862,26 +885,34 @@ private fun StepIndicatorBar(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(3.5.dp)
+                        .height(if (design.isNoAi) 3.dp else 3.5.dp)
                         .clip(barShape)
-                        .background(design.dividerColor),
+                        .background(design.trackColor),
                 ) {
                     if (barFill > 0.005f) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth(barFill)
-                                .height(3.5.dp)
+                                .height(if (design.isNoAi) 3.dp else 3.5.dp)
                                 .background(design.accent),
                         )
                     }
                 }
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "${idx + 1}. $label",
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontSize = 12.sp,
-                        fontWeight = if (current) FontWeight.Bold else FontWeight.Medium,
-                    ),
+                    text = if (design.isNoAi) "0${idx + 1}. ${label.uppercase()}" else "${idx + 1}. $label",
+                    style = if (design.isNoAi) {
+                        EditorialMonoTextStyle.copy(
+                            fontSize = 11.sp,
+                            letterSpacing = 0.6.sp,
+                            fontWeight = if (current) FontWeight.Medium else FontWeight.Normal,
+                        )
+                    } else {
+                        MaterialTheme.typography.labelMedium.copy(
+                            fontSize = 12.sp,
+                            fontWeight = if (current) FontWeight.Bold else FontWeight.Medium,
+                        )
+                    },
                     color = textColor,
                 )
             }
@@ -958,7 +989,7 @@ private fun StepStatusAndFormatSection(
                             .clip(chipShape)
                             .background(bgColor)
                             .border(
-                                width = if (selected) 1.5.dp else 0.8.dp,
+                                width = if (selected) 1.5.dp else if (design.isNoAi) 1.dp else 0.8.dp,
                                 color = borderColor,
                                 shape = chipShape,
                             )
@@ -977,10 +1008,18 @@ private fun StepStatusAndFormatSection(
                         )
                         Spacer(modifier = Modifier.width(7.dp))
                         Text(
-                            text = s.label,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            ),
+                            text = if (design.isNoAi) s.label.uppercase() else s.label,
+                            style = if (design.isNoAi) {
+                                EditorialMonoTextStyle.copy(
+                                    fontSize = 11.5.sp,
+                                    letterSpacing = 0.5.sp,
+                                    fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                                )
+                            } else {
+                                MaterialTheme.typography.bodyMedium.copy(
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                )
+                            },
                             color = labelColor,
                         )
                     }
@@ -1020,22 +1059,26 @@ private fun StepStatusAndFormatSection(
                                 Text(
                                     text = fmt.fullLabel,
                                     style = MaterialTheme.typography.bodyMedium.copy(
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = if (design.isNoAi) FontWeight.Medium else FontWeight.Bold,
                                     ),
                                     color = design.foregroundColor,
                                 )
                                 Text(
                                     text = subtitle,
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = if (design.isNoAi) {
+                                        EditorialMonoTextStyle.copy(fontSize = 11.sp)
+                                    } else {
+                                        MaterialTheme.typography.bodySmall
+                                    },
                                     color = design.mutedTextColor,
                                 )
                             }
                         }
                         if (idx < BookFormat.entries.lastIndex) {
                             HorizontalDivider(
-                                thickness = 0.7.dp,
+                                thickness = if (design.isNoAi) 1.dp else 0.7.dp,
                                 color = design.dividerColor,
-                                modifier = Modifier.padding(horizontal = 16.dp),
+                                modifier = Modifier.padding(horizontal = if (design.isNoAi) 0.dp else 16.dp),
                             )
                         }
                     }
@@ -1066,22 +1109,25 @@ private fun StepStatusAndFormatSection(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Учитывать тома",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontWeight = if (design.isNoAi) FontWeight.Medium else FontWeight.SemiBold,
+                            ),
                             color = design.foregroundColor,
                         )
                         Text(
                             text = "Показывать количество прочитанных томов",
-                            style = MaterialTheme.typography.bodySmall,
+                            style = if (design.isNoAi) {
+                                EditorialMonoTextStyle.copy(fontSize = 11.sp)
+                            } else {
+                                MaterialTheme.typography.bodySmall
+                            },
                             color = design.mutedTextColor,
                         )
                     }
                     Switch(
                         checked = countVolumes,
                         onCheckedChange = onCountVolumesChange,
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
-                            checkedTrackColor = design.accent,
-                        ),
+                        colors = editorialSwitchColors(design),
                     )
                 }
             }
@@ -1144,12 +1190,18 @@ private fun StepReadingDataSection(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Расчёт по главам и диапазонам",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontWeight = if (design.isNoAi) FontWeight.Medium else FontWeight.Bold,
+                            ),
                             color = design.foregroundColor,
                         )
                         Text(
                             text = "Добавляйте диапазоны (например, 1–100) или отдельные главы",
-                            style = MaterialTheme.typography.bodySmall,
+                            style = if (design.isNoAi) {
+                                EditorialMonoTextStyle.copy(fontSize = 11.sp)
+                            } else {
+                                MaterialTheme.typography.bodySmall
+                            },
                             color = design.mutedTextColor,
                         )
                     }
@@ -1157,10 +1209,7 @@ private fun StepReadingDataSection(
                         checked = useDetailedChapters,
                         onCheckedChange = onToggleDetailedChapters,
                         modifier = Modifier.testTag("switch_detailed_chapters"),
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
-                            checkedTrackColor = design.accent,
-                        ),
+                        colors = editorialSwitchColors(design),
                     )
                 }
             }
@@ -1200,12 +1249,16 @@ private fun StepReadingDataSection(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Всего прочитано",
-                                style = MaterialTheme.typography.bodySmall,
+                                style = if (design.isNoAi) {
+                                    EditorialMonoTextStyle.copy(fontSize = 11.sp)
+                                } else {
+                                    MaterialTheme.typography.bodySmall
+                                },
                                 color = design.mutedTextColor,
                             )
                             Text(
                                 text = "${fmtNum(totalChWords)} сл. · $uniqueChaps гл.",
-                                style = NumberTextStyle.copy(
+                                style = (if (design.isNoAi) EditorialMonoTextStyle else NumberTextStyle).copy(
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.Bold,
                                 ),
@@ -1214,7 +1267,7 @@ private fun StepReadingDataSection(
                         }
                         Text(
                             text = "${chapterRows.size} зап.",
-                            style = NumberTextStyle.copy(
+                            style = (if (design.isNoAi) EditorialMonoTextStyle else NumberTextStyle).copy(
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                             ),
@@ -1265,6 +1318,7 @@ private fun StepReadingDataSection(
                             onClick = onAddRange,
                             interactionSource = addRangeInteraction,
                             shape = smallShape,
+                            border = if (design.isNoAi) BorderStroke(1.dp, design.dividerColor) else ButtonDefaults.outlinedButtonBorder(enabled = true),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .springPressScale(
@@ -1325,6 +1379,7 @@ private fun StepReadingDataSection(
                             onClick = onAddSingleChapter,
                             interactionSource = addSingleInteraction,
                             shape = smallShape,
+                            border = if (design.isNoAi) BorderStroke(1.dp, design.dividerColor) else ButtonDefaults.outlinedButtonBorder(enabled = true),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .springPressScale(
@@ -1381,18 +1436,18 @@ private fun StepReadingDataSection(
                                 ) {
                                     Text(
                                         text = row.displayLabel(),
-                                        style = NumberTextStyle.copy(
+                                        style = (if (design.isNoAi) EditorialMonoTextStyle else NumberTextStyle).copy(
                                             fontSize = 14.sp,
-                                            fontWeight = FontWeight.Bold,
+                                            fontWeight = if (design.isNoAi) FontWeight.Medium else FontWeight.Bold,
                                         ),
                                         color = design.foregroundColor,
                                         modifier = Modifier.weight(1f),
                                     )
                                     Text(
                                         text = "${fmtNum(row.words)} сл.",
-                                        style = NumberTextStyle.copy(
+                                        style = (if (design.isNoAi) EditorialMonoTextStyle else NumberTextStyle).copy(
                                             fontSize = 13.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
+                                            fontWeight = if (design.isNoAi) FontWeight.Medium else FontWeight.SemiBold,
                                         ),
                                         color = design.tagColor(BookFormat.WEB),
                                     )
@@ -1407,9 +1462,9 @@ private fun StepReadingDataSection(
                                 }
                                 if (idx < chapterRows.lastIndex) {
                                     HorizontalDivider(
-                                        thickness = 0.7.dp,
+                                        thickness = if (design.isNoAi) 1.dp else 0.7.dp,
                                         color = design.dividerColor,
-                                        modifier = Modifier.padding(horizontal = 16.dp),
+                                        modifier = Modifier.padding(horizontal = if (design.isNoAi) 0.dp else 16.dp),
                                     )
                                 }
                             }
@@ -1448,22 +1503,25 @@ private fun StepReadingDataSection(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Онгоинг",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontWeight = if (design.isNoAi) FontWeight.Medium else FontWeight.SemiBold,
+                                ),
                                 color = design.foregroundColor,
                             )
                             Text(
                                 text = "Общее число глав неизвестно (показывается ? гл.)",
-                                style = MaterialTheme.typography.bodySmall,
+                                style = if (design.isNoAi) {
+                                    EditorialMonoTextStyle.copy(fontSize = 11.sp)
+                                } else {
+                                    MaterialTheme.typography.bodySmall
+                                },
                                 color = design.mutedTextColor,
                             )
                         }
                         Switch(
                             checked = isOngoing,
                             onCheckedChange = onOngoingChange,
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = design.accent,
-                            ),
+                            colors = editorialSwitchColors(design),
                         )
                     }
                     AnimatedVisibility(
@@ -1481,9 +1539,9 @@ private fun StepReadingDataSection(
                     ) {
                         Column {
                             HorizontalDivider(
-                                thickness = 0.7.dp,
+                                thickness = if (design.isNoAi) 1.dp else 0.7.dp,
                                 color = design.dividerColor,
-                                modifier = Modifier.padding(horizontal = 16.dp),
+                                modifier = Modifier.padding(horizontal = if (design.isNoAi) 0.dp else 16.dp),
                             )
                             Box(modifier = Modifier.padding(14.dp)) {
                                 AppNumberField(
@@ -1510,12 +1568,18 @@ private fun StepReadingDataSection(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Расчёт по томам",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontWeight = if (design.isNoAi) FontWeight.Medium else FontWeight.Bold,
+                                ),
                                 color = design.foregroundColor,
                             )
                             Text(
                                 text = "Указывайте слова для каждого тома — сумма считается сама",
-                                style = MaterialTheme.typography.bodySmall,
+                                style = if (design.isNoAi) {
+                                    EditorialMonoTextStyle.copy(fontSize = 11.sp)
+                                } else {
+                                    MaterialTheme.typography.bodySmall
+                                },
                                 color = design.mutedTextColor,
                             )
                         }
@@ -1523,10 +1587,7 @@ private fun StepReadingDataSection(
                             checked = useDetailedVolumes,
                             onCheckedChange = onToggleDetailedVolumes,
                             modifier = Modifier.testTag("switch_detailed_volumes"),
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = design.accent,
-                            ),
+                            colors = editorialSwitchColors(design),
                         )
                     }
                 }
@@ -1559,12 +1620,16 @@ private fun StepReadingDataSection(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = "Всего прочитано",
-                                        style = MaterialTheme.typography.bodySmall,
+                                        style = if (design.isNoAi) {
+                                            EditorialMonoTextStyle.copy(fontSize = 11.sp)
+                                        } else {
+                                            MaterialTheme.typography.bodySmall
+                                        },
                                         color = design.mutedTextColor,
                                     )
                                     Text(
                                         text = "${fmtNum(sumWords)} сл. · ${volumeRows.size} т.",
-                                        style = NumberTextStyle.copy(
+                                        style = (if (design.isNoAi) EditorialMonoTextStyle else NumberTextStyle).copy(
                                             fontSize = 16.sp,
                                             fontWeight = FontWeight.Bold,
                                         ),
@@ -1621,6 +1686,7 @@ private fun StepReadingDataSection(
                                 onClick = onAddVolumeRow,
                                 interactionSource = addVolumeInteraction,
                                 shape = smallShape,
+                                border = if (design.isNoAi) BorderStroke(1.dp, design.dividerColor) else ButtonDefaults.outlinedButtonBorder(enabled = true),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .springPressScale(
@@ -1702,22 +1768,25 @@ private fun StepReadingDataSection(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Онгоинг",
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontWeight = if (design.isNoAi) FontWeight.Medium else FontWeight.SemiBold,
+                                    ),
                                     color = design.foregroundColor,
                                 )
                                 Text(
                                     text = "Общее число томов неизвестно (показывается ? т.)",
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = if (design.isNoAi) {
+                                        EditorialMonoTextStyle.copy(fontSize = 11.sp)
+                                    } else {
+                                        MaterialTheme.typography.bodySmall
+                                    },
                                     color = design.mutedTextColor,
                                 )
                             }
                             Switch(
                                 checked = isOngoing,
                                 onCheckedChange = onOngoingChange,
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color.White,
-                                    checkedTrackColor = design.accent,
-                                ),
+                                colors = editorialSwitchColors(design),
                             )
                         }
                         AnimatedVisibility(
@@ -1735,9 +1804,9 @@ private fun StepReadingDataSection(
                         ) {
                             Column {
                                 HorizontalDivider(
-                                    thickness = 0.7.dp,
+                                    thickness = if (design.isNoAi) 1.dp else 0.7.dp,
                                     color = design.dividerColor,
-                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                    modifier = Modifier.padding(horizontal = if (design.isNoAi) 0.dp else 16.dp),
                                 )
                                 Box(modifier = Modifier.padding(14.dp)) {
                                     AppNumberField(
@@ -1757,6 +1826,23 @@ private fun StepReadingDataSection(
 }
 
 @Composable
+private fun editorialSwitchColors(design: com.example.ui.theme.AppDesignTokens) =
+    if (design.isNoAi) {
+        SwitchDefaults.colors(
+            checkedThumbColor = design.backgroundColor,
+            checkedTrackColor = design.accent,
+            uncheckedThumbColor = design.mutedTextColor,
+            uncheckedTrackColor = design.trackColor,
+            uncheckedBorderColor = design.dividerColor,
+        )
+    } else {
+        SwitchDefaults.colors(
+            checkedThumbColor = Color.White,
+            checkedTrackColor = design.accent,
+        )
+    }
+
+@Composable
 private fun AppTextField(
     value: String,
     onValueChange: (String) -> Unit,
@@ -1771,6 +1857,14 @@ private fun AppTextField(
         onValueChange = onValueChange,
         placeholder = { Text(placeholder, color = design.mutedTextColor.copy(alpha = 0.7f)) },
         singleLine = true,
+        textStyle = if (design.isNoAi) {
+            MaterialTheme.typography.bodyLarge.copy(
+                fontFamily = LiterataFontFamily,
+                fontSize = 16.sp,
+            )
+        } else {
+            MaterialTheme.typography.bodyLarge
+        },
         keyboardOptions = KeyboardOptions(capitalization = capitalization),
         shape = shape,
         colors = OutlinedTextFieldDefaults.colors(
@@ -1805,7 +1899,10 @@ private fun AppNumberField(
         },
         label = { Text(label) },
         singleLine = true,
-        textStyle = NumberTextStyle.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
+        textStyle = (if (design.isNoAi) EditorialMonoTextStyle else NumberTextStyle).copy(
+            fontSize = 15.sp,
+            fontWeight = if (design.isNoAi) FontWeight.Medium else FontWeight.SemiBold,
+        ),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         shape = shape,
         colors = OutlinedTextFieldDefaults.colors(
@@ -1842,7 +1939,10 @@ private fun AppDecimalField(
         },
         label = { Text(label) },
         singleLine = true,
-        textStyle = NumberTextStyle.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
+        textStyle = (if (design.isNoAi) EditorialMonoTextStyle else NumberTextStyle).copy(
+            fontSize = 15.sp,
+            fontWeight = if (design.isNoAi) FontWeight.Medium else FontWeight.SemiBold,
+        ),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         shape = shape,
         colors = OutlinedTextFieldDefaults.colors(

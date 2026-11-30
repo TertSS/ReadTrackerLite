@@ -136,6 +136,13 @@ fun AnalyticsScreen(
                 contentAlignment = Alignment.TopCenter,
                 modifier = Modifier.fillMaxSize(),
             ) {
+                if (design.isNoAi) {
+                    EditorialAnalyticsContent(
+                        metrics = metrics,
+                        settings = settings,
+                        onOpenBook = onOpenBook,
+                    )
+                } else {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -240,6 +247,7 @@ fun AnalyticsScreen(
                             )
                         }
                     }
+                }
                 }
             }
         }

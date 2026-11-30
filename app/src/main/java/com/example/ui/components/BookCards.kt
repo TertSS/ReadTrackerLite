@@ -89,6 +89,7 @@ fun BookCardCompact(
     singleLineTitle: Boolean = false,
     cardScale: Float = 1.0f,
     smoothPhysics: Boolean = true,
+    noAiUi: Boolean = false,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -164,7 +165,7 @@ fun BookCardCompact(
                 )
                 Spacer(modifier = Modifier.width((8f * cardScale).dp))
                 FormatBadge(
-                    label = book.format.badgeLabel,
+                    label = book.format.formatBadgeLabel(noAiUi),
                     color = tagColor,
                     scale = cardScale,
                 )
@@ -271,6 +272,7 @@ fun BookCardMinimal(
     singleLineTitle: Boolean = false,
     cardScale: Float = 1.0f,
     smoothPhysics: Boolean = true,
+    noAiUi: Boolean = false,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -372,7 +374,7 @@ fun BookCardMinimal(
                 )
                 Spacer(modifier = Modifier.width((8f * cardScale).dp))
                 FormatBadge(
-                    label = book.format.badgeLabel,
+                    label = book.format.formatBadgeLabel(noAiUi),
                     color = tagColor,
                     scale = cardScale,
                 )
@@ -419,6 +421,7 @@ fun BookCardNumbers(
     singleLineTitle: Boolean = false,
     cardScale: Float = 1.0f,
     smoothPhysics: Boolean = true,
+    noAiUi: Boolean = false,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -502,7 +505,7 @@ fun BookCardNumbers(
                     )
                 }
                 FormatBadge(
-                    label = book.format.badgeLabel,
+                    label = book.format.formatBadgeLabel(noAiUi),
                     color = tagColor,
                     scale = cardScale,
                     modifier = Modifier.align(Alignment.CenterVertically),

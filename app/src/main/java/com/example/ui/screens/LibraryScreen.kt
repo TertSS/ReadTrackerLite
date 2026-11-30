@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
@@ -62,11 +62,18 @@ import com.example.data.model.BookSummary
 import com.example.data.model.LibraryTab
 import com.example.data.settings.AppSettings
 import com.example.data.settings.CardStyle
+import com.example.data.settings.StatusDividerPosition
 import com.example.ui.components.AppHeaderBar
 import com.example.ui.components.BookCardCompact
 import com.example.ui.components.BookCardMinimal
 import com.example.ui.components.BookCardNumbers
 import com.example.ui.components.BoxedIconButton
+import com.example.ui.components.EditorialBookRowCompact
+import com.example.ui.components.EditorialBookRowMinimal
+import com.example.ui.components.EditorialBookRowNumbers
+import com.example.ui.components.EditorialHairlineDivider
+import com.example.ui.components.EditorialIconButton
+import com.example.ui.components.EditorialLibraryHeaderBar
 import com.example.ui.components.PhysicsVerticalOverscrollContainer
 import com.example.ui.components.UnderlineStatusTabs
 import com.example.ui.components.springPressScale
@@ -177,26 +184,48 @@ fun LibraryScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             Column {
-                AppHeaderBar(
-                    title = settings.effectiveLibraryTitle,
-                    centered = settings.centerAppBarTitle,
-                    isLibraryHeader = true,
-                    titleScale = settings.libraryTitleScale,
-                    actions = {
-                        BoxedIconButton(
-                            icon = Icons.Rounded.Insights,
-                            contentDescription = stringResource(R.string.cd_analytics),
-                            onClick = onOpenAnalytics,
-                            testTag = "analytics_button",
-                        )
-                        BoxedIconButton(
-                            icon = Icons.Rounded.Settings,
-                            contentDescription = stringResource(R.string.cd_settings),
-                            onClick = onOpenSettings,
-                            testTag = "settings_button",
-                        )
-                    },
-                )
+                if (design.isNoAi) {
+                    EditorialLibraryHeaderBar(
+                        title = settings.effectiveLibraryTitle,
+                        centered = settings.centerAppBarTitle,
+                        titleScale = settings.libraryTitleScale,
+                        actions = {
+                            EditorialIconButton(
+                                icon = Icons.Rounded.Insights,
+                                contentDescription = stringResource(R.string.cd_analytics),
+                                onClick = onOpenAnalytics,
+                                testTag = "analytics_button",
+                            )
+                            EditorialIconButton(
+                                icon = Icons.Rounded.Settings,
+                                contentDescription = stringResource(R.string.cd_settings),
+                                onClick = onOpenSettings,
+                                testTag = "settings_button",
+                            )
+                        },
+                    )
+                } else {
+                    AppHeaderBar(
+                        title = settings.effectiveLibraryTitle,
+                        centered = settings.centerAppBarTitle,
+                        isLibraryHeader = true,
+                        titleScale = settings.libraryTitleScale,
+                        actions = {
+                            BoxedIconButton(
+                                icon = Icons.Rounded.Insights,
+                                contentDescription = stringResource(R.string.cd_analytics),
+                                onClick = onOpenAnalytics,
+                                testTag = "analytics_button",
+                            )
+                            BoxedIconButton(
+                                icon = Icons.Rounded.Settings,
+                                contentDescription = stringResource(R.string.cd_settings),
+                                onClick = onOpenSettings,
+                                testTag = "settings_button",
+                            )
+                        },
+                    )
+                }
                 UnderlineStatusTabs(
                     selectedTab = selectedTab,
                     onSelectTab = onSelectTab,
@@ -214,10 +243,11 @@ fun LibraryScreen(
                 onClick = onAddBook,
                 interactionSource = fabInteractionSource,
                 containerColor = design.accent,
-                contentColor = Color.White,
-                shape = RoundedCornerShape(14.dp),
+                contentColor = if (design.isNoAi) design.backgroundColor else Color.White,
+                shape = RoundedCornerShape(if (design.isNoAi) 18.dp else 14.dp),
                 modifier = Modifier
                     .navigationBarsPadding()
+                    .then(if (design.isNoAi) Modifier.padding(end = 4.dp, bottom = 4.dp).size(60.dp) else Modifier)
                     .springPressScale(
                         interactionSource = fabInteractionSource,
                         enabled = settings.smoothPhysics,
@@ -228,6 +258,7 @@ fun LibraryScreen(
                 Icon(
                     imageVector = Icons.Rounded.Add,
                     contentDescription = stringResource(R.string.cd_add_title),
+                    modifier = if (design.isNoAi) Modifier.size(26.dp) else Modifier,
                 )
             }
         },
@@ -323,17 +354,20 @@ fun LibraryScreen(
                         ) {
                             LazyColumn(
                                 state = listState,
-                                contentPadding = PaddingValues(top = 6.dp, bottom = 96.dp),
+                                contentPadding = PaddingValues(
+                                    top = if (design.isNoAi) 0.dp else 6.dp,
+                                    bottom = 104.dp,
+                                ),
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .widthIn(max = 680.dp)
                                     .navigationBarsPadding(),
                             ) {
-                                items(
+                                itemsIndexed(
                                     items = pageBooks,
-                                    key = { it.id },
-                                    contentType = { settings.cardStyle },
-                                ) { book ->
+                                    key = { _, it -> it.id },
+                                    contentType = { _, _ -> settings.cardStyle to design.isNoAi },
+                                ) { idx, book ->
                                     val itemMod = if (settings.smoothPhysics && initialRenderDone) {
                                         Modifier.animateItem(
                                             fadeInSpec = spring(stiffness = 450f),
@@ -352,39 +386,88 @@ fun LibraryScreen(
                                     val onLongClickBook = remember(book) {
                                         { pendingDelete = book }
                                     }
-                                    when (settings.cardStyle) {
-                                        CardStyle.COMPACT -> BookCardCompact(
-                                            book = book,
-                                            showStatusLabel = settings.showStatusLabel,
-                                            showCardArrow = settings.showCardArrow,
-                                            singleLineTitle = settings.singleLineTitle,
-                                            cardScale = settings.cardScale,
-                                            smoothPhysics = settings.smoothPhysics,
-                                            onClick = onClickBook,
-                                            onLongClick = onLongClickBook,
-                                            modifier = itemMod,
-                                        )
-                                        CardStyle.MINIMAL -> BookCardMinimal(
-                                            book = book,
-                                            showStatusLabel = settings.showStatusLabel,
-                                            showCardArrow = settings.showCardArrow,
-                                            singleLineTitle = settings.singleLineTitle,
-                                            cardScale = settings.cardScale,
-                                            smoothPhysics = settings.smoothPhysics,
-                                            onClick = onClickBook,
-                                            onLongClick = onLongClickBook,
-                                            modifier = itemMod,
-                                        )
-                                        CardStyle.NUMBERS -> BookCardNumbers(
-                                            book = book,
-                                            showStatusLabel = settings.showStatusLabel,
-                                            showCardArrow = settings.showCardArrow,
-                                            singleLineTitle = settings.singleLineTitle,
-                                            cardScale = settings.cardScale,
-                                            smoothPhysics = settings.smoothPhysics,
-                                            onClick = onClickBook,
-                                            onLongClick = onLongClickBook,
-                                            modifier = itemMod,
+                                    if (design.isNoAi) {
+                                        Column(modifier = itemMod) {
+                                            if (idx > 0 || settings.statusDividerPosition == StatusDividerPosition.HIDDEN) {
+                                                EditorialHairlineDivider(
+                                                    modifier = Modifier.padding(horizontal = 20.dp),
+                                                )
+                                            }
+                                            when (settings.cardStyle) {
+                                                CardStyle.COMPACT -> EditorialBookRowCompact(
+                                                    book = book,
+                                                    showStatusLabel = settings.showStatusLabel,
+                                                    showCardArrow = settings.showCardArrow,
+                                                    singleLineTitle = settings.singleLineTitle,
+                                                    cardScale = settings.cardScale,
+                                                    smoothPhysics = settings.smoothPhysics,
+                                                    onClick = onClickBook,
+                                                    onLongClick = onLongClickBook,
+                                                )
+                                                CardStyle.MINIMAL -> EditorialBookRowMinimal(
+                                                    book = book,
+                                                    showStatusLabel = settings.showStatusLabel,
+                                                    showCardArrow = settings.showCardArrow,
+                                                    singleLineTitle = settings.singleLineTitle,
+                                                    cardScale = settings.cardScale,
+                                                    smoothPhysics = settings.smoothPhysics,
+                                                    onClick = onClickBook,
+                                                    onLongClick = onLongClickBook,
+                                                )
+                                                CardStyle.NUMBERS -> EditorialBookRowNumbers(
+                                                    book = book,
+                                                    showStatusLabel = settings.showStatusLabel,
+                                                    showCardArrow = settings.showCardArrow,
+                                                    singleLineTitle = settings.singleLineTitle,
+                                                    cardScale = settings.cardScale,
+                                                    smoothPhysics = settings.smoothPhysics,
+                                                    onClick = onClickBook,
+                                                    onLongClick = onLongClickBook,
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        when (settings.cardStyle) {
+                                            CardStyle.COMPACT -> BookCardCompact(
+                                                book = book,
+                                                showStatusLabel = settings.showStatusLabel,
+                                                showCardArrow = settings.showCardArrow,
+                                                singleLineTitle = settings.singleLineTitle,
+                                                cardScale = settings.cardScale,
+                                                smoothPhysics = settings.smoothPhysics,
+                                                onClick = onClickBook,
+                                                onLongClick = onLongClickBook,
+                                                modifier = itemMod,
+                                            )
+                                            CardStyle.MINIMAL -> BookCardMinimal(
+                                                book = book,
+                                                showStatusLabel = settings.showStatusLabel,
+                                                showCardArrow = settings.showCardArrow,
+                                                singleLineTitle = settings.singleLineTitle,
+                                                cardScale = settings.cardScale,
+                                                smoothPhysics = settings.smoothPhysics,
+                                                onClick = onClickBook,
+                                                onLongClick = onLongClickBook,
+                                                modifier = itemMod,
+                                            )
+                                            CardStyle.NUMBERS -> BookCardNumbers(
+                                                book = book,
+                                                showStatusLabel = settings.showStatusLabel,
+                                                showCardArrow = settings.showCardArrow,
+                                                singleLineTitle = settings.singleLineTitle,
+                                                cardScale = settings.cardScale,
+                                                smoothPhysics = settings.smoothPhysics,
+                                                onClick = onClickBook,
+                                                onLongClick = onLongClickBook,
+                                                modifier = itemMod,
+                                            )
+                                        }
+                                    }
+                                }
+                                if (design.isNoAi) {
+                                    item(key = "editorial_bottom_hairline") {
+                                        EditorialHairlineDivider(
+                                            modifier = Modifier.padding(horizontal = 20.dp),
                                         )
                                     }
                                 }

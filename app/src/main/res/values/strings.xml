@@ -7,5 +7,6 @@
     <string name="cd_close">Закрыть</string>
     <string name="cd_add_title">Добавить тайтл</string>
     <string name="cd_edit_title">Редактировать</string>
+    <string name="cd_delete">Удалить</string>
     <string name="cd_save">Сохранить</string>
 </resources>

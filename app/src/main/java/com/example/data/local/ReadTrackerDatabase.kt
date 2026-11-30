@@ -309,6 +309,9 @@ interface BookDao {
     @Query("DELETE FROM chapter_entries WHERE bookId = :bookId")
     suspend fun deleteChaptersByBookId(bookId: String)
 
+    @Query("UPDATE books SET status = :status, updatedAt = :updatedAt WHERE id = :bookId")
+    suspend fun updateBookStatus(bookId: String, status: String, updatedAt: Long)
+
     @Query("DELETE FROM books WHERE id = :bookId")
     suspend fun deleteBookById(bookId: String)
 

@@ -52,6 +52,17 @@ fun BoxedIconButton(
     testTag: String? = null,
 ) {
     val design = LocalAppDesign.current
+    if (design.isNoAi) {
+        EditorialIconButton(
+            icon = icon,
+            contentDescription = contentDescription,
+            onClick = onClick,
+            modifier = modifier,
+            tint = tint,
+            testTag = testTag,
+        )
+        return
+    }
     val smoothPhysics = LocalSmoothPhysics.current
     val shape = RoundedCornerShape(design.smallRadius + 2.dp)
     val iconColor = tint ?: design.accent
@@ -106,6 +117,16 @@ fun AppHeaderBar(
     actions: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val design = LocalAppDesign.current
+    if (design.isNoAi) {
+        EditorialScreenTopBar(
+            title = title,
+            centered = centered,
+            modifier = modifier,
+            leading = leading,
+            actions = actions,
+        )
+        return
+    }
     val effectiveScale = if (isLibraryHeader) titleScale else 1.0f
     val barHeight = (48f * (1f + ((effectiveScale - 1f).coerceAtLeast(0f) * 0.45f))).dp
     val baseTitleSize = if (isLibraryHeader) 24f else 20f
@@ -204,6 +225,10 @@ fun StyledCardContainer(
     content: @Composable () -> Unit,
 ) {
     val design = LocalAppDesign.current
+    if (design.isNoAi) {
+        EditorialHairlineCard(modifier = modifier, content = content)
+        return
+    }
     val shape = RoundedCornerShape(design.cardRadius)
     val base = modifier
         .fillMaxWidth()
@@ -226,6 +251,14 @@ fun SectionLabel(
     bottomPadding: Dp = 8.dp,
 ) {
     val design = LocalAppDesign.current
+    if (design.isNoAi) {
+        EditorialSectionLabel(
+            text = text,
+            modifier = modifier,
+            bottomPadding = bottomPadding,
+        )
+        return
+    }
     Text(
         text = text,
         style = MaterialTheme.typography.labelMedium.copy(
