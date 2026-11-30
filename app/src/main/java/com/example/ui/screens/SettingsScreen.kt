@@ -272,6 +272,18 @@ fun SettingsScreen(
                                 )
                                 SettingsDivider()
                                 SwitchRow(
+                                    title = "Обычный шрифт",
+                                    subtitle = if (settings.noAiStandardFont) {
+                                        "В оформлении no AI используется обычный стандартный шрифт"
+                                    } else {
+                                        "Использовать обычный шрифт вместо Literata"
+                                    },
+                                    checked = settings.noAiStandardFont,
+                                    onCheckedChange = viewModel::setNoAiStandardFont,
+                                    testTag = "switch_no_ai_standard_font",
+                                )
+                                SettingsDivider()
+                                SwitchRow(
                                     title = "Обычная полоса вместо сегментов",
                                     subtitle = if (settings.noAiSolidProgressBar) {
                                         "В оформлении no AI показывается сплошная полоса"

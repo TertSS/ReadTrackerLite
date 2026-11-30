@@ -29,6 +29,8 @@ data class AppDesignTokens(
     val isAmoled: Boolean,
     val isNoAi: Boolean = false,
     val useSolidProgressBar: Boolean = false,
+    val useStandardFont: Boolean = false,
+    val font: androidx.compose.ui.text.font.FontFamily = androidx.compose.ui.text.font.FontFamily.Default,
     val backgroundColor: Color,
     val cardColor: Color,
     val boxButtonColor: Color,
@@ -120,6 +122,7 @@ fun ReadTrackerTheme(
         settings.themeMode,
         settings.noAiMode,
         settings.noAiSolidProgressBar,
+        settings.noAiStandardFont,
         settings.accentColor,
         settings.plannedColor,
         settings.readingColor,
@@ -171,6 +174,8 @@ fun ReadTrackerTheme(
                 isAmoled = isAmoled,
                 isNoAi = true,
                 useSolidProgressBar = settings.noAiSolidProgressBar,
+                useStandardFont = settings.noAiStandardFont,
+                font = if (settings.noAiStandardFont) androidx.compose.ui.text.font.FontFamily.Default else LiterataFontFamily,
                 backgroundColor = bg,
                 cardColor = card,
                 boxButtonColor = boxFill,
@@ -301,7 +306,9 @@ fun ReadTrackerTheme(
         }
     }
 
-    val activeFontFamily = if (isNoAi) LiterataFontFamily else androidx.compose.ui.text.font.FontFamily.Default
+    val isStandardFont = !isNoAi || settings.noAiStandardFont
+    val activeFontFamily = if (isStandardFont) androidx.compose.ui.text.font.FontFamily.Default else LiterataFontFamily
+    val activeTypography = if (isNoAi && !settings.noAiStandardFont) EditorialTypography else AppTypography
 
     CompositionLocalProvider(
         LocalAppDesign provides designTokens,
@@ -309,7 +316,7 @@ fun ReadTrackerTheme(
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = if (isNoAi) EditorialTypography else AppTypography,
+            typography = activeTypography,
             shapes = shapes,
         ) {
             CompositionLocalProvider(

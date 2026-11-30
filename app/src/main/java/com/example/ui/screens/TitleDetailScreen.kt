@@ -599,7 +599,7 @@ private fun EditorialTitleDetailContent(
         Text(
             text = book.title,
             style = MaterialTheme.typography.headlineLarge.copy(
-                fontFamily = LiterataFontFamily,
+                fontFamily = design.font,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 33.sp,
                 lineHeight = 37.sp,
@@ -626,6 +626,7 @@ private fun EditorialTitleDetailContent(
             Text(
                 text = book.status.label.uppercase(),
                 style = EditorialMonoTextStyle.copy(
+                    fontFamily = design.font,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
                     letterSpacing = 0.7.sp,
@@ -639,6 +640,7 @@ private fun EditorialTitleDetailContent(
                     if (book.isOngoing) append(" · ОНГОИНГ")
                 },
                 style = EditorialMonoTextStyle.copy(
+                    fontFamily = design.font,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
                     letterSpacing = 0.7.sp,
@@ -735,6 +737,7 @@ private fun EditorialTitleDetailContent(
                 Text(
                     text = "${breakdownTiles.size} · $breakdownPerWord",
                     style = EditorialMonoTextStyle.copy(
+                        fontFamily = design.font,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Normal,
                     ),
@@ -786,7 +789,7 @@ private fun EditorialDetailRow(
         Text(
             text = label,
             style = MaterialTheme.typography.bodyLarge.copy(
-                fontFamily = LiterataFontFamily,
+                fontFamily = design.font,
                 fontWeight = FontWeight.Normal,
                 fontSize = 15.sp,
             ),
@@ -797,6 +800,7 @@ private fun EditorialDetailRow(
         Text(
             text = value,
             style = EditorialMonoTextStyle.copy(
+                fontFamily = design.font,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Medium,
             ),

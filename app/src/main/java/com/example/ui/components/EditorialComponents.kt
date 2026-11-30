@@ -127,7 +127,7 @@ fun EditorialLibraryHeaderBar(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.headlineLarge.copy(
-                        fontFamily = LiterataFontFamily,
+                        fontFamily = design.font,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = titleSize,
                         lineHeight = (22f * titleScale * 1.12f).sp,
@@ -155,7 +155,7 @@ fun EditorialLibraryHeaderBar(
                     Text(
                         text = title,
                         style = MaterialTheme.typography.headlineLarge.copy(
-                            fontFamily = LiterataFontFamily,
+                            fontFamily = design.font,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = titleSize,
                             lineHeight = (22f * titleScale * 1.12f).sp,
@@ -211,7 +211,7 @@ fun EditorialScreenTopBar(
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleLarge.copy(
-                            fontFamily = LiterataFontFamily,
+                            fontFamily = design.font,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 20.sp,
                         ),
@@ -248,7 +248,7 @@ fun EditorialScreenTopBar(
                         Text(
                             text = title,
                             style = MaterialTheme.typography.titleLarge.copy(
-                                fontFamily = LiterataFontFamily,
+                                fontFamily = design.font,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 20.sp,
                             ),
@@ -283,6 +283,7 @@ fun EditorialSectionLabel(
     Text(
         text = text.uppercase(),
         style = EditorialMonoTextStyle.copy(
+            fontFamily = design.font,
             fontWeight = FontWeight.Medium,
             fontSize = 11.sp,
             letterSpacing = 0.9.sp,

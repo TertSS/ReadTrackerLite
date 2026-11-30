@@ -402,6 +402,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsRepository.updateNoAiSolidProgressBar(enabled) }
     }
 
+    fun setNoAiStandardFont(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.updateNoAiStandardFont(enabled) }
+    }
+
     fun setCustomLibraryTitle(title: String) {
         viewModelScope.launch { settingsRepository.updateCustomLibraryTitle(title) }
     }

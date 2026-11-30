@@ -162,7 +162,7 @@ fun EditorialBookRowCompact(
                 Text(
                     text = book.title,
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = LiterataFontFamily,
+                        fontFamily = design.font,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = (17f * cardScale).sp,
                         lineHeight = (21.5f * cardScale).sp,
@@ -182,6 +182,7 @@ fun EditorialBookRowCompact(
                     Text(
                         text = book.status.label.uppercase(),
                         style = EditorialMonoTextStyle.copy(
+                            fontFamily = design.font,
                             fontSize = (11f * cardScale).sp,
                             fontWeight = FontWeight.Medium,
                             letterSpacing = 0.7.sp,
@@ -211,6 +212,7 @@ fun EditorialBookRowCompact(
             Text(
                 text = metaLine,
                 style = EditorialMonoTextStyle.copy(
+                    fontFamily = design.font,
                     fontSize = (12f * cardScale).sp,
                     fontWeight = FontWeight.Normal,
                 ),
@@ -283,7 +285,7 @@ fun EditorialBookRowMinimal(
                 Text(
                     text = book.title,
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = LiterataFontFamily,
+                        fontFamily = design.font,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = (16.5f * cardScale).sp,
                         lineHeight = (21f * cardScale).sp,
@@ -312,6 +314,7 @@ fun EditorialBookRowMinimal(
                         Text(
                             text = "${book.status.label.uppercase()} · $metaLine",
                             style = EditorialMonoTextStyle.copy(
+                                fontFamily = design.font,
                                 fontSize = (11.5f * cardScale).sp,
                                 fontWeight = FontWeight.Normal,
                             ),
@@ -323,6 +326,7 @@ fun EditorialBookRowMinimal(
                         Text(
                             text = metaLine,
                             style = EditorialMonoTextStyle.copy(
+                                fontFamily = design.font,
                                 fontSize = (11.5f * cardScale).sp,
                                 fontWeight = FontWeight.Normal,
                             ),
@@ -401,7 +405,7 @@ fun EditorialBookRowNumbers(
                     Text(
                         text = book.title,
                         style = MaterialTheme.typography.titleMedium.copy(
-                            fontFamily = LiterataFontFamily,
+                            fontFamily = design.font,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = (16f * cardScale).sp,
                             lineHeight = (20.5f * cardScale).sp,
@@ -437,6 +441,7 @@ fun EditorialBookRowNumbers(
                         Text(
                             text = tagLine,
                             style = EditorialMonoTextStyle.copy(
+                                fontFamily = design.font,
                                 fontSize = (10.5f * cardScale).sp,
                                 fontWeight = FontWeight.Medium,
                                 letterSpacing = 0.6.sp,
@@ -455,6 +460,7 @@ fun EditorialBookRowNumbers(
                     Text(
                         text = book.formattedWords,
                         style = EditorialLiterataNumberStyle.copy(
+                            fontFamily = design.font,
                             fontSize = (18f * cardScale).sp,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = (-0.3).sp,
@@ -466,6 +472,7 @@ fun EditorialBookRowNumbers(
                     Text(
                         text = secondaryStat,
                         style = EditorialMonoTextStyle.copy(
+                            fontFamily = design.font,
                             fontSize = (11f * cardScale).sp,
                             fontWeight = FontWeight.Normal,
                         ),
