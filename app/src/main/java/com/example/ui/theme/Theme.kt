@@ -306,13 +306,16 @@ fun ReadTrackerTheme(
     CompositionLocalProvider(
         LocalAppDesign provides designTokens,
         LocalSmoothPhysics provides settings.smoothPhysics,
-        androidx.compose.material3.LocalTextStyle provides androidx.compose.ui.text.TextStyle(fontFamily = activeFontFamily),
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = if (isNoAi) EditorialTypography else AppTypography,
             shapes = shapes,
-            content = content,
-        )
+        ) {
+            CompositionLocalProvider(
+                androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.copy(fontFamily = activeFontFamily),
+                content = content,
+            )
+        }
     }
 }

@@ -10,10 +10,10 @@ import com.example.R
 
 val LiterataFontFamily = FontFamily(
     Font(R.font.literata, FontWeight.Normal),
-    Font(R.font.literata, FontWeight.Medium),
-    Font(R.font.literata, FontWeight.SemiBold),
-    Font(R.font.literata, FontWeight.Bold),
-    Font(R.font.literata, FontWeight.ExtraBold),
+    Font(R.font.literata_medium, FontWeight.Medium),
+    Font(R.font.literata_semibold, FontWeight.SemiBold),
+    Font(R.font.literata_bold, FontWeight.Bold),
+    Font(R.font.literata_bold, FontWeight.ExtraBold),
 )
 
 val IbmPlexMonoFontFamily = FontFamily(
@@ -102,6 +102,24 @@ val NumberTextStyle = TextStyle(
 )
 
 val EditorialTypography = Typography(
+    displayLarge = TextStyle(
+        fontFamily = LiterataFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 57.sp,
+        lineHeight = 64.sp,
+    ),
+    displayMedium = TextStyle(
+        fontFamily = LiterataFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 45.sp,
+        lineHeight = 52.sp,
+    ),
+    displaySmall = TextStyle(
+        fontFamily = LiterataFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 36.sp,
+        lineHeight = 44.sp,
+    ),
     headlineLarge = TextStyle(
         fontFamily = LiterataFontFamily,
         fontWeight = FontWeight.SemiBold,
@@ -115,6 +133,12 @@ val EditorialTypography = Typography(
         fontSize = 24.sp,
         lineHeight = 29.sp,
         letterSpacing = (-0.25).sp,
+    ),
+    headlineSmall = TextStyle(
+        fontFamily = LiterataFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 20.sp,
+        lineHeight = 26.sp,
     ),
     titleLarge = TextStyle(
         fontFamily = LiterataFontFamily,
