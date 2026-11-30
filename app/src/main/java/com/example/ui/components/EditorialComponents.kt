@@ -74,7 +74,7 @@ fun EditorialIconButton(
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(40.dp)
+                .size(36.dp)
                 .springPressScale(
                     interactionSource = interactionSource,
                     enabled = smoothPhysics,
@@ -121,7 +121,7 @@ fun EditorialLibraryHeaderBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(start = 20.dp, end = 12.dp, top = 4.dp, bottom = 0.dp),
+                .padding(start = 20.dp, end = 7.dp, top = 4.dp, bottom = 0.dp),
         ) {
             if (centered) {
                 Text(
@@ -139,11 +139,11 @@ fun EditorialLibraryHeaderBar(
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .align(Alignment.Center)
-                        .padding(horizontal = 80.dp),
+                        .padding(horizontal = 88.dp),
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(0.dp),
+                    horizontalArrangement = Arrangement.spacedBy((-12).dp),
                     modifier = Modifier.align(Alignment.CenterEnd),
                     content = actions,
                 )
@@ -169,7 +169,7 @@ fun EditorialLibraryHeaderBar(
                     Spacer(modifier = Modifier.width(8.dp))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(0.dp),
+                        horizontalArrangement = Arrangement.spacedBy((-12).dp),
                         content = actions,
                     )
                 }
@@ -199,7 +199,7 @@ fun EditorialScreenTopBar(
                 .fillMaxWidth()
                 .statusBarsPadding()
                 .height(52.dp)
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = 7.dp),
         ) {
             if (centered) {
                 if (leading != null) {
@@ -227,6 +227,7 @@ fun EditorialScreenTopBar(
                 if (actions != null) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy((-12).dp),
                         modifier = Modifier.align(Alignment.CenterEnd),
                         content = actions,
                     )
@@ -262,6 +263,7 @@ fun EditorialScreenTopBar(
                     if (actions != null) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy((-12).dp),
                             content = actions,
                         )
                     }
