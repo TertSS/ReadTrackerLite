@@ -425,7 +425,7 @@ private fun EditorialGoalsSection(
                 Text(
                     text = "Цели не заданы — укажите ориентиры в настройках",
                     style = MaterialTheme.typography.bodySmall.copy(
-                        fontFamily = LiterataFontFamily,
+                                fontFamily = LiterataFontFamily,
                         fontSize = 14.sp,
                     ),
                     color = design.mutedTextColor,
@@ -461,7 +461,7 @@ private fun EditorialGoalsSection(
                         Text(
                             text = goal.label,
                             style = MaterialTheme.typography.bodyMedium.copy(
-                                fontFamily = LiterataFontFamily,
+                                        fontFamily = LiterataFontFamily,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Normal,
                             ),

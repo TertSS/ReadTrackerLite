@@ -1857,14 +1857,10 @@ private fun AppTextField(
         onValueChange = onValueChange,
         placeholder = { Text(placeholder, color = design.mutedTextColor.copy(alpha = 0.7f)) },
         singleLine = true,
-        textStyle = if (design.isNoAi) {
-            MaterialTheme.typography.bodyLarge.copy(
-                fontFamily = LiterataFontFamily,
-                fontSize = 16.sp,
-            )
-        } else {
-            MaterialTheme.typography.bodyLarge
-        },
+        textStyle = MaterialTheme.typography.bodyLarge.copy(
+            fontFamily = LiterataFontFamily,
+            fontSize = 16.sp,
+        ),
         keyboardOptions = KeyboardOptions(capitalization = capitalization),
         shape = shape,
         colors = OutlinedTextFieldDefaults.colors(
