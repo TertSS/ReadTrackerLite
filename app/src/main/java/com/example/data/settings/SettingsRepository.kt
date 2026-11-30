@@ -168,6 +168,7 @@ data class AppSettings(
     val centerAppBarTitle: Boolean = false,
     val smoothPhysics: Boolean = true,
     val noAiMode: Boolean = false,
+    val noAiSolidProgressBar: Boolean = false,
     val customLibraryTitle: String = "",
     val analyticsSections: List<AnalyticsSectionId> = AnalyticsSectionId.defaultOrder,
     val formatCompactHideIcons: Boolean = false,
@@ -265,6 +266,7 @@ class SettingsRepository(private val context: Context) {
         val CENTER_APPBAR_TITLE = booleanPreferencesKey("center_appbar_title")
         val SMOOTH_PHYSICS = booleanPreferencesKey("smooth_physics")
         val NO_AI_MODE = booleanPreferencesKey("no_ai_mode")
+        val NO_AI_SOLID_PROGRESS_BAR = booleanPreferencesKey("no_ai_solid_progress_bar")
         val CUSTOM_LIBRARY_TITLE = stringPreferencesKey("custom_library_title")
         val ANALYTICS_SECTIONS = stringPreferencesKey("analytics_sections")
         val FMT_HIDE_ICONS = booleanPreferencesKey("fmt_hide_icons")
@@ -363,6 +365,7 @@ class SettingsRepository(private val context: Context) {
             centerAppBarTitle = prefs[Keys.CENTER_APPBAR_TITLE] ?: false,
             smoothPhysics = prefs[Keys.SMOOTH_PHYSICS] ?: true,
             noAiMode = prefs[Keys.NO_AI_MODE] ?: false,
+            noAiSolidProgressBar = prefs[Keys.NO_AI_SOLID_PROGRESS_BAR] ?: false,
             customLibraryTitle = prefs[Keys.CUSTOM_LIBRARY_TITLE] ?: "",
             analyticsSections = parsedSections,
             formatCompactHideIcons = prefs[Keys.FMT_HIDE_ICONS] ?: false,
@@ -466,6 +469,10 @@ class SettingsRepository(private val context: Context) {
     suspend fun updateNoAiMode(enabled: Boolean) {
         cacheVisualPrefs(getCachedThemeMode(), enabled)
         context.settingsDataStore.edit { it[Keys.NO_AI_MODE] = enabled }
+    }
+
+    suspend fun updateNoAiSolidProgressBar(enabled: Boolean) {
+        context.settingsDataStore.edit { it[Keys.NO_AI_SOLID_PROGRESS_BAR] = enabled }
     }
 
     suspend fun updateCustomLibraryTitle(title: String) {
@@ -574,6 +581,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.CENTER_APPBAR_TITLE] = settings.centerAppBarTitle
             prefs[Keys.SMOOTH_PHYSICS] = settings.smoothPhysics
             prefs[Keys.NO_AI_MODE] = settings.noAiMode
+            prefs[Keys.NO_AI_SOLID_PROGRESS_BAR] = settings.noAiSolidProgressBar
             prefs[Keys.CUSTOM_LIBRARY_TITLE] = settings.customLibraryTitle.trim()
 
             val arr = JSONArray()

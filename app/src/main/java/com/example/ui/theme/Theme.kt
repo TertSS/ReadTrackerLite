@@ -28,6 +28,7 @@ data class AppDesignTokens(
     val isDark: Boolean,
     val isAmoled: Boolean,
     val isNoAi: Boolean = false,
+    val useSolidProgressBar: Boolean = false,
     val backgroundColor: Color,
     val cardColor: Color,
     val boxButtonColor: Color,
@@ -118,6 +119,7 @@ fun ReadTrackerTheme(
     val designTokens = remember(
         settings.themeMode,
         settings.noAiMode,
+        settings.noAiSolidProgressBar,
         settings.accentColor,
         settings.plannedColor,
         settings.readingColor,
@@ -168,6 +170,7 @@ fun ReadTrackerTheme(
                 isDark = isDark,
                 isAmoled = isAmoled,
                 isNoAi = true,
+                useSolidProgressBar = settings.noAiSolidProgressBar,
                 backgroundColor = bg,
                 cardColor = card,
                 boxButtonColor = boxFill,

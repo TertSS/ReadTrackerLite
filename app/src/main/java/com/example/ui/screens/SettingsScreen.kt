@@ -258,17 +258,31 @@ fun SettingsScreen(
                     Column {
                         SectionLabel("Интерфейс")
                         StyledCardContainer {
-                            SwitchRow(
-                                title = "no AI",
-                                subtitle = if (settings.noAiMode) {
-                                    "Книжно-журнальный интерфейс включён"
-                                } else {
-                                    "Переключить весь интерфейс в книжно-журнальный стиль"
-                                },
-                                checked = settings.noAiMode,
-                                onCheckedChange = viewModel::setNoAiMode,
-                                testTag = "switch_no_ai_mode",
-                            )
+                            Column {
+                                SwitchRow(
+                                    title = "no AI",
+                                    subtitle = if (settings.noAiMode) {
+                                        "Книжно-журнальный интерфейс включён"
+                                    } else {
+                                        "Переключить весь интерфейс в книжно-журнальный стиль"
+                                    },
+                                    checked = settings.noAiMode,
+                                    onCheckedChange = viewModel::setNoAiMode,
+                                    testTag = "switch_no_ai_mode",
+                                )
+                                SettingsDivider()
+                                SwitchRow(
+                                    title = "Обычная полоса вместо сегментов",
+                                    subtitle = if (settings.noAiSolidProgressBar) {
+                                        "В оформлении no AI показывается сплошная полоса"
+                                    } else {
+                                        "Для оформления no AI: заменить сегменты на обычную полосу"
+                                    },
+                                    checked = settings.noAiSolidProgressBar,
+                                    onCheckedChange = viewModel::setNoAiSolidProgressBar,
+                                    testTag = "switch_no_ai_solid_bar",
+                                )
+                            }
                         }
                     }
                 }
@@ -1222,6 +1236,7 @@ private fun CardStyleOptionTile(
                 lineColor = lineColor,
                 isEditorial = design.isNoAi,
                 hairlineColor = design.dividerColor,
+                solidProgressBar = design.useSolidProgressBar,
             )
         }
 
@@ -1265,6 +1280,7 @@ private fun CardStyleMiniPreview(
     lineColor: Color,
     isEditorial: Boolean = false,
     hairlineColor: Color = lineColor,
+    solidProgressBar: Boolean = false,
 ) {
     if (isEditorial) {
         when (style) {
@@ -1284,17 +1300,33 @@ private fun CardStyleMiniPreview(
                             Box(modifier = Modifier.width(8.dp).height(3.5.dp).background(accentColor))
                         }
                         Box(modifier = Modifier.width(20.dp).height(2.5.dp).background(lineColor.copy(alpha = 0.65f)))
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(1.5.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            repeat(5) { idx ->
+                        if (solidProgressBar) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(2.5.dp)
+                                    .background(hairlineColor),
+                            ) {
                                 Box(
                                     modifier = Modifier
-                                        .weight(1f)
-                                        .height(2.5.dp)
-                                        .background(if (idx < 3) accentColor else hairlineColor),
+                                        .fillMaxWidth(0.6f)
+                                        .fillMaxHeight()
+                                        .background(accentColor),
                                 )
+                            }
+                        } else {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(1.5.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                repeat(5) { idx ->
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(2.5.dp)
+                                            .background(if (idx < 3) accentColor else hairlineColor),
+                                    )
+                                }
                             }
                         }
                     }

@@ -402,16 +402,19 @@ class AnalyticsAndSettingsUiTest {
         val legacyJson = """{"version": 2, "themeMode": 1}"""
         val legacyParsed = BackupSerializer.parseSettingsJson(legacyJson, AppSettings())
         assertFalse(legacyParsed.noAiMode)
+        assertFalse(legacyParsed.noAiSolidProgressBar)
         assertEquals(TitleDividerMode.ALL, legacyParsed.titleDividerMode)
 
         val enabledSettings = AppSettings(
             noAiMode = true,
+            noAiSolidProgressBar = true,
             cardStyle = CardStyle.NUMBERS,
             titleDividerMode = TitleDividerMode.WITHOUT_TOP,
         )
         val exported = BackupSerializer.exportSettingsJson(enabledSettings)
         val reparsed = BackupSerializer.parseSettingsJson(exported, AppSettings())
         assertTrue(reparsed.noAiMode)
+        assertTrue(reparsed.noAiSolidProgressBar)
         assertEquals(CardStyle.NUMBERS, reparsed.cardStyle)
         assertEquals(TitleDividerMode.WITHOUT_TOP, reparsed.titleDividerMode)
     }

@@ -398,6 +398,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsRepository.updateNoAiMode(enabled) }
     }
 
+    fun setNoAiSolidProgressBar(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.updateNoAiSolidProgressBar(enabled) }
+    }
+
     fun setCustomLibraryTitle(title: String) {
         viewModelScope.launch { settingsRepository.updateCustomLibraryTitle(title) }
     }

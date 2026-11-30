@@ -335,8 +335,20 @@ fun EditorialSegmentedBar(
     gap: Dp = 2.dp,
     maxVisualSegments: Int = 26,
 ) {
+    val design = LocalAppDesign.current
     val safeTotal = total.coerceAtLeast(1)
     val safeFilled = filled.coerceIn(0, safeTotal)
+
+    if (design.useSolidProgressBar) {
+        EditorialProportionalBar(
+            ratio = safeFilled.toFloat() / safeTotal.toFloat(),
+            fillColor = fillColor,
+            trackColor = trackColor,
+            modifier = modifier,
+            height = height,
+        )
+        return
+    }
 
     val (visualTotal, visualFilled) = remember(safeTotal, safeFilled, maxVisualSegments) {
         if (safeTotal <= maxVisualSegments) {
