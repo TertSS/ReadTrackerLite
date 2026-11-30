@@ -100,6 +100,7 @@ import com.example.data.settings.GoalKey
 import com.example.data.settings.StatsMode
 import com.example.data.settings.StatusDividerPosition
 import com.example.data.settings.ThemeMode
+import com.example.data.settings.TitleDividerMode
 import com.example.data.settings.WordsCardStyle
 import com.example.ui.MainViewModel
 import com.example.ui.components.AppHeaderBar
@@ -409,7 +410,17 @@ fun SettingsScreen(
                                         onClick = { viewModel.setStatusDividerPosition(pos) },
                                         testTag = "status_divider_${pos.name.lowercase()}",
                                     )
-                                    if (idx < StatusDividerPosition.entries.lastIndex) {
+                                    SettingsDivider()
+                                }
+                                TitleDividerMode.entries.forEachIndexed { idx, mode ->
+                                    RadioOptionRow(
+                                        title = "Разделители тайтлов: ${mode.label}",
+                                        subtitle = mode.subtitle,
+                                        selected = settings.titleDividerMode == mode,
+                                        onClick = { viewModel.setTitleDividerMode(mode) },
+                                        testTag = "title_divider_${mode.name.lowercase()}",
+                                    )
+                                    if (idx < TitleDividerMode.entries.lastIndex) {
                                         SettingsDivider()
                                     }
                                 }

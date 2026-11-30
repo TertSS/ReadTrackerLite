@@ -21,6 +21,7 @@ import com.example.data.settings.SettingsRepository
 import com.example.data.settings.StatsMode
 import com.example.data.settings.StatusDividerPosition
 import com.example.data.settings.ThemeMode
+import com.example.data.settings.TitleDividerMode
 import com.example.data.settings.WordsCardStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -379,6 +380,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setStatusDividerPosition(position: StatusDividerPosition) {
         viewModelScope.launch { settingsRepository.updateStatusDividerPosition(position) }
+    }
+
+    fun setTitleDividerMode(mode: TitleDividerMode) {
+        viewModelScope.launch { settingsRepository.updateTitleDividerMode(mode) }
     }
 
     fun setCenterAppBarTitle(center: Boolean) {

@@ -68,6 +68,17 @@ enum class StatusDividerPosition(val label: String, val subtitle: String) {
     }
 }
 
+enum class TitleDividerMode(val label: String, val subtitle: String) {
+    ALL("Все", "Линия сверху, между тайтлами и снизу"),
+    WITHOUT_TOP("Без верхнего", "Только верхний тайтл без линии сверху"),
+    NONE("Без разделителей", "Убрать все разделители между тайтлами");
+
+    companion object {
+        fun fromName(name: String?): TitleDividerMode =
+            entries.firstOrNull { it.name == name } ?: ALL
+    }
+}
+
 enum class WordsCardStyle(val label: String, val subtitle: String) {
     ORIGINAL("Крупные карточки", "Отдельные карточки для сводки, форматов и целей"),
     INLINE("Компактный список", "Плотные единые блоки по всей аналитике");
@@ -153,6 +164,7 @@ data class AppSettings(
     val cardScale: Float = 1.0f,
     val libraryTitleScale: Float = 1.0f,
     val statusDividerPosition: StatusDividerPosition = StatusDividerPosition.BOTTOM,
+    val titleDividerMode: TitleDividerMode = TitleDividerMode.ALL,
     val centerAppBarTitle: Boolean = false,
     val smoothPhysics: Boolean = true,
     val noAiMode: Boolean = false,
@@ -249,6 +261,7 @@ class SettingsRepository(private val context: Context) {
         val CARD_SCALE = floatPreferencesKey("card_scale")
         val LIBRARY_TITLE_SCALE = floatPreferencesKey("library_title_scale")
         val STATUS_DIVIDER_POSITION = stringPreferencesKey("status_divider_position")
+        val TITLE_DIVIDER_MODE = stringPreferencesKey("title_divider_mode")
         val CENTER_APPBAR_TITLE = booleanPreferencesKey("center_appbar_title")
         val SMOOTH_PHYSICS = booleanPreferencesKey("smooth_physics")
         val NO_AI_MODE = booleanPreferencesKey("no_ai_mode")
@@ -346,6 +359,7 @@ class SettingsRepository(private val context: Context) {
             cardScale = AppSettings.clampCardScale(prefs[Keys.CARD_SCALE] ?: 1.0f),
             libraryTitleScale = AppSettings.clampLibraryTitleScale(prefs[Keys.LIBRARY_TITLE_SCALE] ?: 1.0f),
             statusDividerPosition = StatusDividerPosition.fromName(prefs[Keys.STATUS_DIVIDER_POSITION]),
+            titleDividerMode = TitleDividerMode.fromName(prefs[Keys.TITLE_DIVIDER_MODE]),
             centerAppBarTitle = prefs[Keys.CENTER_APPBAR_TITLE] ?: false,
             smoothPhysics = prefs[Keys.SMOOTH_PHYSICS] ?: true,
             noAiMode = prefs[Keys.NO_AI_MODE] ?: false,
@@ -435,6 +449,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun updateStatusDividerPosition(position: StatusDividerPosition) {
         context.settingsDataStore.edit { it[Keys.STATUS_DIVIDER_POSITION] = position.name }
+    }
+
+    suspend fun updateTitleDividerMode(mode: TitleDividerMode) {
+        context.settingsDataStore.edit { it[Keys.TITLE_DIVIDER_MODE] = mode.name }
     }
 
     suspend fun updateCenterAppBarTitle(center: Boolean) {
@@ -552,6 +570,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.CARD_SCALE] = AppSettings.clampCardScale(settings.cardScale)
             prefs[Keys.LIBRARY_TITLE_SCALE] = AppSettings.clampLibraryTitleScale(settings.libraryTitleScale)
             prefs[Keys.STATUS_DIVIDER_POSITION] = settings.statusDividerPosition.name
+            prefs[Keys.TITLE_DIVIDER_MODE] = settings.titleDividerMode.name
             prefs[Keys.CENTER_APPBAR_TITLE] = settings.centerAppBarTitle
             prefs[Keys.SMOOTH_PHYSICS] = settings.smoothPhysics
             prefs[Keys.NO_AI_MODE] = settings.noAiMode

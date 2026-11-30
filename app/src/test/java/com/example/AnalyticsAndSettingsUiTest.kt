@@ -27,6 +27,7 @@ import com.example.data.settings.CardStyle
 import com.example.data.settings.GoalKey
 import com.example.data.settings.StatsMode
 import com.example.data.settings.ThemeMode
+import com.example.data.settings.TitleDividerMode
 import com.example.data.settings.WordsCardStyle
 import com.example.ui.AnalyticsMetrics
 import com.example.ui.computeAnalyticsMetrics
@@ -401,12 +402,18 @@ class AnalyticsAndSettingsUiTest {
         val legacyJson = """{"version": 2, "themeMode": 1}"""
         val legacyParsed = BackupSerializer.parseSettingsJson(legacyJson, AppSettings())
         assertFalse(legacyParsed.noAiMode)
+        assertEquals(TitleDividerMode.ALL, legacyParsed.titleDividerMode)
 
-        val enabledSettings = AppSettings(noAiMode = true, cardStyle = CardStyle.NUMBERS)
+        val enabledSettings = AppSettings(
+            noAiMode = true,
+            cardStyle = CardStyle.NUMBERS,
+            titleDividerMode = TitleDividerMode.WITHOUT_TOP,
+        )
         val exported = BackupSerializer.exportSettingsJson(enabledSettings)
         val reparsed = BackupSerializer.parseSettingsJson(exported, AppSettings())
         assertTrue(reparsed.noAiMode)
         assertEquals(CardStyle.NUMBERS, reparsed.cardStyle)
+        assertEquals(TitleDividerMode.WITHOUT_TOP, reparsed.titleDividerMode)
     }
 
     @Test

@@ -63,6 +63,7 @@ import com.example.data.model.LibraryTab
 import com.example.data.settings.AppSettings
 import com.example.data.settings.CardStyle
 import com.example.data.settings.StatusDividerPosition
+import com.example.data.settings.TitleDividerMode
 import com.example.ui.components.AppHeaderBar
 import com.example.ui.components.BookCardCompact
 import com.example.ui.components.BookCardMinimal
@@ -226,10 +227,17 @@ fun LibraryScreen(
                         },
                     )
                 }
+                val effectiveStatusDivider = if (
+                    design.isNoAi && settings.titleDividerMode != TitleDividerMode.ALL
+                ) {
+                    StatusDividerPosition.HIDDEN
+                } else {
+                    settings.statusDividerPosition
+                }
                 UnderlineStatusTabs(
                     selectedTab = selectedTab,
                     onSelectTab = onSelectTab,
-                    dividerPosition = settings.statusDividerPosition,
+                    dividerPosition = effectiveStatusDivider,
                     smoothPhysics = settings.smoothPhysics,
                     pagerPositionProvider = {
                         pagerState.currentPage + pagerState.currentPageOffsetFraction
@@ -387,8 +395,13 @@ fun LibraryScreen(
                                         { pendingDelete = book }
                                     }
                                     if (design.isNoAi) {
+                                        val showRowTopDivider = when (settings.titleDividerMode) {
+                                            TitleDividerMode.ALL -> idx > 0 || settings.statusDividerPosition == StatusDividerPosition.HIDDEN
+                                            TitleDividerMode.WITHOUT_TOP -> idx > 0
+                                            TitleDividerMode.NONE -> false
+                                        }
                                         Column(modifier = itemMod) {
-                                            if (idx > 0 || settings.statusDividerPosition == StatusDividerPosition.HIDDEN) {
+                                            if (showRowTopDivider) {
                                                 EditorialHairlineDivider(
                                                     modifier = Modifier.padding(horizontal = 20.dp),
                                                 )
@@ -464,7 +477,7 @@ fun LibraryScreen(
                                         }
                                     }
                                 }
-                                if (design.isNoAi) {
+                                if (design.isNoAi && settings.titleDividerMode != TitleDividerMode.NONE) {
                                     item(key = "editorial_bottom_hairline") {
                                         EditorialHairlineDivider(
                                             modifier = Modifier.padding(horizontal = 20.dp),

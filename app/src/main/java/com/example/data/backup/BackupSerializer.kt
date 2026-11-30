@@ -13,6 +13,7 @@ import com.example.data.settings.GoalKey
 import com.example.data.settings.StatsMode
 import com.example.data.settings.StatusDividerPosition
 import com.example.data.settings.ThemeMode
+import com.example.data.settings.TitleDividerMode
 import com.example.data.settings.WordsCardStyle
 import org.json.JSONArray
 import org.json.JSONObject
@@ -192,6 +193,7 @@ object BackupSerializer {
         root.put("cardScale", s.cardScale.toDouble())
         root.put("libraryTitleScale", s.libraryTitleScale.toDouble())
         root.put("statusDividerPosition", s.statusDividerPosition.name)
+        root.put("titleDividerMode", s.titleDividerMode.name)
         root.put("centerAppBarTitle", s.centerAppBarTitle)
         root.put("smoothPhysics", s.smoothPhysics)
         root.put("noAiMode", s.noAiMode)
@@ -325,6 +327,12 @@ object BackupSerializer {
             current.statusDividerPosition
         }
 
+        val titleDividerMode = if (obj.has("titleDividerMode")) {
+            TitleDividerMode.fromName(obj.optString("titleDividerMode"))
+        } else {
+            current.titleDividerMode
+        }
+
         return AppSettings(
             themeMode = themeMode,
             statsMode = statsMode,
@@ -336,6 +344,7 @@ object BackupSerializer {
             cardScale = cardScale,
             libraryTitleScale = libraryTitleScale,
             statusDividerPosition = statusDividerPosition,
+            titleDividerMode = titleDividerMode,
             centerAppBarTitle = obj.optBoolean("centerAppBarTitle", current.centerAppBarTitle),
             smoothPhysics = obj.optBoolean("smoothPhysics", current.smoothPhysics),
             noAiMode = obj.optBoolean("noAiMode", current.noAiMode),
