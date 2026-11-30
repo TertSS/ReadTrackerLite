@@ -301,9 +301,12 @@ fun ReadTrackerTheme(
         }
     }
 
+    val activeFontFamily = if (isNoAi) LiterataFontFamily else androidx.compose.ui.text.font.FontFamily.Default
+
     CompositionLocalProvider(
         LocalAppDesign provides designTokens,
         LocalSmoothPhysics provides settings.smoothPhysics,
+        androidx.compose.material3.LocalTextStyle provides androidx.compose.ui.text.TextStyle(fontFamily = activeFontFamily),
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
