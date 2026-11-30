@@ -213,31 +213,37 @@ private fun EditorialHeroWordsBlock(
             overflow = TextOverflow.Ellipsis,
         )
 
-        if (wordsTarget != null) {
-            val pct = ((metrics.totalWords.toFloat() * 100f) / wordsTarget.toFloat()).roundToInt()
+        if (breakdownHint.isNotEmpty()) {
             Spacer(modifier = Modifier.height(6.dp))
             Text(
+                text = breakdownHint,
+                style = EditorialMonoTextStyle.copy(
+                    fontSize = 11.5.sp,
+                    lineHeight = 16.sp,
+                ),
+                color = design.mutedTextColor,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        if (wordsTarget != null) {
+            val pct = ((metrics.totalWords.toFloat() * 100f) / wordsTarget.toFloat()).roundToInt()
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
                 text = "$pct% от цели ${fmtNum(wordsTarget)}",
-                style = EditorialMonoTextStyle.copy(fontSize = 12.sp),
+                style = EditorialMonoTextStyle.copy(
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                ),
                 color = design.mutedTextColor,
             )
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             EditorialProportionalBar(
                 ratio = animatedRatio,
                 fillColor = design.accent,
                 trackColor = design.trackColor,
                 height = 4.dp,
-            )
-        }
-
-        if (breakdownHint.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = breakdownHint,
-                style = EditorialMonoTextStyle.copy(fontSize = 11.5.sp),
-                color = design.mutedTextColor,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
             )
         }
     }
