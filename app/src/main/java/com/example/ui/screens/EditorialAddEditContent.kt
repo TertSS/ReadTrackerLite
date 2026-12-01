@@ -206,6 +206,7 @@ internal fun EditorialAddEditBottomBar(
 
 @Composable
 internal fun EditorialAddEditBody(
+    isEdit: Boolean,
     step: Int,
     title: String,
     titleError: Boolean,
@@ -266,66 +267,133 @@ internal fun EditorialAddEditBody(
             .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        when (step) {
-            0 -> EditorialStep1TitleAndStatus(
+        if (isEdit) {
+            EditorialStep1TitleAndStatus(
                 title = title,
                 titleError = titleError,
                 onTitleChange = onTitleChange,
                 status = status,
                 onStatusChange = onStatusChange,
             )
-            1 -> EditorialStep2Format(
-                format = format,
-                onFormatRequest = onFormatRequest,
-                countVolumes = countVolumes,
-                onCountVolumesChange = onCountVolumesChange,
-            )
-            else -> EditorialStep3Data(
-                format = format,
-                countVolumes = countVolumes,
-                isOngoing = isOngoing,
-                onOngoingChange = onOngoingChange,
-                manualWordsText = manualWordsText,
-                onManualWordsChange = onManualWordsChange,
-                manualVolumesText = manualVolumesText,
-                onManualVolumesChange = onManualVolumesChange,
-                totalVolumesText = totalVolumesText,
-                onTotalVolumesChange = onTotalVolumesChange,
-                manualWebChaptersText = manualWebChaptersText,
-                onManualWebChaptersChange = onManualWebChaptersChange,
-                totalWebChaptersText = totalWebChaptersText,
-                onTotalWebChaptersChange = onTotalWebChaptersChange,
-                useDetailedVolumes = useDetailedVolumes,
-                onToggleDetailedVolumes = onToggleDetailedVolumes,
-                volumeRows = volumeRows,
-                addVolumeNumText = addVolumeNumText,
-                onAddVolumeNumChange = onAddVolumeNumChange,
-                addVolumeWordsText = addVolumeWordsText,
-                onAddVolumeWordsChange = onAddVolumeWordsChange,
-                addVolumeError = addVolumeError,
-                onQuickAddVolume = onQuickAddVolume,
-                onRemoveVolumeRow = onRemoveVolumeRow,
-                useDetailedChapters = useDetailedChapters,
-                onToggleDetailedChapters = onToggleDetailedChapters,
-                chapterRows = chapterRows,
-                rangeFromText = rangeFromText,
-                onRangeFromChange = onRangeFromChange,
-                rangeToText = rangeToText,
-                onRangeToChange = onRangeToChange,
-                rangeWordsText = rangeWordsText,
-                onRangeWordsChange = onRangeWordsChange,
-                addRangeError = addRangeError,
-                onAddRange = onAddRange,
-                singleChapterNumText = singleChapterNumText,
-                onSingleChapterNumChange = onSingleChapterNumChange,
-                singleChapterWordsText = singleChapterWordsText,
-                onSingleChapterWordsChange = onSingleChapterWordsChange,
-                addSingleChapterError = addSingleChapterError,
-                onAddSingleChapter = onAddSingleChapter,
-                onRemoveChapterRow = onRemoveChapterRow,
-            )
+            Column {
+                EditorialSectionLabel(text = "Формат", bottomPadding = 6.dp)
+                EditorialStep2Format(
+                    format = format,
+                    onFormatRequest = onFormatRequest,
+                    countVolumes = countVolumes,
+                    onCountVolumesChange = onCountVolumesChange,
+                )
+            }
+            Column {
+                EditorialSectionLabel(text = "Данные", bottomPadding = 6.dp)
+                EditorialStep3Data(
+                    format = format,
+                    countVolumes = countVolumes,
+                    isOngoing = isOngoing,
+                    onOngoingChange = onOngoingChange,
+                    manualWordsText = manualWordsText,
+                    onManualWordsChange = onManualWordsChange,
+                    manualVolumesText = manualVolumesText,
+                    onManualVolumesChange = onManualVolumesChange,
+                    totalVolumesText = totalVolumesText,
+                    onTotalVolumesChange = onTotalVolumesChange,
+                    manualWebChaptersText = manualWebChaptersText,
+                    onManualWebChaptersChange = onManualWebChaptersChange,
+                    totalWebChaptersText = totalWebChaptersText,
+                    onTotalWebChaptersChange = onTotalWebChaptersChange,
+                    useDetailedVolumes = useDetailedVolumes,
+                    onToggleDetailedVolumes = onToggleDetailedVolumes,
+                    volumeRows = volumeRows,
+                    addVolumeNumText = addVolumeNumText,
+                    onAddVolumeNumChange = onAddVolumeNumChange,
+                    addVolumeWordsText = addVolumeWordsText,
+                    onAddVolumeWordsChange = onAddVolumeWordsChange,
+                    addVolumeError = addVolumeError,
+                    onQuickAddVolume = onQuickAddVolume,
+                    onRemoveVolumeRow = onRemoveVolumeRow,
+                    useDetailedChapters = useDetailedChapters,
+                    onToggleDetailedChapters = onToggleDetailedChapters,
+                    chapterRows = chapterRows,
+                    rangeFromText = rangeFromText,
+                    onRangeFromChange = onRangeFromChange,
+                    rangeToText = rangeToText,
+                    onRangeToChange = onRangeToChange,
+                    rangeWordsText = rangeWordsText,
+                    onRangeWordsChange = onRangeWordsChange,
+                    addRangeError = addRangeError,
+                    onAddRange = onAddRange,
+                    singleChapterNumText = singleChapterNumText,
+                    onSingleChapterNumChange = onSingleChapterNumChange,
+                    singleChapterWordsText = singleChapterWordsText,
+                    onSingleChapterWordsChange = onSingleChapterWordsChange,
+                    addSingleChapterError = addSingleChapterError,
+                    onAddSingleChapter = onAddSingleChapter,
+                    onRemoveChapterRow = onRemoveChapterRow,
+                )
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+        } else {
+            when (step) {
+                0 -> EditorialStep1TitleAndStatus(
+                    title = title,
+                    titleError = titleError,
+                    onTitleChange = onTitleChange,
+                    status = status,
+                    onStatusChange = onStatusChange,
+                )
+                1 -> EditorialStep2Format(
+                    format = format,
+                    onFormatRequest = onFormatRequest,
+                    countVolumes = countVolumes,
+                    onCountVolumesChange = onCountVolumesChange,
+                )
+                else -> EditorialStep3Data(
+                    format = format,
+                    countVolumes = countVolumes,
+                    isOngoing = isOngoing,
+                    onOngoingChange = onOngoingChange,
+                    manualWordsText = manualWordsText,
+                    onManualWordsChange = onManualWordsChange,
+                    manualVolumesText = manualVolumesText,
+                    onManualVolumesChange = onManualVolumesChange,
+                    totalVolumesText = totalVolumesText,
+                    onTotalVolumesChange = onTotalVolumesChange,
+                    manualWebChaptersText = manualWebChaptersText,
+                    onManualWebChaptersChange = onManualWebChaptersChange,
+                    totalWebChaptersText = totalWebChaptersText,
+                    onTotalWebChaptersChange = onTotalWebChaptersChange,
+                    useDetailedVolumes = useDetailedVolumes,
+                    onToggleDetailedVolumes = onToggleDetailedVolumes,
+                    volumeRows = volumeRows,
+                    addVolumeNumText = addVolumeNumText,
+                    onAddVolumeNumChange = onAddVolumeNumChange,
+                    addVolumeWordsText = addVolumeWordsText,
+                    onAddVolumeWordsChange = onAddVolumeWordsChange,
+                    addVolumeError = addVolumeError,
+                    onQuickAddVolume = onQuickAddVolume,
+                    onRemoveVolumeRow = onRemoveVolumeRow,
+                    useDetailedChapters = useDetailedChapters,
+                    onToggleDetailedChapters = onToggleDetailedChapters,
+                    chapterRows = chapterRows,
+                    rangeFromText = rangeFromText,
+                    onRangeFromChange = onRangeFromChange,
+                    rangeToText = rangeToText,
+                    onRangeToChange = onRangeToChange,
+                    rangeWordsText = rangeWordsText,
+                    onRangeWordsChange = onRangeWordsChange,
+                    addRangeError = addRangeError,
+                    onAddRange = onAddRange,
+                    singleChapterNumText = singleChapterNumText,
+                    onSingleChapterNumChange = onSingleChapterNumChange,
+                    singleChapterWordsText = singleChapterWordsText,
+                    onSingleChapterWordsChange = onSingleChapterWordsChange,
+                    addSingleChapterError = addSingleChapterError,
+                    onAddSingleChapter = onAddSingleChapter,
+                    onRemoveChapterRow = onRemoveChapterRow,
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
         }
-        Spacer(modifier = Modifier.height(8.dp))
     }
 }
 

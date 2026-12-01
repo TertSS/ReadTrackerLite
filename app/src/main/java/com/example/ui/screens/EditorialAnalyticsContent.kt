@@ -42,9 +42,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -89,24 +91,26 @@ fun EditorialAnalyticsContent(
     var editingGoal by remember { mutableStateOf<GoalKey?>(null) }
 
     Column(
-        verticalArrangement = Arrangement.spacedBy(design.sectionGap),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
         modifier = Modifier
             .fillMaxSize()
             .widthIn(max = 640.dp)
             .verticalScroll(rememberScrollState())
-            .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp)
+            .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp)
             .navigationBarsPadding(),
     ) {
-        EditorialHeroWordsBlock(
-            metrics = metrics,
-        )
-
-        EditorialSummaryStrip(
-            metrics = metrics,
-            isCompact = isCompact,
-            showWebStats = showWebStats,
-            showVolumeStats = showVolumeStats,
-        )
+        Column(modifier = Modifier.fillMaxWidth()) {
+            EditorialHeroWordsBlock(
+                metrics = metrics,
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            EditorialSummaryStrip(
+                metrics = metrics,
+                isCompact = isCompact,
+                showWebStats = showWebStats,
+                showVolumeStats = showVolumeStats,
+            )
+        }
 
         settings.analyticsSections.forEach { sectionId ->
             when (sectionId) {
@@ -213,9 +217,14 @@ private fun EditorialHeroWordsBlock(
             style = editorialNumberStyle().copy(
                 fontFamily = design.font,
                 fontSize = 32.sp,
-                lineHeight = 38.sp,
+                lineHeight = 36.sp,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = 0.sp,
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                lineHeightStyle = LineHeightStyle(
+                    alignment = LineHeightStyle.Alignment.Bottom,
+                    trim = LineHeightStyle.Trim.Both,
+                ),
             ),
             color = design.foregroundColor,
             maxLines = 1,
@@ -229,6 +238,7 @@ private fun EditorialHeroWordsBlock(
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Normal,
                 letterSpacing = 0.sp,
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
             ),
             color = design.mutedTextColor,
             maxLines = 1,

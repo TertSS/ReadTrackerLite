@@ -322,7 +322,11 @@ fun AddEditBookScreen(
     fun validateAndSave() {
         if (design.isNoAi && title.trim().isEmpty()) {
             titleError = true
-            step = 0
+            if (!isEdit) {
+                step = 0
+            } else {
+                showError("Введите название")
+            }
             return
         }
         val cleanTitle = title.trim().ifEmpty { "Без названия" }
@@ -429,7 +433,7 @@ fun AddEditBookScreen(
         }
     }
 
-    if ((design.isNoAi || !isEdit) && step > 0) {
+    if (!isEdit && step > 0) {
         BackHandler { step -= 1 }
     }
 
@@ -439,9 +443,9 @@ fun AddEditBookScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             Column {
-                val useStepper = design.isNoAi || !isEdit
+                val useStepper = !isEdit
                 AppHeaderBar(
-                    title = if (design.isNoAi) "" else if (isEdit) "Редактировать" else "Добавить тайтл",
+                    title = if (isEdit) "Редактировать" else if (design.isNoAi) "" else "Добавить тайтл",
                     centered = centeredTitle,
                     leading = {
                         BoxedIconButton(
@@ -458,7 +462,7 @@ fun AddEditBookScreen(
                         )
                     },
                     actions = {
-                        if (isEdit && !design.isNoAi) {
+                        if (isEdit) {
                             BoxedIconButton(
                                 icon = Icons.Rounded.Check,
                                 contentDescription = stringResource(R.string.cd_save),
@@ -468,19 +472,21 @@ fun AddEditBookScreen(
                         }
                     },
                 )
-                if (design.isNoAi) {
-                    EditorialStepHeader(step = step)
-                } else if (!isEdit) {
-                    StepIndicatorBar(
-                        currentStep = step,
-                        smoothPhysics = smoothPhysics,
-                        onStepClick = { step = it },
-                    )
+                if (!isEdit) {
+                    if (design.isNoAi) {
+                        EditorialStepHeader(step = step)
+                    } else {
+                        StepIndicatorBar(
+                            currentStep = step,
+                            smoothPhysics = smoothPhysics,
+                            onStepClick = { step = it },
+                        )
+                    }
                 }
             }
         },
         bottomBar = {
-            if (design.isNoAi || !isEdit) {
+            if (!isEdit) {
                 if (design.isNoAi) {
                     EditorialAddEditBottomBar(
                         step = step,
@@ -569,7 +575,7 @@ fun AddEditBookScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .then(if (isEdit && !design.isNoAi) Modifier.imePadding().navigationBarsPadding() else Modifier),
+                .then(if (isEdit) Modifier.imePadding().navigationBarsPadding() else Modifier),
         ) {
             Box(
                 contentAlignment = Alignment.TopCenter,
@@ -577,6 +583,7 @@ fun AddEditBookScreen(
             ) {
                 if (design.isNoAi) {
                     EditorialAddEditBody(
+                        isEdit = isEdit,
                         step = step,
                         title = title,
                         titleError = titleError,
