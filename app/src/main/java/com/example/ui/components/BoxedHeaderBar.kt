@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -160,6 +161,7 @@ fun AppHeaderBar(
                         lineHeight = (baseTitleSize * effectiveScale * 1.15f).sp,
                         fontWeight = titleWeight,
                         letterSpacing = (-0.4).sp,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
                     ),
                     color = design.foregroundColor,
                     maxLines = 1,
@@ -196,6 +198,7 @@ fun AppHeaderBar(
                             lineHeight = (baseTitleSize * effectiveScale * 1.15f).sp,
                             fontWeight = titleWeight,
                             letterSpacing = (-0.4).sp,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
                         ),
                         color = design.foregroundColor,
                         maxLines = 1,

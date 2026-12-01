@@ -80,7 +80,7 @@ fun FormatBadge(
 /**
  * 1. COMPACT — standard clean card with left vertical status strip.
  */
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun BookCardCompact(
     book: BookSummary,
@@ -171,9 +171,9 @@ fun BookCardCompact(
                 )
             }
             Spacer(modifier = Modifier.height((5f * cardScale).dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            FlowRow(
                 horizontalArrangement = Arrangement.spacedBy((10f * cardScale).dp),
+                verticalArrangement = Arrangement.spacedBy((3f * cardScale).dp),
             ) {
                 if (showStatusLabel) {
                     Text(
@@ -183,11 +183,13 @@ fun BookCardCompact(
                             fontWeight = FontWeight.Bold,
                         ),
                         color = statusColor,
+                        modifier = Modifier.align(Alignment.CenterVertically),
                     )
                 }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy((3.5f * cardScale).dp),
+                    modifier = Modifier.align(Alignment.CenterVertically),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.TextFields,
@@ -208,6 +210,7 @@ fun BookCardCompact(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy((3.5f * cardScale).dp),
+                        modifier = Modifier.align(Alignment.CenterVertically),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Layers,
@@ -229,6 +232,7 @@ fun BookCardCompact(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy((3.5f * cardScale).dp),
+                        modifier = Modifier.align(Alignment.CenterVertically),
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.FormatListBulleted,
@@ -389,12 +393,14 @@ fun BookCardMinimal(
                         .clip(CircleShape)
                         .background(statusColor),
                 )
-                Spacer(modifier = Modifier.width((7f * cardScale).dp))
-                Text(
-                    text = metaAnnotated,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (metaAnnotated.isNotEmpty()) {
+                    Spacer(modifier = Modifier.width((7f * cardScale).dp))
+                    Text(
+                        text = metaAnnotated,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
         if (showCardArrow) {

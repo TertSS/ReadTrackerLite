@@ -349,8 +349,8 @@ fun LibraryScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .widthIn(max = 400.dp)
-                                .padding(horizontal = 32.dp)
-                                .navigationBarsPadding(),
+                                .navigationBarsPadding()
+                                .padding(start = 32.dp, end = 32.dp, bottom = 56.dp),
                         ) {
                             Text(
                                 text = if (allBooks.isEmpty()) {
@@ -376,8 +376,8 @@ fun LibraryScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .widthIn(max = 400.dp)
-                                .padding(horizontal = 32.dp)
-                                .navigationBarsPadding(),
+                                .navigationBarsPadding()
+                                .padding(start = 32.dp, end = 32.dp, bottom = 56.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.MenuBook,
@@ -444,13 +444,18 @@ fun LibraryScreen(
                                     .navigationBarsPadding(),
                             ) {
                                 if (design.isNoAi) {
-                                    formatGroups.forEach { (fmt, groupLabel, groupBooks) ->
+                                    formatGroups.forEachIndexed { groupIdx, (fmt, groupLabel, groupBooks) ->
                                         item(key = "group_header_${pageTab.name}_${fmt.name}") {
                                             Row(
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 6.dp),
+                                                    .padding(
+                                                        start = 20.dp,
+                                                        end = 20.dp,
+                                                        top = if (groupIdx == 0) 12.dp else 20.dp,
+                                                        bottom = 6.dp,
+                                                    ),
                                             ) {
                                                 Text(
                                                     text = groupLabel,

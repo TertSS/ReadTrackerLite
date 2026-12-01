@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -71,6 +72,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -79,6 +81,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -251,8 +255,10 @@ fun SettingsScreen(
             ) {
                 LazyColumn(
                     contentPadding = PaddingValues(
-                        horizontal = if (design.isNoAi) 20.dp else 16.dp,
-                        vertical = 14.dp,
+                        start = if (design.isNoAi) 20.dp else 16.dp,
+                        end = if (design.isNoAi) 20.dp else 16.dp,
+                        top = if (design.isNoAi) 8.dp else 10.dp,
+                        bottom = 24.dp,
                     ),
                     verticalArrangement = Arrangement.spacedBy(design.sectionGap),
                     modifier = Modifier
@@ -292,34 +298,42 @@ fun SettingsScreen(
                                                 letterSpacing = 0.sp,
                                             ),
                                             color = design.foregroundColor,
+                                            maxLines = 1,
                                             modifier = Modifier.weight(1f),
                                         )
-                                        ThemeMode.entries.forEach { mode ->
-                                            val isSelected = settings.themeMode == mode
-                                            val chipShape = RoundedCornerShape(design.cardRadius)
-                                            Box(
-                                                contentAlignment = Alignment.Center,
-                                                modifier = Modifier
-                                                    .testTag("theme_${mode.name.lowercase()}")
-                                                    .semantics { selected = isSelected }
-                                                    .clip(chipShape)
-                                                    .background(if (isSelected) design.boxButtonColor else Color.Transparent)
-                                                    .clickable(
-                                                        role = Role.RadioButton,
-                                                        onClick = { viewModel.setThemeMode(mode) },
+                                        @OptIn(ExperimentalLayoutApi::class)
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        ) {
+                                            ThemeMode.entries.forEach { mode ->
+                                                val isSelected = settings.themeMode == mode
+                                                val chipShape = RoundedCornerShape(design.cardRadius)
+                                                Box(
+                                                    contentAlignment = Alignment.Center,
+                                                    modifier = Modifier
+                                                        .testTag("theme_${mode.name.lowercase()}")
+                                                        .semantics { selected = isSelected }
+                                                        .clip(chipShape)
+                                                        .background(if (isSelected) design.boxButtonColor else Color.Transparent)
+                                                        .clickable(
+                                                            role = Role.RadioButton,
+                                                            onClick = { viewModel.setThemeMode(mode) },
+                                                        )
+                                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                                ) {
+                                                    Text(
+                                                        text = mode.label,
+                                                        style = TextStyle(
+                                                            fontFamily = design.font,
+                                                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                                            fontSize = 12.5.sp,
+                                                            letterSpacing = 0.sp,
+                                                        ),
+                                                        color = if (isSelected) design.foregroundColor else design.mutedTextColor,
+                                                        maxLines = 1,
                                                     )
-                                                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                                            ) {
-                                                Text(
-                                                    text = mode.label,
-                                                    style = TextStyle(
-                                                        fontFamily = design.font,
-                                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                                        fontSize = 13.sp,
-                                                        letterSpacing = 0.sp,
-                                                    ),
-                                                    color = if (isSelected) design.foregroundColor else design.mutedTextColor,
-                                                )
+                                                }
                                             }
                                         }
                                     }
@@ -597,116 +611,162 @@ fun SettingsScreen(
                             AnalyticsSectionId.entries.filter { !enabled.contains(it) }
                         }
 
-                        if (enabled.isNotEmpty()) {
+                        if (design.isNoAi) {
+                            val combined = remember(enabled, disabled) {
+                                enabled.mapIndexed { i, s -> Triple(s, true, i) } +
+                                    disabled.map { s -> Triple(s, false, -1) }
+                            }
                             SettingsGroupContainer {
                                 Column {
-                                    enabled.forEachIndexed { idx, section ->
+                                    combined.forEachIndexed { rowIdx, (section, isEnabled, enabledIdx) ->
+                                        val hasButtons = isEnabled && (enabledIdx > 0 || enabledIdx < enabled.lastIndex)
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .padding(
-                                                    horizontal = if (design.isNoAi) 0.dp else 8.dp,
-                                                    vertical = 4.dp,
-                                                ),
+                                                .heightIn(min = 48.dp)
+                                                .toggleable(
+                                                    value = isEnabled,
+                                                    role = Role.Checkbox,
+                                                    onValueChange = { next ->
+                                                        viewModel.toggleAnalyticsSection(section, next)
+                                                    },
+                                                )
+                                                .padding(vertical = if (hasButtons) 2.dp else 11.dp),
                                         ) {
-                                            Checkbox(
-                                                checked = true,
-                                                onCheckedChange = {
-                                                    viewModel.toggleAnalyticsSection(section, false)
-                                                },
-                                                colors = CheckboxDefaults.colors(
-                                                    checkedColor = design.accent,
-                                                    checkmarkColor = if (design.isNoAi) MaterialTheme.colorScheme.onPrimary else if (design.isDark) Color.Black else Color.White,
-                                                ),
-                                            )
+                                            EditorialSquareCheckbox(checked = isEnabled)
+                                            Spacer(modifier = Modifier.width(12.dp))
                                             Text(
                                                 text = section.label,
-                                                style = if (design.isNoAi) {
-                                                    TextStyle(
-                                                        fontFamily = design.font,
-                                                        fontWeight = FontWeight.Normal,
-                                                        fontSize = 15.sp,
-                                                        letterSpacing = 0.sp,
-                                                    )
-                                                } else {
-                                                    MaterialTheme.typography.bodyMedium.copy(
-                                                        fontWeight = FontWeight.SemiBold,
-                                                    )
-                                                },
-                                                color = design.foregroundColor,
+                                                style = TextStyle(
+                                                    fontFamily = design.font,
+                                                    fontWeight = FontWeight.Normal,
+                                                    fontSize = 15.sp,
+                                                    letterSpacing = 0.sp,
+                                                ),
+                                                color = if (isEnabled) design.foregroundColor else design.mutedTextColor,
                                                 modifier = Modifier.weight(1f),
                                             )
-                                            if (idx > 0) {
-                                                BoxedIconButton(
-                                                    icon = Icons.Rounded.ArrowUpward,
-                                                    contentDescription = "Переместить вверх",
-                                                    onClick = { viewModel.moveAnalyticsSection(idx, -1) },
-                                                    tint = design.foregroundColor,
-                                                    testTag = "move_up_${section.key}",
-                                                )
-                                            }
-                                            if (idx < enabled.lastIndex) {
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                BoxedIconButton(
-                                                    icon = Icons.Rounded.ArrowDownward,
-                                                    contentDescription = "Переместить вниз",
-                                                    onClick = { viewModel.moveAnalyticsSection(idx, 1) },
-                                                    tint = design.foregroundColor,
-                                                    testTag = "move_down_${section.key}",
-                                                )
+                                            if (hasButtons) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy((-8).dp),
+                                                ) {
+                                                    if (enabledIdx > 0) {
+                                                        BoxedIconButton(
+                                                            icon = Icons.Rounded.ArrowUpward,
+                                                            contentDescription = "Переместить вверх",
+                                                            onClick = { viewModel.moveAnalyticsSection(enabledIdx, -1) },
+                                                            tint = design.foregroundColor,
+                                                            testTag = "move_up_${section.key}",
+                                                        )
+                                                    }
+                                                    if (enabledIdx < enabled.lastIndex) {
+                                                        BoxedIconButton(
+                                                            icon = Icons.Rounded.ArrowDownward,
+                                                            contentDescription = "Переместить вниз",
+                                                            onClick = { viewModel.moveAnalyticsSection(enabledIdx, 1) },
+                                                            tint = design.foregroundColor,
+                                                            testTag = "move_down_${section.key}",
+                                                        )
+                                                    }
+                                                }
                                             }
                                         }
-                                        if (idx < enabled.lastIndex) {
+                                        if (rowIdx < combined.lastIndex) {
                                             SettingsDivider()
                                         }
                                     }
                                 }
                             }
-                        }
-
-                        if (disabled.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            SettingsGroupContainer {
-                                Column {
-                                    disabled.forEachIndexed { idx, section ->
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clickable { viewModel.toggleAnalyticsSection(section, true) }
-                                                .padding(
-                                                    horizontal = if (design.isNoAi) 0.dp else 8.dp,
-                                                    vertical = 4.dp,
-                                                ),
-                                        ) {
-                                            Checkbox(
-                                                checked = false,
-                                                onCheckedChange = {
-                                                    viewModel.toggleAnalyticsSection(section, true)
-                                                },
-                                                colors = CheckboxDefaults.colors(
-                                                    uncheckedColor = design.mutedTextColor,
-                                                ),
-                                            )
-                                            Text(
-                                                text = section.label,
-                                                style = if (design.isNoAi) {
-                                                    TextStyle(
-                                                        fontFamily = design.font,
-                                                        fontWeight = FontWeight.Normal,
-                                                        fontSize = 15.sp,
-                                                        letterSpacing = 0.sp,
+                        } else {
+                            if (enabled.isNotEmpty()) {
+                                SettingsGroupContainer {
+                                    Column {
+                                        enabled.forEachIndexed { idx, section ->
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                                            ) {
+                                                Checkbox(
+                                                    checked = true,
+                                                    onCheckedChange = {
+                                                        viewModel.toggleAnalyticsSection(section, false)
+                                                    },
+                                                    colors = CheckboxDefaults.colors(
+                                                        checkedColor = design.accent,
+                                                        checkmarkColor = if (design.isDark) Color.Black else Color.White,
+                                                    ),
+                                                )
+                                                Text(
+                                                    text = section.label,
+                                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                                        fontWeight = FontWeight.SemiBold,
+                                                    ),
+                                                    color = design.foregroundColor,
+                                                    modifier = Modifier.weight(1f),
+                                                )
+                                                if (idx > 0) {
+                                                    BoxedIconButton(
+                                                        icon = Icons.Rounded.ArrowUpward,
+                                                        contentDescription = "Переместить вверх",
+                                                        onClick = { viewModel.moveAnalyticsSection(idx, -1) },
+                                                        tint = design.foregroundColor,
+                                                        testTag = "move_up_${section.key}",
                                                     )
-                                                } else {
-                                                    MaterialTheme.typography.bodyMedium
-                                                },
-                                                color = design.mutedTextColor,
-                                                modifier = Modifier.weight(1f),
-                                            )
+                                                }
+                                                if (idx < enabled.lastIndex) {
+                                                    Spacer(modifier = Modifier.width(6.dp))
+                                                    BoxedIconButton(
+                                                        icon = Icons.Rounded.ArrowDownward,
+                                                        contentDescription = "Переместить вниз",
+                                                        onClick = { viewModel.moveAnalyticsSection(idx, 1) },
+                                                        tint = design.foregroundColor,
+                                                        testTag = "move_down_${section.key}",
+                                                    )
+                                                }
+                                            }
+                                            if (idx < enabled.lastIndex) {
+                                                SettingsDivider()
+                                            }
                                         }
-                                        if (idx < disabled.lastIndex) {
-                                            SettingsDivider()
+                                    }
+                                }
+                            }
+
+                            if (disabled.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                SettingsGroupContainer {
+                                    Column {
+                                        disabled.forEachIndexed { idx, section ->
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clickable { viewModel.toggleAnalyticsSection(section, true) }
+                                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                                            ) {
+                                                Checkbox(
+                                                    checked = false,
+                                                    onCheckedChange = {
+                                                        viewModel.toggleAnalyticsSection(section, true)
+                                                    },
+                                                    colors = CheckboxDefaults.colors(
+                                                        uncheckedColor = design.mutedTextColor,
+                                                    ),
+                                                )
+                                                Text(
+                                                    text = section.label,
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = design.mutedTextColor,
+                                                    modifier = Modifier.weight(1f),
+                                                )
+                                            }
+                                            if (idx < disabled.lastIndex) {
+                                                SettingsDivider()
+                                            }
                                         }
                                     }
                                 }
@@ -876,6 +936,8 @@ fun SettingsScreen(
     if (showLibraryTitleDialog) {
         var text by remember { mutableStateOf(settings.customLibraryTitle) }
         if (design.isNoAi) {
+            val focusRequester = remember { FocusRequester() }
+            LaunchedEffect(Unit) { runCatching { focusRequester.requestFocus() } }
             EditorialDialog(
                 onDismissRequest = { showLibraryTitleDialog = false },
                 title = "Название раздела",
@@ -911,6 +973,7 @@ fun SettingsScreen(
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .focusRequester(focusRequester)
                                 .testTag("input_custom_library_title"),
                         )
                     }
@@ -1012,6 +1075,8 @@ fun SettingsScreen(
             mutableStateOf((settings.goals[goal] ?: 0).takeIf { it > 0 }?.toString() ?: "")
         }
         if (design.isNoAi) {
+            val focusRequester = remember(goal) { FocusRequester() }
+            LaunchedEffect(goal) { runCatching { focusRequester.requestFocus() } }
             val goalDialogTitle = when (goal) {
                 GoalKey.WORDS -> "Цель по словам"
                 GoalKey.VOLUMES -> "Цель по томам"
@@ -1041,7 +1106,9 @@ fun SettingsScreen(
                                 focusedTextColor = design.foregroundColor,
                                 unfocusedTextColor = design.foregroundColor,
                             ),
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .focusRequester(focusRequester),
                         )
                         Text(
                             text = "0, чтобы убрать цель",
@@ -1905,6 +1972,35 @@ fun SettingsScreen(
                         Text("Отмена", color = design.mutedTextColor)
                     }
                 },
+            )
+        }
+    }
+}
+
+@Composable
+private fun EditorialSquareCheckbox(
+    checked: Boolean,
+) {
+    val design = LocalAppDesign.current
+    val shape = RoundedCornerShape(3.dp)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(16.dp)
+            .clip(shape)
+            .background(if (checked) design.accent else Color.Transparent)
+            .border(
+                width = 1.5.dp,
+                color = if (checked) design.accent else design.mutedTextColor,
+                shape = shape,
+            ),
+    ) {
+        if (checked) {
+            Icon(
+                imageVector = Icons.Rounded.Check,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(12.dp),
             )
         }
     }

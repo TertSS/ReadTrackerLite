@@ -229,7 +229,7 @@ fun TitleDetailScreen(
                             .fillMaxSize()
                             .widthIn(max = 640.dp)
                             .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp, vertical = 14.dp)
+                            .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 24.dp)
                             .navigationBarsPadding(),
                         verticalArrangement = Arrangement.spacedBy(18.dp),
                     ) {
@@ -637,7 +637,7 @@ private fun EditorialTitleDetailContent(
             .fillMaxSize()
             .widthIn(max = 640.dp)
             .verticalScroll(rememberScrollState())
-            .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp)
+            .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp)
             .navigationBarsPadding(),
     ) {
         EditorialHairlineDivider()

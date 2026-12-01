@@ -86,7 +86,7 @@ internal fun EditorialStepHeader(
         modifier = Modifier
             .fillMaxWidth()
             .background(design.backgroundColor)
-            .padding(horizontal = 20.dp, vertical = 8.dp),
+            .padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 6.dp),
     ) {
         Text(
             text = "Шаг ${step + 1} из 3",
@@ -106,7 +106,7 @@ internal fun EditorialStepHeader(
             trackColor = design.trackColor,
             height = 3.dp,
         )
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         Text(
             text = heading,
             style = TextStyle(
@@ -203,7 +203,6 @@ internal fun EditorialAddEditBottomBar(
 
 @Composable
 internal fun EditorialAddEditBody(
-    isEdit: Boolean,
     step: Int,
     title: String,
     titleError: Boolean,
@@ -261,24 +260,24 @@ internal fun EditorialAddEditBody(
             .fillMaxSize()
             .widthIn(max = 560.dp)
             .verticalScroll(scrollState)
-            .padding(horizontal = 20.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp),
+            .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        if (isEdit) {
-            EditorialStep1TitleAndStatus(
+        when (step) {
+            0 -> EditorialStep1TitleAndStatus(
                 title = title,
                 titleError = titleError,
                 onTitleChange = onTitleChange,
                 status = status,
                 onStatusChange = onStatusChange,
             )
-            EditorialStep2Format(
+            1 -> EditorialStep2Format(
                 format = format,
                 onFormatRequest = onFormatRequest,
                 countVolumes = countVolumes,
                 onCountVolumesChange = onCountVolumesChange,
             )
-            EditorialStep3Data(
+            else -> EditorialStep3Data(
                 format = format,
                 countVolumes = countVolumes,
                 isOngoing = isOngoing,
@@ -322,68 +321,8 @@ internal fun EditorialAddEditBody(
                 onAddSingleChapter = onAddSingleChapter,
                 onRemoveChapterRow = onRemoveChapterRow,
             )
-        } else {
-            when (step) {
-                0 -> EditorialStep1TitleAndStatus(
-                    title = title,
-                    titleError = titleError,
-                    onTitleChange = onTitleChange,
-                    status = status,
-                    onStatusChange = onStatusChange,
-                )
-                1 -> EditorialStep2Format(
-                    format = format,
-                    onFormatRequest = onFormatRequest,
-                    countVolumes = countVolumes,
-                    onCountVolumesChange = onCountVolumesChange,
-                )
-                else -> EditorialStep3Data(
-                    format = format,
-                    countVolumes = countVolumes,
-                    isOngoing = isOngoing,
-                    onOngoingChange = onOngoingChange,
-                    manualWordsText = manualWordsText,
-                    onManualWordsChange = onManualWordsChange,
-                    manualVolumesText = manualVolumesText,
-                    onManualVolumesChange = onManualVolumesChange,
-                    totalVolumesText = totalVolumesText,
-                    onTotalVolumesChange = onTotalVolumesChange,
-                    manualWebChaptersText = manualWebChaptersText,
-                    onManualWebChaptersChange = onManualWebChaptersChange,
-                    totalWebChaptersText = totalWebChaptersText,
-                    onTotalWebChaptersChange = onTotalWebChaptersChange,
-                    useDetailedVolumes = useDetailedVolumes,
-                    onToggleDetailedVolumes = onToggleDetailedVolumes,
-                    volumeRows = volumeRows,
-                    addVolumeNumText = addVolumeNumText,
-                    onAddVolumeNumChange = onAddVolumeNumChange,
-                    addVolumeWordsText = addVolumeWordsText,
-                    onAddVolumeWordsChange = onAddVolumeWordsChange,
-                    addVolumeError = addVolumeError,
-                    onQuickAddVolume = onQuickAddVolume,
-                    onRemoveVolumeRow = onRemoveVolumeRow,
-                    useDetailedChapters = useDetailedChapters,
-                    onToggleDetailedChapters = onToggleDetailedChapters,
-                    chapterRows = chapterRows,
-                    rangeFromText = rangeFromText,
-                    onRangeFromChange = onRangeFromChange,
-                    rangeToText = rangeToText,
-                    onRangeToChange = onRangeToChange,
-                    rangeWordsText = rangeWordsText,
-                    onRangeWordsChange = onRangeWordsChange,
-                    addRangeError = addRangeError,
-                    onAddRange = onAddRange,
-                    singleChapterNumText = singleChapterNumText,
-                    onSingleChapterNumChange = onSingleChapterNumChange,
-                    singleChapterWordsText = singleChapterWordsText,
-                    onSingleChapterWordsChange = onSingleChapterWordsChange,
-                    addSingleChapterError = addSingleChapterError,
-                    onAddSingleChapter = onAddSingleChapter,
-                    onRemoveChapterRow = onRemoveChapterRow,
-                )
-            }
         }
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(8.dp))
     }
 }
 
@@ -616,15 +555,69 @@ private fun EditorialStep3Data(
             }
 
             BookFormat.SERIES -> {
-                EditorialHairlineDivider()
-                EditorialSwitchRow(
-                    title = "Расчёт по томам",
-                    subtitle = "Укажите слова по каждому тому, сумма посчитается сама",
-                    checked = useDetailedVolumes,
-                    onCheckedChange = onToggleDetailedVolumes,
-                    testTag = "switch_detailed_volumes",
-                )
-                EditorialHairlineDivider()
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    EditorialHairlineDivider()
+                    EditorialSwitchRow(
+                        title = "Расчёт по томам",
+                        subtitle = "Укажите слова по каждому тому, сумма посчитается сама",
+                        checked = useDetailedVolumes,
+                        onCheckedChange = onToggleDetailedVolumes,
+                        testTag = "switch_detailed_volumes",
+                    )
+                    EditorialHairlineDivider()
+
+                    if (useDetailedVolumes && volumeRows.isNotEmpty()) {
+                        volumeRows.forEachIndexed { idx, row ->
+                            val w = row.wordsText.toIntOrNull() ?: 0
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 2.dp),
+                            ) {
+                                Text(
+                                    text = "Том ${row.volumeText}",
+                                    style = editorialNumberStyle().copy(
+                                        fontFamily = design.font,
+                                        fontWeight = FontWeight.Normal,
+                                        fontSize = 15.sp,
+                                        letterSpacing = 0.sp,
+                                    ),
+                                    color = design.foregroundColor,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = "${fmtNum(w)} сл.",
+                                    style = editorialNumberStyle().copy(
+                                        fontFamily = design.font,
+                                        fontWeight = FontWeight.Normal,
+                                        fontSize = 15.sp,
+                                        letterSpacing = 0.sp,
+                                    ),
+                                    color = design.mutedTextColor,
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clickable(
+                                            role = Role.Button,
+                                            onClick = { onRemoveVolumeRow(idx) },
+                                        ),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = "Убрать том",
+                                        tint = design.mutedTextColor,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                            EditorialHairlineDivider()
+                        }
+                    }
+                }
 
                 if (useDetailedVolumes) {
                     if (volumeRows.isEmpty()) {
@@ -638,59 +631,6 @@ private fun EditorialStep3Data(
                             ),
                             color = design.mutedTextColor,
                         )
-                    } else {
-                        Column {
-                            EditorialHairlineDivider()
-                            volumeRows.forEachIndexed { idx, row ->
-                                val w = row.wordsText.toIntOrNull() ?: 0
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 8.dp),
-                                ) {
-                                    Text(
-                                        text = "Том ${row.volumeText}",
-                                        style = editorialNumberStyle().copy(
-                                            fontFamily = design.font,
-                                            fontWeight = FontWeight.Normal,
-                                            fontSize = 15.sp,
-                                            letterSpacing = 0.sp,
-                                        ),
-                                        color = design.foregroundColor,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    Text(
-                                        text = "${fmtNum(w)} сл.",
-                                        style = editorialNumberStyle().copy(
-                                            fontFamily = design.font,
-                                            fontWeight = FontWeight.Normal,
-                                            fontSize = 15.sp,
-                                            letterSpacing = 0.sp,
-                                        ),
-                                        color = design.mutedTextColor,
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Box(
-                                        contentAlignment = Alignment.Center,
-                                        modifier = Modifier
-                                            .minimumInteractiveComponentSize()
-                                            .clickable(
-                                                role = Role.Button,
-                                                onClick = { onRemoveVolumeRow(idx) },
-                                            ),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Close,
-                                            contentDescription = "Убрать том",
-                                            tint = design.mutedTextColor,
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                    }
-                                }
-                                EditorialHairlineDivider()
-                            }
-                        }
                     }
 
                     Row(
@@ -822,15 +762,73 @@ private fun EditorialStep3Data(
             }
 
             BookFormat.WEB -> {
-                EditorialHairlineDivider()
-                EditorialSwitchRow(
-                    title = "Расчёт по главам и диапазонам",
-                    subtitle = "Добавляйте диапазоны, например 1–100",
-                    checked = useDetailedChapters,
-                    onCheckedChange = onToggleDetailedChapters,
-                    testTag = "switch_detailed_chapters",
-                )
-                EditorialHairlineDivider()
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    EditorialHairlineDivider()
+                    EditorialSwitchRow(
+                        title = "Расчёт по главам и диапазонам",
+                        subtitle = "Добавляйте диапазоны, например 1–100",
+                        checked = useDetailedChapters,
+                        onCheckedChange = onToggleDetailedChapters,
+                        testTag = "switch_detailed_chapters",
+                    )
+                    EditorialHairlineDivider()
+
+                    if (useDetailedChapters && chapterRows.isNotEmpty()) {
+                        chapterRows.forEachIndexed { idx, row ->
+                            val label = if (row.endChapter > row.startChapter) {
+                                "${row.startChapter}–${row.endChapter} гл."
+                            } else {
+                                "${row.startChapter} гл."
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 2.dp),
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = editorialNumberStyle().copy(
+                                        fontFamily = design.font,
+                                        fontWeight = FontWeight.Normal,
+                                        fontSize = 15.sp,
+                                        letterSpacing = 0.sp,
+                                    ),
+                                    color = design.foregroundColor,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = "${fmtNum(row.words)} сл.",
+                                    style = editorialNumberStyle().copy(
+                                        fontFamily = design.font,
+                                        fontWeight = FontWeight.Normal,
+                                        fontSize = 15.sp,
+                                        letterSpacing = 0.sp,
+                                    ),
+                                    color = design.mutedTextColor,
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clickable(
+                                            role = Role.Button,
+                                            onClick = { onRemoveChapterRow(idx) },
+                                        ),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = "Убрать запись",
+                                        tint = design.mutedTextColor,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                            EditorialHairlineDivider()
+                        }
+                    }
+                }
 
                 if (useDetailedChapters) {
                     if (chapterRows.isEmpty()) {
@@ -844,67 +842,11 @@ private fun EditorialStep3Data(
                             ),
                             color = design.mutedTextColor,
                         )
-                    } else {
-                        Column {
-                            EditorialHairlineDivider()
-                            chapterRows.forEachIndexed { idx, row ->
-                                val label = if (row.endChapter > row.startChapter) {
-                                    "${row.startChapter}–${row.endChapter} гл."
-                                } else {
-                                    "${row.startChapter} гл."
-                                }
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 8.dp),
-                                ) {
-                                    Text(
-                                        text = label,
-                                        style = editorialNumberStyle().copy(
-                                            fontFamily = design.font,
-                                            fontWeight = FontWeight.Normal,
-                                            fontSize = 15.sp,
-                                            letterSpacing = 0.sp,
-                                        ),
-                                        color = design.foregroundColor,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    Text(
-                                        text = "${fmtNum(row.words)} сл.",
-                                        style = editorialNumberStyle().copy(
-                                            fontFamily = design.font,
-                                            fontWeight = FontWeight.Normal,
-                                            fontSize = 15.sp,
-                                            letterSpacing = 0.sp,
-                                        ),
-                                        color = design.mutedTextColor,
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Box(
-                                        contentAlignment = Alignment.Center,
-                                        modifier = Modifier
-                                            .minimumInteractiveComponentSize()
-                                            .clickable(
-                                                role = Role.Button,
-                                                onClick = { onRemoveChapterRow(idx) },
-                                            ),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Close,
-                                            contentDescription = "Убрать запись",
-                                            tint = design.mutedTextColor,
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                    }
-                                }
-                                EditorialHairlineDivider()
-                            }
-                        }
                     }
 
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Bottom,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         EditorialLabeledField(
@@ -977,6 +919,7 @@ private fun EditorialStep3Data(
 
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Bottom,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         EditorialLabeledField(

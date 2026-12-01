@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -117,6 +118,7 @@ fun EditorialLibraryHeaderBar(
     val design = LocalAppDesign.current
     val titleSize = (22f * titleScale).sp
     val titleLineHeight = (28f * titleScale).sp
+    val barHeight = (48f * (1f + ((titleScale - 1f).coerceAtLeast(0f) * 0.35f))).dp
 
     Surface(
         color = design.backgroundColor,
@@ -126,7 +128,7 @@ fun EditorialLibraryHeaderBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .height(56.dp)
+                .height(barHeight)
                 .padding(start = 20.dp, end = 7.dp),
         ) {
             if (centered) {
@@ -138,6 +140,7 @@ fun EditorialLibraryHeaderBar(
                         fontSize = titleSize,
                         lineHeight = titleLineHeight,
                         letterSpacing = 0.sp,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
                     ),
                     color = design.foregroundColor,
                     maxLines = 1,
@@ -168,6 +171,7 @@ fun EditorialLibraryHeaderBar(
                             fontSize = titleSize,
                             lineHeight = titleLineHeight,
                             letterSpacing = 0.sp,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
                         ),
                         color = design.foregroundColor,
                         maxLines = 1,
@@ -206,7 +210,7 @@ fun EditorialScreenTopBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .height(56.dp)
+                .height(48.dp)
                 .padding(horizontal = 7.dp),
         ) {
             if (centered) {
@@ -224,6 +228,7 @@ fun EditorialScreenTopBar(
                             fontSize = 22.sp,
                             lineHeight = 28.sp,
                             letterSpacing = 0.sp,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
                         ),
                         color = design.foregroundColor,
                         maxLines = 1,
@@ -247,7 +252,7 @@ fun EditorialScreenTopBar(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(56.dp)
+                        .height(48.dp)
                         .align(Alignment.CenterStart),
                 ) {
                     if (leading != null) {
@@ -263,6 +268,7 @@ fun EditorialScreenTopBar(
                                 fontSize = 22.sp,
                                 lineHeight = 28.sp,
                                 letterSpacing = 0.sp,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
                             ),
                             color = design.foregroundColor,
                             maxLines = 1,

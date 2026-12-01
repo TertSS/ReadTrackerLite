@@ -33,6 +33,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +41,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -96,7 +99,7 @@ fun EditorialAnalyticsContent(
             .fillMaxSize()
             .widthIn(max = 640.dp)
             .verticalScroll(rememberScrollState())
-            .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 24.dp)
+            .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp)
             .navigationBarsPadding(),
     ) {
         EditorialHeroWordsBlock(
@@ -138,6 +141,8 @@ fun EditorialAnalyticsContent(
     }
 
     editingGoal?.let { goal ->
+        val focusRequester = remember(goal) { FocusRequester() }
+        LaunchedEffect(goal) { runCatching { focusRequester.requestFocus() } }
         var text by remember(goal) {
             mutableStateOf((settings.goals[goal] ?: 0).takeIf { it > 0 }?.toString() ?: "")
         }
@@ -173,7 +178,9 @@ fun EditorialAnalyticsContent(
                             unfocusedTextColor = design.foregroundColor,
                             cursorColor = design.accent,
                         ),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focusRequester),
                     )
                     Text(
                         text = "0, чтобы убрать цель",
@@ -680,7 +687,7 @@ private fun EditorialFormatDetailSection(
                                         text = totalCount.toString(),
                                         style = editorialNumberStyle().copy(
                                             fontFamily = design.font,
-                                            fontSize = 13.sp,
+                                            fontSize = 12.5.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             letterSpacing = 0.sp,
                                         ),

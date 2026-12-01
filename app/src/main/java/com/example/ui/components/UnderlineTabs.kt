@@ -51,6 +51,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -425,9 +426,13 @@ private fun UnderlineTabItem(
         editorialMonoStyle().copy(
             fontSize = 15.sp,
             letterSpacing = 0.sp,
+            platformStyle = PlatformTextStyle(includeFontPadding = false),
         )
     } else {
-        MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp)
+        MaterialTheme.typography.labelLarge.copy(
+            fontSize = 13.sp,
+            platformStyle = PlatformTextStyle(includeFontPadding = false),
+        )
     }
 
     Box(
@@ -458,8 +463,8 @@ private fun UnderlineTabItem(
             .padding(
                 start = horizontalPadDp,
                 end = horizontalPadDp,
-                top = if (isNoAi) 10.dp else 0.dp,
-                bottom = if (isNoAi) 9.dp else 5.dp,
+                top = if (isNoAi) 2.dp else 0.dp,
+                bottom = if (isNoAi) 7.dp else 5.dp,
             ),
     ) {
         Text(
