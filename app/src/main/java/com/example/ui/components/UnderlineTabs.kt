@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -426,20 +425,21 @@ private fun UnderlineTabItem(
     val baseStyle = if (isNoAi) {
         editorialMonoStyle().copy(
             fontSize = 15.sp,
+            lineHeight = 16.sp,
             letterSpacing = 0.sp,
             platformStyle = PlatformTextStyle(includeFontPadding = false),
         )
     } else {
         MaterialTheme.typography.labelLarge.copy(
             fontSize = 13.sp,
+            lineHeight = 15.sp,
             platformStyle = PlatformTextStyle(includeFontPadding = false),
         )
     }
 
     Box(
-        contentAlignment = if (isNoAi) Alignment.BottomCenter else Alignment.Center,
+        contentAlignment = Alignment.Center,
         modifier = Modifier
-            .then(if (isNoAi) Modifier.heightIn(min = 48.dp) else Modifier)
             .onGloballyPositioned { coords ->
                 onPositioned(
                     TabBounds(
@@ -465,8 +465,8 @@ private fun UnderlineTabItem(
             .padding(
                 start = horizontalPadDp,
                 end = horizontalPadDp,
-                top = if (isNoAi) 8.dp else 0.dp,
-                bottom = if (isNoAi) 9.dp else 5.dp,
+                top = 0.dp,
+                bottom = if (isNoAi) 4.dp else 5.dp,
             ),
     ) {
         Text(

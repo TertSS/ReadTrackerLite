@@ -635,10 +635,64 @@ class AnalyticsAndSettingsUiTest {
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("book_card_sg1").assertIsDisplayed()
         composeRule.onNode(
-            hasText("Читаю") and hasAnyAncestor(hasTestTag("book_card_sg1")),
+            hasTestTag("book_card_sg1") and hasAnyAncestor(hasTestTag("library_page_reading")),
+        ).assertIsDisplayed()
+        composeRule.onNode(
+            hasText("Читаю") and hasAnyAncestor(hasTestTag("library_page_reading")),
             useUnmergedTree = true,
         ).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w411dp-h915dp")
+    fun noAiModeStatusTabsSitFlushUnderLibraryHeader() {
+        val summaries = sampleSummaries()
+        val grouped = groupBookSummariesByTab(summaries)
+
+        composeRule.setContent {
+            val settings = AppSettings(
+                noAiMode = true,
+                titleDividerMode = TitleDividerMode.WITHOUT_TOP,
+                smoothPhysics = false,
+            )
+            ReadTrackerTheme(settings = settings) {
+                LibraryScreen(
+                    allBooks = summaries,
+                    booksByTab = grouped,
+                    selectedTab = com.example.data.model.LibraryTab.ALL,
+                    settings = settings,
+                    onSelectTab = {},
+                    onOpenAnalytics = {},
+                    onOpenSettings = {},
+                    onAddBook = {},
+                    onOpenBook = {},
+                    onDeleteBook = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        val headerBottom = composeRule.onNodeWithTag("settings_button")
+            .fetchSemanticsNode()
+            .boundsInRoot
+            .bottom
+        val tabBounds = composeRule.onNodeWithTag("tab_all")
+            .fetchSemanticsNode()
+            .boundsInRoot
+
+        val gap = tabBounds.top - headerBottom
+        assertTrue(
+            "Expected compact 34dp header bar (headerBottom=${headerBottom}px)",
+            headerBottom <= 36f,
+        )
+        assertTrue(
+            "Expected status tabs directly beneath 34dp header (gap=${gap}px)",
+            gap in 0f..2f,
+        )
+        assertTrue(
+            "Expected compact tab height without 48dp top void (height=${tabBounds.height}px)",
+            tabBounds.height < 48f,
+        )
     }
 }

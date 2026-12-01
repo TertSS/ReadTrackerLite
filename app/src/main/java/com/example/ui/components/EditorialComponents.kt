@@ -69,6 +69,7 @@ fun EditorialIconButton(
     modifier: Modifier = Modifier,
     tint: Color? = null,
     testTag: String? = null,
+    visualSize: Dp = 40.dp,
 ) {
     val design = LocalAppDesign.current
     val smoothPhysics = LocalSmoothPhysics.current
@@ -84,7 +85,7 @@ fun EditorialIconButton(
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(40.dp)
+                .size(visualSize)
                 .springPressScale(
                     interactionSource = interactionSource,
                     enabled = smoothPhysics,
@@ -109,7 +110,7 @@ fun EditorialIconButton(
 }
 
 /**
- * Editorial Library top header: 56dp height, 22sp/28sp SemiBold title + icon-only actions.
+ * Editorial Library top header: compact 34dp base height so status tabs sit directly under the title.
  */
 @Composable
 fun EditorialLibraryHeaderBar(
@@ -121,8 +122,8 @@ fun EditorialLibraryHeaderBar(
 ) {
     val design = LocalAppDesign.current
     val titleSize = (22f * titleScale).sp
-    val titleLineHeight = (28f * titleScale).sp
-    val barHeight = (56f * (1f + ((titleScale - 1f).coerceAtLeast(0f) * 0.35f))).dp
+    val titleLineHeight = (24f * titleScale).sp
+    val barHeight = (34f * (1f + ((titleScale - 1f).coerceAtLeast(0f) * 0.45f))).dp
 
     Surface(
         color = design.backgroundColor,

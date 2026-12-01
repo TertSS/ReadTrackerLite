@@ -220,12 +220,14 @@ fun LibraryScreen(
                                 contentDescription = stringResource(R.string.cd_analytics),
                                 onClick = onOpenAnalytics,
                                 testTag = "analytics_button",
+                                visualSize = 34.dp,
                             )
                             EditorialIconButton(
                                 icon = Icons.Rounded.Settings,
                                 contentDescription = stringResource(R.string.cd_settings),
                                 onClick = onOpenSettings,
                                 testTag = "settings_button",
+                                visualSize = 34.dp,
                             )
                         },
                     )
@@ -330,6 +332,7 @@ fun LibraryScreen(
                 contentAlignment = Alignment.TopCenter,
                 modifier = Modifier
                     .fillMaxSize()
+                    .testTag("library_page_${pageTab.name.lowercase()}")
                     .graphicsLayer {
                         alpha = if (settings.smoothPhysics) {
                             val pageOffset = abs(
