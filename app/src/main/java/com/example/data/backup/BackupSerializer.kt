@@ -197,7 +197,6 @@ object BackupSerializer {
         root.put("centerAppBarTitle", s.centerAppBarTitle)
         root.put("smoothPhysics", s.smoothPhysics)
         root.put("noAiMode", s.noAiMode)
-        root.put("noAiSolidProgressBar", s.noAiSolidProgressBar)
         root.put("libTitleBook", s.customLibraryTitle)
         root.put(
             "statsSections",
@@ -349,7 +348,6 @@ object BackupSerializer {
             centerAppBarTitle = obj.optBoolean("centerAppBarTitle", current.centerAppBarTitle),
             smoothPhysics = obj.optBoolean("smoothPhysics", current.smoothPhysics),
             noAiMode = obj.optBoolean("noAiMode", current.noAiMode),
-            noAiSolidProgressBar = obj.optBoolean("noAiSolidProgressBar", current.noAiSolidProgressBar),
             customLibraryTitle = obj.optString("libTitleBook", current.customLibraryTitle).trim(),
             analyticsSections = sections,
             formatCompactHideIcons = obj.optBoolean("formatCompactHideIcons", current.formatCompactHideIcons),

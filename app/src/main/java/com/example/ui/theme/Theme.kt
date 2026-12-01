@@ -28,8 +28,6 @@ data class AppDesignTokens(
     val isDark: Boolean,
     val isAmoled: Boolean,
     val isNoAi: Boolean = false,
-    val useSolidProgressBar: Boolean = false,
-    val useStandardFont: Boolean = false,
     val font: androidx.compose.ui.text.font.FontFamily = androidx.compose.ui.text.font.FontFamily.Default,
     val backgroundColor: Color,
     val cardColor: Color,
@@ -121,8 +119,6 @@ fun ReadTrackerTheme(
     val designTokens = remember(
         settings.themeMode,
         settings.noAiMode,
-        settings.noAiSolidProgressBar,
-        settings.noAiStandardFont,
         settings.accentColor,
         settings.plannedColor,
         settings.readingColor,
@@ -167,15 +163,13 @@ fun ReadTrackerTheme(
             }
             val fg = if (isDark) NoAiDarkFg else NoAiLightFg
             val muted = if (isDark) NoAiDarkMuted else NoAiLightMuted
-            val boxFill = if (isDark) Color(0xFF221F1A) else Color(0xFFE6E0D3)
+            val boxFill = if (isDark) Color(0xFF212325) else Color(0xFFE2E2DD)
 
             AppDesignTokens(
                 isDark = isDark,
                 isAmoled = isAmoled,
                 isNoAi = true,
-                useSolidProgressBar = settings.noAiSolidProgressBar,
-                useStandardFont = settings.noAiStandardFont,
-                font = if (settings.noAiStandardFont) androidx.compose.ui.text.font.FontFamily.Default else LiterataFontFamily,
+                font = androidx.compose.ui.text.font.FontFamily.Default,
                 backgroundColor = bg,
                 cardColor = card,
                 boxButtonColor = boxFill,
@@ -189,13 +183,13 @@ fun ReadTrackerTheme(
                 pausedColor = resolveNoAiColor(settings.pausedColor, DefaultColors.PAUSED, NoAiPaused, NoAiPausedLight),
                 completedColor = resolveNoAiColor(settings.completedColor, DefaultColors.COMPLETED, NoAiCompleted, NoAiCompletedLight),
                 droppedColor = resolveNoAiColor(settings.droppedColor, DefaultColors.DROPPED, NoAiDropped, NoAiDroppedLight),
-                tagSeriesColor = resolveNoAiColor(settings.tagSeriesColor, DefaultColors.TAG_SERIES, NoAiCompleted, NoAiCompletedLight),
-                tagWebColor = resolveNoAiColor(settings.tagWebColor, DefaultColors.TAG_WEB, NoAiPaused, NoAiPausedLight),
-                tagSingleColor = resolveNoAiColor(settings.tagSingleColor, DefaultColors.TAG_SINGLE, NoAiAccent, NoAiAccentLight),
-                formatSeriesColor = resolveNoAiColor(settings.formatSeriesColor, DefaultColors.FORMAT_SERIES, NoAiCompleted, NoAiCompletedLight),
-                formatWebColor = resolveNoAiColor(settings.formatWebColor, DefaultColors.FORMAT_WEB, NoAiPlanned, NoAiPlannedLight),
-                formatSingleColor = resolveNoAiColor(settings.formatSingleColor, DefaultColors.FORMAT_SINGLE, NoAiReading, NoAiReadingLight),
-                cardRadius = 10.dp,
+                tagSeriesColor = resolveNoAiColor(settings.tagSeriesColor, DefaultColors.TAG_SERIES, NoAiDarkMuted, NoAiLightMuted),
+                tagWebColor = resolveNoAiColor(settings.tagWebColor, DefaultColors.TAG_WEB, NoAiDarkMuted, NoAiLightMuted),
+                tagSingleColor = resolveNoAiColor(settings.tagSingleColor, DefaultColors.TAG_SINGLE, NoAiDarkMuted, NoAiLightMuted),
+                formatSeriesColor = resolveNoAiColor(settings.formatSeriesColor, DefaultColors.FORMAT_SERIES, NoAiDarkMuted, NoAiLightMuted),
+                formatWebColor = resolveNoAiColor(settings.formatWebColor, DefaultColors.FORMAT_WEB, NoAiDarkMuted, NoAiLightMuted),
+                formatSingleColor = resolveNoAiColor(settings.formatSingleColor, DefaultColors.FORMAT_SINGLE, NoAiDarkMuted, NoAiLightMuted),
+                cardRadius = 6.dp,
                 smallRadius = 6.dp,
                 borderWidth = 1.dp,
                 sectionGap = 24.dp,
@@ -306,9 +300,8 @@ fun ReadTrackerTheme(
         }
     }
 
-    val isStandardFont = !isNoAi || settings.noAiStandardFont
-    val activeFontFamily = if (isStandardFont) androidx.compose.ui.text.font.FontFamily.Default else LiterataFontFamily
-    val activeTypography = if (isNoAi && !settings.noAiStandardFont) EditorialTypography else AppTypography
+    val activeFontFamily = androidx.compose.ui.text.font.FontFamily.Default
+    val activeTypography = AppTypography
 
     CompositionLocalProvider(
         LocalAppDesign provides designTokens,

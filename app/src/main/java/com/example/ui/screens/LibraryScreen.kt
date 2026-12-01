@@ -10,13 +10,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -33,6 +36,7 @@ import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -53,11 +57,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.data.model.BookFormat
+import com.example.data.model.BookStatus
 import com.example.data.model.BookSummary
 import com.example.data.model.LibraryTab
 import com.example.data.settings.AppSettings
@@ -72,6 +79,7 @@ import com.example.ui.components.BoxedIconButton
 import com.example.ui.components.EditorialBookRowCompact
 import com.example.ui.components.EditorialBookRowMinimal
 import com.example.ui.components.EditorialBookRowNumbers
+import com.example.ui.components.EditorialDialog
 import com.example.ui.components.EditorialHairlineDivider
 import com.example.ui.components.EditorialIconButton
 import com.example.ui.components.EditorialLibraryHeaderBar
@@ -79,6 +87,7 @@ import com.example.ui.components.PhysicsVerticalOverscrollContainer
 import com.example.ui.components.UnderlineStatusTabs
 import com.example.ui.components.springPressScale
 import com.example.ui.theme.LocalAppDesign
+import com.example.ui.theme.noAiWeight
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -106,12 +115,27 @@ fun LibraryScreen(
         initialRenderDone = true
     }
 
-    val tabs = LibraryTab.entries
+    val tabs = remember(design.isNoAi) {
+        if (design.isNoAi) {
+            listOf(
+                LibraryTab.ALL,
+                LibraryTab.READING,
+                LibraryTab.PLANNED,
+                LibraryTab.PAUSED,
+                LibraryTab.COMPLETED,
+                LibraryTab.DROPPED,
+            )
+        } else {
+            LibraryTab.entries
+        }
+    }
+    val initialPage = tabs.indexOf(selectedTab).coerceAtLeast(0)
     val pagerState = rememberPagerState(
-        initialPage = selectedTab.ordinal,
+        initialPage = initialPage,
         pageCount = { tabs.size },
     )
     val currentTabState by rememberUpdatedState(selectedTab)
+    val currentTabsState by rememberUpdatedState(tabs)
     val onSelectTabState by rememberUpdatedState(onSelectTab)
 
     var programmaticTargetPage by remember { mutableStateOf<Int?>(null) }
@@ -121,7 +145,7 @@ fun LibraryScreen(
             .distinctUntilChanged()
             .collect { (page, scrolling) ->
                 if (!scrolling && programmaticTargetPage == null) {
-                    val tab = tabs[page]
+                    val tab = currentTabsState.getOrNull(page) ?: return@collect
                     if (tab != currentTabState) {
                         onSelectTabState(tab)
                     }
@@ -129,8 +153,8 @@ fun LibraryScreen(
             }
     }
 
-    LaunchedEffect(selectedTab) {
-        val targetPage = selectedTab.ordinal
+    LaunchedEffect(selectedTab, tabs) {
+        val targetPage = tabs.indexOf(selectedTab).coerceAtLeast(0)
         if (pagerState.currentPage != targetPage ||
             abs(pagerState.currentPageOffsetFraction) > 0.001f
         ) {
@@ -237,6 +261,7 @@ fun LibraryScreen(
                 UnderlineStatusTabs(
                     selectedTab = selectedTab,
                     onSelectTab = onSelectTab,
+                    tabs = tabs,
                     dividerPosition = effectiveStatusDivider,
                     smoothPhysics = settings.smoothPhysics,
                     pagerPositionProvider = {
@@ -251,22 +276,27 @@ fun LibraryScreen(
                 onClick = onAddBook,
                 interactionSource = fabInteractionSource,
                 containerColor = design.accent,
-                contentColor = if (design.isNoAi) design.backgroundColor else Color.White,
-                shape = RoundedCornerShape(if (design.isNoAi) 18.dp else 14.dp),
+                contentColor = if (design.isNoAi) MaterialTheme.colorScheme.onPrimary else Color.White,
+                shape = RoundedCornerShape(if (design.isNoAi) design.cardRadius else 14.dp),
+                elevation = if (design.isNoAi) {
+                    FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp)
+                } else {
+                    FloatingActionButtonDefaults.elevation()
+                },
                 modifier = Modifier
                     .navigationBarsPadding()
-                    .then(if (design.isNoAi) Modifier.padding(end = 4.dp, bottom = 4.dp).size(60.dp) else Modifier)
+                    .then(if (design.isNoAi) Modifier.padding(end = 4.dp, bottom = 8.dp).size(52.dp) else Modifier)
                     .springPressScale(
                         interactionSource = fabInteractionSource,
                         enabled = settings.smoothPhysics,
-                        pressedScale = 0.92f,
+                        pressedScale = if (design.isNoAi) 0.96f else 0.92f,
                     )
                     .testTag("add_book_fab"),
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Add,
                     contentDescription = stringResource(R.string.cd_add_title),
-                    modifier = if (design.isNoAi) Modifier.size(26.dp) else Modifier,
+                    modifier = if (design.isNoAi) Modifier.size(24.dp) else Modifier,
                 )
             }
         },
@@ -313,45 +343,87 @@ fun LibraryScreen(
                     },
             ) {
                 if (pageBooks.isEmpty()) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .widthIn(max = 400.dp)
-                            .padding(horizontal = 32.dp)
-                            .navigationBarsPadding(),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.MenuBook,
-                            contentDescription = null,
-                            tint = design.mutedTextColor.copy(alpha = 0.45f),
-                            modifier = Modifier.size(48.dp),
-                        )
-                        Spacer(modifier = Modifier.height(14.dp))
-                        Text(
-                            text = if (allBooks.isEmpty()) {
-                                "Библиотека пока пуста"
-                            } else {
-                                "Нет тайтлов со статусом «${pageTab.label}»"
-                            },
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                            ),
-                            color = design.foregroundColor,
-                            textAlign = TextAlign.Center,
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = "Нажмите +, чтобы добавить новую серию, веб-новеллу или отдельный том",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = design.mutedTextColor,
-                            textAlign = TextAlign.Center,
-                        )
+                    if (design.isNoAi) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .widthIn(max = 400.dp)
+                                .padding(horizontal = 32.dp)
+                                .navigationBarsPadding(),
+                        ) {
+                            Text(
+                                text = if (allBooks.isEmpty()) {
+                                    "Здесь пока ничего нет. Добавьте тайтл кнопкой «+»."
+                                } else {
+                                    "Нет тайтлов со статусом «${pageTab.label}»"
+                                },
+                                style = TextStyle(
+                                    fontFamily = design.font,
+                                    fontWeight = FontWeight.Normal,
+                                    fontSize = 15.sp,
+                                    lineHeight = 22.sp,
+                                    letterSpacing = 0.sp,
+                                ),
+                                color = design.mutedTextColor,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    } else {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .widthIn(max = 400.dp)
+                                .padding(horizontal = 32.dp)
+                                .navigationBarsPadding(),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.MenuBook,
+                                contentDescription = null,
+                                tint = design.mutedTextColor.copy(alpha = 0.45f),
+                                modifier = Modifier.size(48.dp),
+                            )
+                            Spacer(modifier = Modifier.height(14.dp))
+                            Text(
+                                text = if (allBooks.isEmpty()) {
+                                    "Библиотека пока пуста"
+                                } else {
+                                    "Нет тайтлов со статусом «${pageTab.label}»"
+                                },
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold,
+                                ),
+                                color = design.foregroundColor,
+                                textAlign = TextAlign.Center,
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Нажмите +, чтобы добавить новую серию, веб-новеллу или отдельный том",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = design.mutedTextColor,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
                     }
                 } else {
                     val listState = rememberLazyListState()
+                    val formatGroups = remember(pageBooks, design.isNoAi) {
+                        if (design.isNoAi) {
+                            listOf(
+                                BookFormat.SERIES to "Серии",
+                                BookFormat.WEB to "Веб",
+                                BookFormat.SINGLE to "Одиночные тома",
+                            ).mapNotNull { (fmt, label) ->
+                                val list = pageBooks.filter { it.format == fmt }
+                                if (list.isEmpty()) null else Triple(fmt, label, list)
+                            }
+                        } else {
+                            emptyList()
+                        }
+                    }
                     PhysicsVerticalOverscrollContainer(
                         enabled = settings.smoothPhysics,
                         modifier = Modifier.fillMaxSize(),
@@ -371,78 +443,139 @@ fun LibraryScreen(
                                     .widthIn(max = 680.dp)
                                     .navigationBarsPadding(),
                             ) {
-                                itemsIndexed(
-                                    items = pageBooks,
-                                    key = { _, it -> it.id },
-                                    contentType = { _, _ -> settings.cardStyle to design.isNoAi },
-                                ) { idx, book ->
-                                    val itemMod = if (settings.smoothPhysics && initialRenderDone) {
-                                        Modifier.animateItem(
-                                            fadeInSpec = spring(stiffness = 450f),
-                                            placementSpec = spring(
-                                                dampingRatio = 0.82f,
-                                                stiffness = 420f,
-                                            ),
-                                            fadeOutSpec = spring(stiffness = 450f),
-                                        )
-                                    } else {
-                                        Modifier
-                                    }
-                                    val onClickBook = remember(book.id, onOpenBook) {
-                                        { onOpenBook(book.id) }
-                                    }
-                                    val onLongClickBook = remember(book) {
-                                        { pendingDelete = book }
-                                    }
-                                    if (design.isNoAi) {
-                                        val showRowTopDivider = when (settings.titleDividerMode) {
-                                            TitleDividerMode.ALL -> idx > 0 || settings.statusDividerPosition == StatusDividerPosition.HIDDEN
-                                            TitleDividerMode.WITHOUT_TOP -> idx > 0
-                                            TitleDividerMode.NONE -> false
-                                        }
-                                        Column(modifier = itemMod) {
-                                            if (showRowTopDivider) {
-                                                EditorialHairlineDivider(
-                                                    modifier = Modifier.padding(horizontal = 20.dp),
+                                if (design.isNoAi) {
+                                    formatGroups.forEach { (fmt, groupLabel, groupBooks) ->
+                                        item(key = "group_header_${pageTab.name}_${fmt.name}") {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 6.dp),
+                                            ) {
+                                                Text(
+                                                    text = groupLabel,
+                                                    style = TextStyle(
+                                                        fontFamily = design.font,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        fontSize = 13.sp,
+                                                        letterSpacing = 0.sp,
+                                                    ),
+                                                    color = design.mutedTextColor,
                                                 )
-                                            }
-                                            when (settings.cardStyle) {
-                                                CardStyle.COMPACT -> EditorialBookRowCompact(
-                                                    book = book,
-                                                    showStatusLabel = settings.showStatusLabel,
-                                                    showCardArrow = settings.showCardArrow,
-                                                    singleLineTitle = settings.singleLineTitle,
-                                                    cardScale = settings.cardScale,
-                                                    smoothPhysics = settings.smoothPhysics,
-                                                    onClick = onClickBook,
-                                                    onLongClick = onLongClickBook,
-                                                    isFirst = idx == 0,
-                                                )
-                                                CardStyle.MINIMAL -> EditorialBookRowMinimal(
-                                                    book = book,
-                                                    showStatusLabel = settings.showStatusLabel,
-                                                    showCardArrow = settings.showCardArrow,
-                                                    singleLineTitle = settings.singleLineTitle,
-                                                    cardScale = settings.cardScale,
-                                                    smoothPhysics = settings.smoothPhysics,
-                                                    onClick = onClickBook,
-                                                    onLongClick = onLongClickBook,
-                                                    isFirst = idx == 0,
-                                                )
-                                                CardStyle.NUMBERS -> EditorialBookRowNumbers(
-                                                    book = book,
-                                                    showStatusLabel = settings.showStatusLabel,
-                                                    showCardArrow = settings.showCardArrow,
-                                                    singleLineTitle = settings.singleLineTitle,
-                                                    cardScale = settings.cardScale,
-                                                    smoothPhysics = settings.smoothPhysics,
-                                                    onClick = onClickBook,
-                                                    onLongClick = onLongClickBook,
-                                                    isFirst = idx == 0,
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Text(
+                                                    text = groupBooks.size.toString(),
+                                                    style = TextStyle(
+                                                        fontFamily = design.font,
+                                                        fontWeight = FontWeight.Normal,
+                                                        fontSize = 13.sp,
+                                                        letterSpacing = 0.sp,
+                                                    ),
+                                                    color = design.mutedTextColor,
                                                 )
                                             }
                                         }
-                                    } else {
+                                        itemsIndexed(
+                                            items = groupBooks,
+                                            key = { _, it -> it.id },
+                                            contentType = { _, _ -> settings.cardStyle to true },
+                                        ) { idx, book ->
+                                            val itemMod = if (settings.smoothPhysics && initialRenderDone) {
+                                                Modifier.animateItem(
+                                                    fadeInSpec = spring(stiffness = 450f),
+                                                    placementSpec = spring(
+                                                        dampingRatio = 0.82f,
+                                                        stiffness = 420f,
+                                                    ),
+                                                    fadeOutSpec = spring(stiffness = 450f),
+                                                )
+                                            } else {
+                                                Modifier
+                                            }
+                                            val onClickBook = remember(book.id, onOpenBook) {
+                                                { onOpenBook(book.id) }
+                                            }
+                                            val onLongClickBook = remember(book) {
+                                                { pendingDelete = book }
+                                            }
+                                            val showRowTopDivider = when (settings.titleDividerMode) {
+                                                TitleDividerMode.ALL -> true
+                                                TitleDividerMode.WITHOUT_TOP -> idx > 0
+                                                TitleDividerMode.NONE -> false
+                                            }
+                                            Column(modifier = itemMod) {
+                                                if (showRowTopDivider) {
+                                                    EditorialHairlineDivider(
+                                                        modifier = Modifier.padding(horizontal = 20.dp),
+                                                    )
+                                                }
+                                                when (settings.cardStyle) {
+                                                    CardStyle.COMPACT -> EditorialBookRowCompact(
+                                                        book = book,
+                                                        showStatusLabel = settings.showStatusLabel,
+                                                        showCardArrow = settings.showCardArrow,
+                                                        singleLineTitle = settings.singleLineTitle,
+                                                        cardScale = settings.cardScale,
+                                                        smoothPhysics = settings.smoothPhysics,
+                                                        onClick = onClickBook,
+                                                        onLongClick = onLongClickBook,
+                                                        isFirst = idx == 0,
+                                                    )
+                                                    CardStyle.MINIMAL -> EditorialBookRowMinimal(
+                                                        book = book,
+                                                        showStatusLabel = settings.showStatusLabel,
+                                                        showCardArrow = settings.showCardArrow,
+                                                        singleLineTitle = settings.singleLineTitle,
+                                                        cardScale = settings.cardScale,
+                                                        smoothPhysics = settings.smoothPhysics,
+                                                        onClick = onClickBook,
+                                                        onLongClick = onLongClickBook,
+                                                        isFirst = idx == 0,
+                                                    )
+                                                    CardStyle.NUMBERS -> EditorialBookRowNumbers(
+                                                        book = book,
+                                                        showStatusLabel = settings.showStatusLabel,
+                                                        showCardArrow = settings.showCardArrow,
+                                                        singleLineTitle = settings.singleLineTitle,
+                                                        cardScale = settings.cardScale,
+                                                        smoothPhysics = settings.smoothPhysics,
+                                                        onClick = onClickBook,
+                                                        onLongClick = onLongClickBook,
+                                                        isFirst = idx == 0,
+                                                    )
+                                                }
+                                                if (idx == groupBooks.lastIndex && settings.titleDividerMode != TitleDividerMode.NONE) {
+                                                    EditorialHairlineDivider(
+                                                        modifier = Modifier.padding(horizontal = 20.dp),
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    itemsIndexed(
+                                        items = pageBooks,
+                                        key = { _, it -> it.id },
+                                        contentType = { _, _ -> settings.cardStyle to false },
+                                    ) { _, book ->
+                                        val itemMod = if (settings.smoothPhysics && initialRenderDone) {
+                                            Modifier.animateItem(
+                                                fadeInSpec = spring(stiffness = 450f),
+                                                placementSpec = spring(
+                                                    dampingRatio = 0.82f,
+                                                    stiffness = 420f,
+                                                ),
+                                                fadeOutSpec = spring(stiffness = 450f),
+                                            )
+                                        } else {
+                                            Modifier
+                                        }
+                                        val onClickBook = remember(book.id, onOpenBook) {
+                                            { onOpenBook(book.id) }
+                                        }
+                                        val onLongClickBook = remember(book) {
+                                            { pendingDelete = book }
+                                        }
                                         when (settings.cardStyle) {
                                             CardStyle.COMPACT -> BookCardCompact(
                                                 book = book,
@@ -480,13 +613,6 @@ fun LibraryScreen(
                                         }
                                     }
                                 }
-                                if (design.isNoAi && settings.titleDividerMode != TitleDividerMode.NONE) {
-                                    item(key = "editorial_bottom_hairline") {
-                                        EditorialHairlineDivider(
-                                            modifier = Modifier.padding(horizontal = 20.dp),
-                                        )
-                                    }
-                                }
                             }
                         }
                     }
@@ -496,47 +622,93 @@ fun LibraryScreen(
     }
 
     pendingDelete?.let { target ->
-        AlertDialog(
-            onDismissRequest = { pendingDelete = null },
-            containerColor = design.cardColor,
-            shape = RoundedCornerShape(design.cardRadius + 2.dp),
-            title = {
-                Text(
-                    text = "Удалить тайтл?",
-                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp),
-                    color = design.foregroundColor,
-                )
-            },
-            text = {
-                Text(
-                    text = "«${target.title}» будет удалён из библиотеки без возможности восстановления.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = design.mutedTextColor,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onDeleteBook(target.id)
-                        pendingDelete = null
-                    },
-                    modifier = Modifier.testTag("confirm_delete_book"),
-                ) {
+        if (design.isNoAi) {
+            EditorialDialog(
+                onDismissRequest = { pendingDelete = null },
+                title = "Удалить тайтл?",
+                text = {
                     Text(
-                        text = "Удалить",
-                        color = Color(settings.droppedColor),
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) {
-                    Text(
-                        text = "Отмена",
+                        text = "«${target.title}» будет удалён без возможности восстановления.",
+                        style = TextStyle(
+                            fontFamily = design.font,
+                            fontWeight = FontWeight.Normal,
+                            fontSize = 15.sp,
+                            lineHeight = 22.sp,
+                            letterSpacing = 0.sp,
+                        ),
                         color = design.mutedTextColor,
                     )
-                }
-            },
-        )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            onDeleteBook(target.id)
+                            pendingDelete = null
+                        },
+                        modifier = Modifier.testTag("confirm_delete_book"),
+                    ) {
+                        Text(
+                            text = "Удалить",
+                            color = design.statusColor(BookStatus.DROPPED),
+                            fontSize = 15.sp,
+                            fontWeight = noAiWeight(FontWeight.Bold),
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingDelete = null }) {
+                        Text(
+                            text = "Отмена",
+                            color = design.mutedTextColor,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Normal,
+                        )
+                    }
+                },
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = { pendingDelete = null },
+                containerColor = design.cardColor,
+                shape = RoundedCornerShape(design.cardRadius + 2.dp),
+                title = {
+                    Text(
+                        text = "Удалить тайтл?",
+                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp),
+                        color = design.foregroundColor,
+                    )
+                },
+                text = {
+                    Text(
+                        text = "«${target.title}» будет удалён из библиотеки без возможности восстановления.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = design.mutedTextColor,
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            onDeleteBook(target.id)
+                            pendingDelete = null
+                        },
+                        modifier = Modifier.testTag("confirm_delete_book"),
+                    ) {
+                        Text(
+                            text = "Удалить",
+                            color = Color(settings.droppedColor),
+                            fontWeight = noAiWeight(FontWeight.Bold),
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingDelete = null }) {
+                        Text(
+                            text = "Отмена",
+                            color = design.mutedTextColor,
+                        )
+                    }
+                },
+            )
+        }
     }
 }

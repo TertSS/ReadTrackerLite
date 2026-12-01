@@ -48,14 +48,17 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.LibraryTab
 import com.example.data.settings.StatusDividerPosition
-import com.example.ui.theme.EditorialMonoTextStyle
 import com.example.ui.theme.LocalAppDesign
 import com.example.ui.theme.LocalSmoothPhysics
+import com.example.ui.theme.editorialMonoStyle
 import kotlinx.coroutines.flow.first
 import kotlin.math.abs
 import kotlin.math.floor
@@ -129,6 +132,7 @@ fun UnderlineStatusTabs(
     selectedTab: LibraryTab,
     onSelectTab: (LibraryTab) -> Unit,
     modifier: Modifier = Modifier,
+    tabs: List<LibraryTab> = LibraryTab.entries,
     dividerPosition: StatusDividerPosition = StatusDividerPosition.BOTTOM,
     smoothPhysics: Boolean = LocalSmoothPhysics.current,
     pagerPositionProvider: (() -> Float)? = null,
@@ -136,32 +140,33 @@ fun UnderlineStatusTabs(
     val design = LocalAppDesign.current
     val scrollState = rememberScrollState()
     val density = LocalDensity.current
-    val tabCount = LibraryTab.entries.size
-    val bounds = remember {
+    val tabCount = tabs.size
+    val bounds = remember(tabCount) {
         mutableStateListOf<TabBounds>().apply {
             repeat(tabCount) { add(TabBounds()) }
         }
     }
     var viewportWidthPx by remember { mutableIntStateOf(0) }
     val isNoAi = design.isNoAi
-    val outerPadDp = if (isNoAi) 15.dp else 6.dp
+    val outerPadDp = if (isNoAi) 11.dp else 6.dp
     val outerPadPx = with(density) { outerPadDp.roundToPx() }
-    val itemHorizontalPadDp = if (isNoAi) 5.dp else 10.dp
+    val itemHorizontalPadDp = if (isNoAi) 9.dp else 10.dp
     val horizontalPadPx = with(density) { itemHorizontalPadDp.roundToPx() }
     val edgeMarginPx = with(density) { (if (isNoAi) 20.dp else 16.dp).toPx() }
     val fadePx = with(density) { 14.dp.toPx() }
     val indicatorHeightPx = with(density) { (if (isNoAi) 2.dp else 2.4.dp).toPx() }
     val indicatorCornerPx = with(density) { (if (isNoAi) 0.dp else 2.dp).toPx() }
 
-    val currentSelectedTab by rememberUpdatedState(selectedTab)
+    val selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0)
+    val currentSelectedIndex by rememberUpdatedState(selectedIndex)
     val currentProvider by rememberUpdatedState(pagerPositionProvider)
 
     // Continuous velocity-preserving spring states for elastic underline & smooth scroll physics
-    var leadPos by remember { mutableFloatStateOf(selectedTab.ordinal.toFloat()) }
-    var trailPos by remember { mutableFloatStateOf(selectedTab.ordinal.toFloat()) }
+    var leadPos by remember { mutableFloatStateOf(selectedIndex.toFloat()) }
+    var trailPos by remember { mutableFloatStateOf(selectedIndex.toFloat()) }
 
     fun readTargetTabPos(): Float {
-        val rawPos = currentProvider?.invoke() ?: currentSelectedTab.ordinal.toFloat()
+        val rawPos = currentProvider?.invoke() ?: currentSelectedIndex.toFloat()
         return rawPos.coerceIn(0f, (tabCount - 1).toFloat())
     }
 
@@ -357,10 +362,11 @@ fun UnderlineStatusTabs(
                 Row(
                     verticalAlignment = Alignment.Bottom,
                 ) {
-                    LibraryTab.entries.forEachIndexed { idx, tab ->
+                    tabs.forEachIndexed { idx, tab ->
                         UnderlineTabItem(
                             tab = tab,
                             index = idx,
+                            isSelected = tab == selectedTab,
                             activeColor = if (isNoAi) design.foregroundColor else design.accent,
                             mutedColor = design.mutedTextColor,
                             isNoAi = isNoAi,
@@ -379,7 +385,9 @@ fun UnderlineStatusTabs(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(if (isNoAi) 1.5.dp else 2.4.dp))
+                if (!isNoAi) {
+                    Spacer(modifier = Modifier.height(2.4.dp))
+                }
             }
         }
 
@@ -396,6 +404,7 @@ fun UnderlineStatusTabs(
 private fun UnderlineTabItem(
     tab: LibraryTab,
     index: Int,
+    isSelected: Boolean,
     activeColor: Color,
     mutedColor: Color,
     isNoAi: Boolean,
@@ -413,9 +422,9 @@ private fun UnderlineTabItem(
     }
     val interactionSource = remember { MutableInteractionSource() }
     val baseStyle = if (isNoAi) {
-        EditorialMonoTextStyle.copy(
-            fontSize = 10.5.sp,
-            letterSpacing = (-0.1).sp,
+        editorialMonoStyle().copy(
+            fontSize = 15.sp,
+            letterSpacing = 0.sp,
         )
     } else {
         MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp)
@@ -439,22 +448,24 @@ private fun UnderlineTabItem(
                 pressedScale = 0.94f,
             )
             .clip(RoundedCornerShape(6.dp))
+            .semantics { selected = isSelected }
             .clickable(
                 interactionSource = interactionSource,
                 indication = androidx.compose.material3.ripple(),
+                role = Role.Tab,
                 onClick = onClick,
             )
             .padding(
                 start = horizontalPadDp,
                 end = horizontalPadDp,
-                top = 0.dp,
-                bottom = if (isNoAi) 4.dp else 5.dp,
+                top = if (isNoAi) 10.dp else 0.dp,
+                bottom = if (isNoAi) 9.dp else 5.dp,
             ),
     ) {
         Text(
             text = tab.label,
             style = baseStyle.copy(
-                fontWeight = if (isNoAi) FontWeight.Normal else FontWeight.Medium,
+                fontWeight = FontWeight.Normal.let { if (isNoAi) it else FontWeight.Medium },
             ),
             color = mutedColor,
             maxLines = 1,
@@ -465,7 +476,7 @@ private fun UnderlineTabItem(
         Text(
             text = tab.label,
             style = baseStyle.copy(
-                fontWeight = if (isNoAi) FontWeight.Medium else FontWeight.Bold,
+                fontWeight = if (isNoAi) FontWeight.SemiBold else FontWeight.Bold,
             ),
             color = activeColor,
             maxLines = 1,

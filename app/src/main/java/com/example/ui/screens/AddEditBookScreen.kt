@@ -88,6 +88,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -101,27 +102,28 @@ import com.example.data.model.ChapterEntry
 import com.example.data.model.VolumeEntry
 import com.example.ui.components.AppHeaderBar
 import com.example.ui.components.BoxedIconButton
+import com.example.ui.components.EditorialDialog
 import com.example.ui.components.PhysicsVerticalOverscrollContainer
 import com.example.ui.components.SectionLabel
 import com.example.ui.components.StyledCardContainer
 import com.example.ui.components.fmtNum
 import com.example.ui.components.fmtVolumeNum
 import com.example.ui.components.springPressScale
-import com.example.ui.theme.EditorialMonoTextStyle
-import com.example.ui.theme.LiterataFontFamily
 import com.example.ui.theme.LocalAppDesign
 import com.example.ui.theme.LocalSmoothPhysics
 import com.example.ui.theme.NumberTextStyle
+import com.example.ui.theme.editorialMonoStyle
+import com.example.ui.theme.noAiWeight
 import kotlinx.coroutines.launch
 import java.util.UUID
 
-private data class EditableVolumeRow(
+internal data class EditableVolumeRow(
     val key: String = UUID.randomUUID().toString(),
     val volumeText: String,
     val wordsText: String,
 )
 
-private data class EditableChapterRow(
+internal data class EditableChapterRow(
     val key: String = UUID.randomUUID().toString(),
     val startChapter: Int,
     val endChapter: Int,
@@ -153,7 +155,10 @@ fun AddEditBookScreen(
     var step by remember { mutableIntStateOf(0) }
 
     var title by remember(existingBook?.id) { mutableStateOf(existingBook?.title ?: "") }
-    var status by remember(existingBook?.id) { mutableStateOf(existingBook?.status ?: BookStatus.PLANNED) }
+    var titleError by remember { mutableStateOf(false) }
+    var status by remember(existingBook?.id, design.isNoAi) {
+        mutableStateOf(existingBook?.status ?: if (design.isNoAi) BookStatus.READING else BookStatus.PLANNED)
+    }
     var format by remember(existingBook?.id) { mutableStateOf(existingBook?.format ?: BookFormat.SERIES) }
     var countVolumes by remember(existingBook?.id) { mutableStateOf(existingBook?.countVolumes ?: true) }
     var isOngoing by remember(existingBook?.id) { mutableStateOf(existingBook?.isOngoing ?: false) }
@@ -187,7 +192,7 @@ fun AddEditBookScreen(
         mutableStateOf(existingBook?.useDetailedChapters == true && existingBook.format == BookFormat.WEB)
     }
 
-    val volumeRows = remember(existingBook?.id) {
+    val volumeRows = remember(existingBook?.id, design.isNoAi) {
         mutableStateListOf<EditableVolumeRow>().apply {
             if (existingBook != null && existingBook.volumeEntries.isNotEmpty()) {
                 existingBook.volumeEntries.forEach {
@@ -198,7 +203,7 @@ fun AddEditBookScreen(
                         ),
                     )
                 }
-            } else {
+            } else if (!design.isNoAi) {
                 add(EditableVolumeRow(volumeText = "1", wordsText = ""))
             }
         }
@@ -220,26 +225,53 @@ fun AddEditBookScreen(
         }
     }
 
-    // Inputs for adding range or single chapter in Web detailed mode
+    // Inputs for adding range or single chapter in Web detailed mode, and quick-add volumes in No AI mode
+    var addVolumeNumText by remember { mutableStateOf("") }
+    var addVolumeWordsText by remember { mutableStateOf("") }
+    var addVolumeError by remember { mutableStateOf<String?>(null) }
     var rangeFromText by remember { mutableStateOf("") }
     var rangeToText by remember { mutableStateOf("") }
     var rangeWordsText by remember { mutableStateOf("") }
+    var addRangeError by remember { mutableStateOf<String?>(null) }
     var singleChapterNumText by remember { mutableStateOf("") }
     var singleChapterWordsText by remember { mutableStateOf("") }
+    var addSingleChapterError by remember { mutableStateOf<String?>(null) }
 
     var pendingFormatChange by remember { mutableStateOf<BookFormat?>(null) }
 
     fun hasEnteredProgress(): Boolean {
         val w = manualWordsText.toIntOrNull() ?: 0
-        val v = manualVolumesText.toIntOrNull() ?: 0
+        val v = if (format == BookFormat.SINGLE) 0 else (manualVolumesText.toIntOrNull() ?: 0)
         val wc = manualWebChaptersText.toIntOrNull() ?: 0
+        val tv = if (design.isNoAi) (totalVolumesText.toIntOrNull() ?: 0) else 0
+        val tw = if (design.isNoAi) (totalWebChaptersText.toIntOrNull() ?: 0) else 0
         val volHasWords = volumeRows.any { (it.wordsText.toIntOrNull() ?: 0) > 0 }
         val chHasData = chapterRows.isNotEmpty()
-        return w > 0 || v > 0 || wc > 0 || volHasWords || chHasData
+        return w > 0 || v > 0 || wc > 0 || tv > 0 || tw > 0 || volHasWords || chHasData
     }
 
-    fun applyFormat(newFormat: BookFormat) {
+    fun applyFormat(newFormat: BookFormat, resetEnteredData: Boolean = false) {
         format = newFormat
+        if (resetEnteredData) {
+            manualWordsText = ""
+            manualVolumesText = if (newFormat == BookFormat.SINGLE) "1" else "0"
+            totalVolumesText = ""
+            manualWebChaptersText = "0"
+            totalWebChaptersText = ""
+            volumeRows.clear()
+            chapterRows.clear()
+            isOngoing = false
+            addVolumeNumText = ""
+            addVolumeWordsText = ""
+            addVolumeError = null
+            rangeFromText = ""
+            rangeToText = ""
+            rangeWordsText = ""
+            addRangeError = null
+            singleChapterNumText = ""
+            singleChapterWordsText = ""
+            addSingleChapterError = null
+        }
         when (newFormat) {
             BookFormat.SERIES -> {
                 countVolumes = true
@@ -276,6 +308,11 @@ fun AddEditBookScreen(
     }
 
     fun validateAndSave() {
+        if (design.isNoAi && title.trim().isEmpty()) {
+            titleError = true
+            if (!isEdit) step = 0
+            return
+        }
         val cleanTitle = title.trim().ifEmpty { "Без названия" }
         if (format == BookFormat.WEB) {
             val readChaps = if (useDetailedChapters) {
@@ -419,75 +456,98 @@ fun AddEditBookScreen(
                     },
                 )
                 if (!isEdit) {
-                    StepIndicatorBar(
-                        currentStep = step,
-                        smoothPhysics = smoothPhysics,
-                        onStepClick = { step = it },
-                    )
+                    if (design.isNoAi) {
+                        EditorialStepHeader(step = step)
+                    } else {
+                        StepIndicatorBar(
+                            currentStep = step,
+                            smoothPhysics = smoothPhysics,
+                            onStepClick = { step = it },
+                        )
+                    }
                 }
             }
         },
         bottomBar = {
             if (!isEdit) {
-                val nextInteraction = remember { MutableInteractionSource() }
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(design.backgroundColor)
-                        .navigationBarsPadding()
-                        .imePadding()
-                        .padding(
-                            horizontal = if (design.isNoAi) 20.dp else 16.dp,
-                            vertical = 12.dp,
-                        ),
-                ) {
-                    Button(
-                        onClick = {
-                            if (step < 1) {
-                                step += 1
+                if (design.isNoAi) {
+                    EditorialAddEditBottomBar(
+                        step = step,
+                        onBackOrCancel = {
+                            if (step == 0) {
+                                onCancel()
                             } else {
-                                validateAndSave()
+                                step -= 1
                             }
                         },
-                        interactionSource = nextInteraction,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = design.accent,
-                            contentColor = if (design.isNoAi) design.backgroundColor else Color.White,
-                        ),
-                        shape = RoundedCornerShape(design.cardRadius),
+                        onNextOrSave = {
+                            when (step) {
+                                0 -> {
+                                    if (title.trim().isEmpty()) {
+                                        titleError = true
+                                    } else {
+                                        titleError = false
+                                        step = 1
+                                    }
+                                }
+                                1 -> step = 2
+                                else -> validateAndSave()
+                            }
+                        },
+                    )
+                } else {
+                    val nextInteraction = remember { MutableInteractionSource() }
+                    Box(
+                        contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .widthIn(max = 560.dp)
-                            .height(50.dp)
-                            .springPressScale(
-                                interactionSource = nextInteraction,
-                                enabled = smoothPhysics,
-                                pressedScale = 0.97f,
-                            )
-                            .testTag("step_next_button"),
+                            .background(design.backgroundColor)
+                            .navigationBarsPadding()
+                            .imePadding()
+                            .padding(
+                                horizontal = 16.dp,
+                                vertical = 12.dp,
+                            ),
                     ) {
-                        Text(
-                            text = if (step < 1) "Далее" else "Добавить",
-                            style = if (design.isNoAi) {
-                                EditorialMonoTextStyle.copy(
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    letterSpacing = 0.4.sp,
+                        Button(
+                            onClick = {
+                                if (step < 1) {
+                                    step += 1
+                                } else {
+                                    validateAndSave()
+                                }
+                            },
+                            interactionSource = nextInteraction,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = design.accent,
+                                contentColor = Color.White,
+                            ),
+                            shape = RoundedCornerShape(design.cardRadius),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .widthIn(max = 560.dp)
+                                .height(50.dp)
+                                .springPressScale(
+                                    interactionSource = nextInteraction,
+                                    enabled = smoothPhysics,
+                                    pressedScale = 0.97f,
                                 )
-                            } else {
-                                MaterialTheme.typography.titleMedium.copy(
+                                .testTag("step_next_button"),
+                        ) {
+                            Text(
+                                text = if (step < 1) "Далее" else "Добавить",
+                                style = MaterialTheme.typography.titleMedium.copy(
                                     fontSize = 15.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                )
-                            },
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Icon(
-                            imageVector = if (step < 1) Icons.AutoMirrored.Rounded.ArrowForward else Icons.Rounded.Check,
-                            contentDescription = null,
-                            modifier = Modifier.size(19.dp),
-                        )
+                                ),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Icon(
+                                imageVector = if (step < 1) Icons.AutoMirrored.Rounded.ArrowForward else Icons.Rounded.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(19.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -504,7 +564,155 @@ fun AddEditBookScreen(
                 contentAlignment = Alignment.TopCenter,
                 modifier = Modifier.fillMaxSize(),
             ) {
-                if (isEdit) {
+                if (design.isNoAi) {
+                    EditorialAddEditBody(
+                        isEdit = isEdit,
+                        step = step,
+                        title = title,
+                        titleError = titleError,
+                        onTitleChange = {
+                            title = it
+                            if (titleError && it.trim().isNotEmpty()) titleError = false
+                        },
+                        status = status,
+                        onStatusChange = { status = it },
+                        format = format,
+                        onFormatRequest = ::requestFormatChange,
+                        countVolumes = countVolumes,
+                        onCountVolumesChange = { countVolumes = it },
+                        isOngoing = isOngoing,
+                        onOngoingChange = { isOngoing = it },
+                        manualWordsText = manualWordsText,
+                        onManualWordsChange = { manualWordsText = it },
+                        manualVolumesText = manualVolumesText,
+                        onManualVolumesChange = { manualVolumesText = it },
+                        totalVolumesText = totalVolumesText,
+                        onTotalVolumesChange = { totalVolumesText = it },
+                        manualWebChaptersText = manualWebChaptersText,
+                        onManualWebChaptersChange = { manualWebChaptersText = it },
+                        totalWebChaptersText = totalWebChaptersText,
+                        onTotalWebChaptersChange = { totalWebChaptersText = it },
+                        useDetailedVolumes = useDetailedVolumes,
+                        onToggleDetailedVolumes = { enabled ->
+                            useDetailedVolumes = enabled
+                            if (!enabled && volumeRows.isNotEmpty()) {
+                                manualWordsText = volumeRows.sumOf { it.wordsText.toIntOrNull() ?: 0 }.toString()
+                                manualVolumesText = volumeRows.size.toString()
+                            }
+                        },
+                        volumeRows = volumeRows,
+                        addVolumeNumText = addVolumeNumText,
+                        onAddVolumeNumChange = {
+                            addVolumeNumText = it
+                            addVolumeError = null
+                        },
+                        addVolumeWordsText = addVolumeWordsText,
+                        onAddVolumeWordsChange = {
+                            addVolumeWordsText = it
+                            addVolumeError = null
+                        },
+                        addVolumeError = addVolumeError,
+                        onQuickAddVolume = {
+                            val words = addVolumeWordsText.toIntOrNull() ?: 0
+                            if (words <= 0) {
+                                addVolumeError = "Укажите число слов"
+                            } else {
+                                val volNum = addVolumeNumText.replace(',', '.').toDoubleOrNull()
+                                    ?: (volumeRows.size + 1).toDouble()
+                                volumeRows.add(
+                                    EditableVolumeRow(
+                                        volumeText = fmtVolumeNum(volNum),
+                                        wordsText = words.toString(),
+                                    ),
+                                )
+                                volumeRows.sortBy {
+                                    it.volumeText.replace(',', '.').toDoubleOrNull() ?: Double.MAX_VALUE
+                                }
+                                addVolumeNumText = ""
+                                addVolumeWordsText = ""
+                                addVolumeError = null
+                            }
+                        },
+                        onRemoveVolumeRow = { idx ->
+                            if (idx in volumeRows.indices) {
+                                volumeRows.removeAt(idx)
+                            }
+                        },
+                        useDetailedChapters = useDetailedChapters,
+                        onToggleDetailedChapters = { enabled ->
+                            useDetailedChapters = enabled
+                            if (!enabled && chapterRows.isNotEmpty()) {
+                                manualWordsText = chapterRows.sumOf { it.words }.toString()
+                                manualWebChaptersText = BookItem.countUniqueChapters(
+                                    chapterRows.map {
+                                        ChapterEntry(startChapter = it.startChapter, endChapter = it.endChapter, wordCount = it.words)
+                                    },
+                                ).toString()
+                            }
+                        },
+                        chapterRows = chapterRows,
+                        rangeFromText = rangeFromText,
+                        onRangeFromChange = {
+                            rangeFromText = it
+                            addRangeError = null
+                        },
+                        rangeToText = rangeToText,
+                        onRangeToChange = {
+                            rangeToText = it
+                            addRangeError = null
+                        },
+                        rangeWordsText = rangeWordsText,
+                        onRangeWordsChange = {
+                            rangeWordsText = it
+                            addRangeError = null
+                        },
+                        addRangeError = addRangeError,
+                        onAddRange = {
+                            val from = rangeFromText.toIntOrNull()
+                            val to = rangeToText.toIntOrNull()
+                            val words = rangeWordsText.toIntOrNull() ?: 0
+                            if (from == null || from < 1 || to == null || to < from || words <= 0) {
+                                addRangeError = "Проверьте главы и слова: «с» не больше «по»"
+                            } else {
+                                chapterRows.add(EditableChapterRow(startChapter = from, endChapter = to, words = words))
+                                chapterRows.sortWith(compareBy<EditableChapterRow> { it.startChapter }.thenBy { it.endChapter })
+                                rangeFromText = (to + 1).toString()
+                                rangeToText = ""
+                                rangeWordsText = ""
+                                addRangeError = null
+                            }
+                        },
+                        singleChapterNumText = singleChapterNumText,
+                        onSingleChapterNumChange = {
+                            singleChapterNumText = it
+                            addSingleChapterError = null
+                        },
+                        singleChapterWordsText = singleChapterWordsText,
+                        onSingleChapterWordsChange = {
+                            singleChapterWordsText = it
+                            addSingleChapterError = null
+                        },
+                        addSingleChapterError = addSingleChapterError,
+                        onAddSingleChapter = {
+                            val num = singleChapterNumText.toIntOrNull()
+                            val words = singleChapterWordsText.toIntOrNull() ?: 0
+                            if (num == null || num < 1 || words <= 0) {
+                                addSingleChapterError = "Введите номер главы и число слов"
+                            } else {
+                                chapterRows.add(EditableChapterRow(startChapter = num, endChapter = num, words = words))
+                                chapterRows.sortWith(compareBy<EditableChapterRow> { it.startChapter }.thenBy { it.endChapter })
+                                singleChapterNumText = (num + 1).toString()
+                                singleChapterWordsText = ""
+                                addSingleChapterError = null
+                            }
+                        },
+                        onRemoveChapterRow = { idx ->
+                            if (idx in chapterRows.indices) {
+                                chapterRows.removeAt(idx)
+                            }
+                        },
+                    )
+                } else if (isEdit) {
                     val scrollState = rememberScrollState()
                     Column(
                         modifier = Modifier
@@ -512,7 +720,7 @@ fun AddEditBookScreen(
                             .widthIn(max = 560.dp)
                             .verticalScroll(scrollState)
                             .padding(
-                                horizontal = if (design.isNoAi) 20.dp else 16.dp,
+                                horizontal = 16.dp,
                                 vertical = 14.dp,
                             ),
                         verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -796,40 +1004,85 @@ fun AddEditBookScreen(
     }
 
     pendingFormatChange?.let { targetFormat ->
-        AlertDialog(
-            onDismissRequest = { pendingFormatChange = null },
-            containerColor = design.cardColor,
-            shape = RoundedCornerShape(design.cardRadius + 2.dp),
-            title = {
-                Text(
-                    text = "Сменить формат издания?",
-                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp),
-                    color = design.foregroundColor,
-                )
-            },
-            text = {
-                Text(
-                    text = "Введённые данные по словам, томам или главам относятся к другому формату.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = design.mutedTextColor,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        applyFormat(targetFormat)
-                        pendingFormatChange = null
-                    },
-                ) {
-                    Text("Сменить", color = design.accent, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingFormatChange = null }) {
-                    Text("Отмена", color = design.mutedTextColor)
-                }
-            },
-        )
+        if (design.isNoAi) {
+            EditorialDialog(
+                onDismissRequest = { pendingFormatChange = null },
+                title = "Сменить формат издания?",
+                text = {
+                    Text(
+                        text = "Введённые данные по словам, томам или главам относятся к другому формату.",
+                        style = TextStyle(
+                            fontFamily = design.font,
+                            fontWeight = FontWeight.Normal,
+                            fontSize = 15.sp,
+                            lineHeight = 22.sp,
+                            letterSpacing = 0.sp,
+                        ),
+                        color = design.mutedTextColor,
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            applyFormat(targetFormat, resetEnteredData = true)
+                            pendingFormatChange = null
+                        },
+                    ) {
+                        Text(
+                            text = "Сменить",
+                            color = design.accent,
+                            fontSize = 15.sp,
+                            fontWeight = noAiWeight(FontWeight.Bold),
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingFormatChange = null }) {
+                        Text(
+                            text = "Отмена",
+                            color = design.mutedTextColor,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Normal,
+                        )
+                    }
+                },
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = { pendingFormatChange = null },
+                containerColor = design.cardColor,
+                shape = RoundedCornerShape(design.cardRadius + 2.dp),
+                title = {
+                    Text(
+                        text = "Сменить формат издания?",
+                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp),
+                        color = design.foregroundColor,
+                    )
+                },
+                text = {
+                    Text(
+                        text = "Введённые данные по словам, томам или главам относятся к другому формату.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = design.mutedTextColor,
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            applyFormat(targetFormat)
+                            pendingFormatChange = null
+                        },
+                    ) {
+                        Text("Сменить", color = design.accent, fontWeight = noAiWeight(FontWeight.Bold))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingFormatChange = null }) {
+                        Text("Отмена", color = design.mutedTextColor)
+                    }
+                },
+            )
+        }
     }
 }
 
@@ -902,7 +1155,7 @@ private fun StepIndicatorBar(
                 Text(
                     text = if (design.isNoAi) "0${idx + 1}. ${label.uppercase()}" else "${idx + 1}. $label",
                     style = if (design.isNoAi) {
-                        EditorialMonoTextStyle.copy(
+                        editorialMonoStyle().copy(
                             fontSize = 11.sp,
                             letterSpacing = 0.6.sp,
                             fontWeight = if (current) FontWeight.Medium else FontWeight.Normal,
@@ -1010,7 +1263,7 @@ private fun StepStatusAndFormatSection(
                         Text(
                             text = if (design.isNoAi) s.label.uppercase() else s.label,
                             style = if (design.isNoAi) {
-                                EditorialMonoTextStyle.copy(
+                                editorialMonoStyle().copy(
                                     fontSize = 11.5.sp,
                                     letterSpacing = 0.5.sp,
                                     fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
@@ -1066,7 +1319,7 @@ private fun StepStatusAndFormatSection(
                                 Text(
                                     text = subtitle,
                                     style = if (design.isNoAi) {
-                                        EditorialMonoTextStyle.copy(fontSize = 11.sp)
+                                        editorialMonoStyle().copy(fontSize = 11.sp)
                                     } else {
                                         MaterialTheme.typography.bodySmall
                                     },
@@ -1117,7 +1370,7 @@ private fun StepStatusAndFormatSection(
                         Text(
                             text = "Показывать количество прочитанных томов",
                             style = if (design.isNoAi) {
-                                EditorialMonoTextStyle.copy(fontSize = 11.sp)
+                                editorialMonoStyle().copy(fontSize = 11.sp)
                             } else {
                                 MaterialTheme.typography.bodySmall
                             },
@@ -1198,7 +1451,7 @@ private fun StepReadingDataSection(
                         Text(
                             text = "Добавляйте диапазоны (например, 1–100) или отдельные главы",
                             style = if (design.isNoAi) {
-                                EditorialMonoTextStyle.copy(fontSize = 11.sp)
+                                editorialMonoStyle().copy(fontSize = 11.sp)
                             } else {
                                 MaterialTheme.typography.bodySmall
                             },
@@ -1250,7 +1503,7 @@ private fun StepReadingDataSection(
                             Text(
                                 text = "Всего прочитано",
                                 style = if (design.isNoAi) {
-                                    EditorialMonoTextStyle.copy(fontSize = 11.sp)
+                                    editorialMonoStyle().copy(fontSize = 11.sp)
                                 } else {
                                     MaterialTheme.typography.bodySmall
                                 },
@@ -1258,7 +1511,7 @@ private fun StepReadingDataSection(
                             )
                             Text(
                                 text = "${fmtNum(totalChWords)} сл. · $uniqueChaps гл.",
-                                style = (if (design.isNoAi) EditorialMonoTextStyle else NumberTextStyle).copy(
+                                style = (if (design.isNoAi) editorialMonoStyle() else NumberTextStyle).copy(
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.Bold,
                                 ),
@@ -1267,7 +1520,7 @@ private fun StepReadingDataSection(
                         }
                         Text(
                             text = "${chapterRows.size} зап.",
-                            style = (if (design.isNoAi) EditorialMonoTextStyle else NumberTextStyle).copy(
+                            style = (if (design.isNoAi) editorialMonoStyle() else NumberTextStyle).copy(
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                             ),
@@ -1436,7 +1689,7 @@ private fun StepReadingDataSection(
                                 ) {
                                     Text(
                                         text = row.displayLabel(),
-                                        style = (if (design.isNoAi) EditorialMonoTextStyle else NumberTextStyle).copy(
+                                        style = (if (design.isNoAi) editorialMonoStyle() else NumberTextStyle).copy(
                                             fontSize = 14.sp,
                                             fontWeight = if (design.isNoAi) FontWeight.Medium else FontWeight.Bold,
                                         ),
@@ -1445,7 +1698,7 @@ private fun StepReadingDataSection(
                                     )
                                     Text(
                                         text = "${fmtNum(row.words)} сл.",
-                                        style = (if (design.isNoAi) EditorialMonoTextStyle else NumberTextStyle).copy(
+                                        style = (if (design.isNoAi) editorialMonoStyle() else NumberTextStyle).copy(
                                             fontSize = 13.5.sp,
                                             fontWeight = if (design.isNoAi) FontWeight.Medium else FontWeight.SemiBold,
                                         ),
@@ -1511,7 +1764,7 @@ private fun StepReadingDataSection(
                             Text(
                                 text = "Общее число глав неизвестно (показывается ? гл.)",
                                 style = if (design.isNoAi) {
-                                    EditorialMonoTextStyle.copy(fontSize = 11.sp)
+                                    editorialMonoStyle().copy(fontSize = 11.sp)
                                 } else {
                                     MaterialTheme.typography.bodySmall
                                 },
@@ -1576,7 +1829,7 @@ private fun StepReadingDataSection(
                             Text(
                                 text = "Указывайте слова для каждого тома — сумма считается сама",
                                 style = if (design.isNoAi) {
-                                    EditorialMonoTextStyle.copy(fontSize = 11.sp)
+                                    editorialMonoStyle().copy(fontSize = 11.sp)
                                 } else {
                                     MaterialTheme.typography.bodySmall
                                 },
@@ -1621,7 +1874,7 @@ private fun StepReadingDataSection(
                                     Text(
                                         text = "Всего прочитано",
                                         style = if (design.isNoAi) {
-                                            EditorialMonoTextStyle.copy(fontSize = 11.sp)
+                                            editorialMonoStyle().copy(fontSize = 11.sp)
                                         } else {
                                             MaterialTheme.typography.bodySmall
                                         },
@@ -1629,7 +1882,7 @@ private fun StepReadingDataSection(
                                     )
                                     Text(
                                         text = "${fmtNum(sumWords)} сл. · ${volumeRows.size} т.",
-                                        style = (if (design.isNoAi) EditorialMonoTextStyle else NumberTextStyle).copy(
+                                        style = (if (design.isNoAi) editorialMonoStyle() else NumberTextStyle).copy(
                                             fontSize = 16.sp,
                                             fontWeight = FontWeight.Bold,
                                         ),
@@ -1776,7 +2029,7 @@ private fun StepReadingDataSection(
                                 Text(
                                     text = "Общее число томов неизвестно (показывается ? т.)",
                                     style = if (design.isNoAi) {
-                                        EditorialMonoTextStyle.copy(fontSize = 11.sp)
+                                        editorialMonoStyle().copy(fontSize = 11.sp)
                                     } else {
                                         MaterialTheme.typography.bodySmall
                                     },
@@ -1858,7 +2111,7 @@ private fun AppTextField(
         placeholder = { Text(placeholder, color = design.mutedTextColor.copy(alpha = 0.7f)) },
         singleLine = true,
         textStyle = MaterialTheme.typography.bodyLarge.copy(
-            fontFamily = LiterataFontFamily,
+            fontFamily = design.font,
             fontSize = 16.sp,
         ),
         keyboardOptions = KeyboardOptions(capitalization = capitalization),
@@ -1895,7 +2148,7 @@ private fun AppNumberField(
         },
         label = { Text(label) },
         singleLine = true,
-        textStyle = (if (design.isNoAi) EditorialMonoTextStyle else NumberTextStyle).copy(
+        textStyle = (if (design.isNoAi) editorialMonoStyle() else NumberTextStyle).copy(
             fontSize = 15.sp,
             fontWeight = if (design.isNoAi) FontWeight.Medium else FontWeight.SemiBold,
         ),
@@ -1935,7 +2188,7 @@ private fun AppDecimalField(
         },
         label = { Text(label) },
         singleLine = true,
-        textStyle = (if (design.isNoAi) EditorialMonoTextStyle else NumberTextStyle).copy(
+        textStyle = (if (design.isNoAi) editorialMonoStyle() else NumberTextStyle).copy(
             fontSize = 15.sp,
             fontWeight = if (design.isNoAi) FontWeight.Medium else FontWeight.SemiBold,
         ),

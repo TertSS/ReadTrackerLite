@@ -5,11 +5,13 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -46,12 +48,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -60,21 +60,21 @@ import com.example.data.model.BookItem
 import com.example.data.model.BookStatus
 import com.example.ui.components.AppHeaderBar
 import com.example.ui.components.BoxedIconButton
+import com.example.ui.components.EditorialDialog
 import com.example.ui.components.EditorialHairlineDivider
 import com.example.ui.components.EditorialIconButton
 import com.example.ui.components.EditorialProportionalBar
 import com.example.ui.components.EditorialScreenTopBar
 import com.example.ui.components.EditorialSectionLabel
-import com.example.ui.components.EditorialSegmentedBar
 import com.example.ui.components.PhysicsVerticalOverscrollContainer
 import com.example.ui.components.StyledCardContainer
 import com.example.ui.components.fmtNum
 import com.example.ui.components.fmtVolumeNum
-import com.example.ui.theme.EditorialMonoTextStyle
-import com.example.ui.theme.LiterataFontFamily
 import com.example.ui.theme.LocalAppDesign
 import com.example.ui.theme.LocalSmoothPhysics
 import com.example.ui.theme.NumberTextStyle
+import com.example.ui.theme.editorialNumberStyle
+import com.example.ui.theme.noAiWeight
 
 private data class BreakdownTileEntry(
     val title: String,
@@ -98,7 +98,7 @@ fun TitleDetailScreen(
         topBar = {
             if (design.isNoAi) {
                 EditorialScreenTopBar(
-                    title = null,
+                    title = book?.title,
                     centered = centeredTitle,
                     leading = {
                         EditorialIconButton(
@@ -221,8 +221,6 @@ fun TitleDetailScreen(
                         EditorialTitleDetailContent(
                             book = book,
                             statusColor = statusColor,
-                            breakdownTitle = breakdownTitle,
-                            breakdownPerWord = breakdownPerWord,
                             breakdownTiles = breakdownTiles,
                         )
                     } else {
@@ -365,44 +363,89 @@ fun TitleDetailScreen(
     }
 
     if (showDeleteConfirm && book != null) {
-        AlertDialog(
-            onDismissRequest = { showDeleteConfirm = false },
-            containerColor = design.cardColor,
-            shape = RoundedCornerShape(design.cardRadius + 2.dp),
-            title = {
-                Text(
-                    text = "Удалить тайтл?",
-                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp),
-                    color = design.foregroundColor,
-                )
-            },
-            text = {
-                Text(
-                    text = "«${book.title}» будет удалён без возможности восстановления.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = design.mutedTextColor,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDeleteConfirm = false
-                        onDelete(book.id)
-                    },
-                ) {
+        if (design.isNoAi) {
+            EditorialDialog(
+                onDismissRequest = { showDeleteConfirm = false },
+                title = "Удалить тайтл?",
+                text = {
                     Text(
-                        text = "Удалить",
-                        color = design.statusColor(BookStatus.DROPPED),
-                        fontWeight = FontWeight.Bold,
+                        text = "«${book.title}» будет удалён без возможности восстановления.",
+                        style = TextStyle(
+                            fontFamily = design.font,
+                            fontWeight = FontWeight.Normal,
+                            fontSize = 15.sp,
+                            lineHeight = 22.sp,
+                            letterSpacing = 0.sp,
+                        ),
+                        color = design.mutedTextColor,
                     )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) {
-                    Text("Отмена", color = design.mutedTextColor)
-                }
-            },
-        )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            showDeleteConfirm = false
+                            onDelete(book.id)
+                        },
+                    ) {
+                        Text(
+                            text = "Удалить",
+                            color = design.statusColor(BookStatus.DROPPED),
+                            fontSize = 15.sp,
+                            fontWeight = noAiWeight(FontWeight.Bold),
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showDeleteConfirm = false }) {
+                        Text(
+                            text = "Отмена",
+                            color = design.mutedTextColor,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Normal,
+                        )
+                    }
+                },
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = { showDeleteConfirm = false },
+                containerColor = design.cardColor,
+                shape = RoundedCornerShape(design.cardRadius + 2.dp),
+                title = {
+                    Text(
+                        text = "Удалить тайтл?",
+                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp),
+                        color = design.foregroundColor,
+                    )
+                },
+                text = {
+                    Text(
+                        text = "«${book.title}» будет удалён без возможности восстановления.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = design.mutedTextColor,
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            showDeleteConfirm = false
+                            onDelete(book.id)
+                        },
+                    ) {
+                        Text(
+                            text = "Удалить",
+                            color = design.statusColor(BookStatus.DROPPED),
+                            fontWeight = noAiWeight(FontWeight.Bold),
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showDeleteConfirm = false }) {
+                        Text("Отмена", color = design.mutedTextColor)
+                    }
+                },
+            )
+        }
     }
 }
 
@@ -563,213 +606,180 @@ private fun TilesBreakdownCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EditorialTitleDetailContent(
     book: BookItem,
     statusColor: Color,
-    breakdownTitle: String,
-    breakdownPerWord: String,
     breakdownTiles: List<BreakdownTileEntry>,
 ) {
     val design = LocalAppDesign.current
-    val unitCount = when {
-        book.format == BookFormat.WEB -> book.effectiveWebChapters
-        book.countVolumes -> book.effectiveVolumes
-        else -> 0
+    val formatLabel = when (book.format) {
+        BookFormat.SERIES -> "серия"
+        BookFormat.WEB -> "веб"
+        BookFormat.SINGLE -> "одиночный том"
     }
-    val avgWords = when {
-        breakdownTiles.isNotEmpty() -> book.effectiveWords / breakdownTiles.size
-        unitCount > 0 -> book.effectiveWords / unitCount
-        else -> 0
+    val progressText = when (book.format) {
+        BookFormat.SINGLE -> "1 т."
+        BookFormat.WEB -> {
+            val tot = if (book.isOngoing || (book.totalWebChapters ?: 0) <= 0) "?" else book.totalWebChapters.toString()
+            "${book.effectiveWebChapters}/$tot гл."
+        }
+        BookFormat.SERIES -> {
+            val tot = if (book.isOngoing || (book.totalVolumes ?: 0) <= 0) "?" else book.totalVolumes.toString()
+            "${book.effectiveVolumes}/$tot т."
+        }
     }
-    val avgLabel = when {
-        book.format == BookFormat.WEB && book.useDetailedChapters && breakdownTiles.isNotEmpty() -> "В среднем на запись"
-        book.format == BookFormat.WEB -> "В среднем на главу"
-        else -> "В среднем на том"
-    }
+    val wordsText = if (book.effectiveWords > 0) fmtNum(book.effectiveWords) else "нет"
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .widthIn(max = 640.dp)
             .verticalScroll(rememberScrollState())
-            .padding(start = 24.dp, end = 24.dp, top = 0.dp, bottom = 20.dp)
+            .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp)
             .navigationBarsPadding(),
     ) {
-        Text(
-            text = book.title,
-            style = MaterialTheme.typography.headlineLarge.copy(
-                fontFamily = design.font,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 33.sp,
-                lineHeight = 37.sp,
-                letterSpacing = (-0.3).sp,
-                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                lineHeightStyle = LineHeightStyle(
-                    alignment = LineHeightStyle.Alignment.Center,
-                    trim = LineHeightStyle.Trim.FirstLineTop,
-                ),
-            ),
-            color = design.foregroundColor,
-            modifier = Modifier.layout { measurable, constraints ->
-                val placeable = measurable.measure(constraints)
-                val topTrim = 4.dp.roundToPx()
-                layout(placeable.width, (placeable.height - topTrim).coerceAtLeast(0)) {
-                    placeable.placeRelative(0, -topTrim)
-                }
-            },
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = book.status.label.uppercase(),
-                style = EditorialMonoTextStyle.copy(
-                    fontFamily = design.font,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = 0.7.sp,
-                ),
-                color = statusColor,
-            )
-            Text(
-                text = buildString {
-                    append(" · ")
-                    append(book.format.fullLabel.uppercase())
-                    if (book.isOngoing) append(" · ОНГОИНГ")
-                },
-                style = EditorialMonoTextStyle.copy(
-                    fontFamily = design.font,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = 0.7.sp,
-                ),
-                color = design.mutedTextColor,
-            )
-        }
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        // Editorial spec rows
         EditorialHairlineDivider()
         EditorialDetailRow(
-            label = "Слов прочитано",
-            value = fmtNum(book.effectiveWords),
+            label = "Формат",
+            value = formatLabel,
+            valueColor = design.mutedTextColor,
         )
-
-        if (book.format == BookFormat.WEB) {
-            EditorialHairlineDivider()
-            val chVal = when {
-                book.isOngoing -> "${book.effectiveWebChapters} из ?"
-                book.totalWebChapters != null && book.totalWebChapters > 0 ->
-                    "${book.effectiveWebChapters} из ${book.totalWebChapters}"
-                else -> book.effectiveWebChapters.toString()
-            }
-            EditorialDetailRow(label = "Глав", value = chVal)
-            val totalCh = book.totalWebChapters
-            if (book.isOngoing || (totalCh != null && totalCh > 0)) {
-                val (filled, total) = if (book.isOngoing) {
-                    (if (book.effectiveWebChapters > 0) 5 else 0) to 10
-                } else {
-                    book.effectiveWebChapters.coerceIn(0, totalCh!!) to totalCh
-                }
-                EditorialSegmentedBar(
-                    filled = filled,
-                    total = total,
-                    fillColor = statusColor,
-                    trackColor = design.trackColor,
-                    height = 6.dp,
-                    gap = 3.dp,
-                    modifier = Modifier.padding(bottom = 16.dp),
-                )
-            }
-        } else if (book.countVolumes) {
-            EditorialHairlineDivider()
-            val volVal = when {
-                book.isOngoing -> "${book.effectiveVolumes} из ?"
-                book.totalVolumes != null && book.totalVolumes > 0 ->
-                    "${book.effectiveVolumes} из ${book.totalVolumes}"
-                else -> book.effectiveVolumes.toString()
-            }
-            EditorialDetailRow(label = "Томов", value = volVal)
-            val totalVol = book.totalVolumes
-            if (book.isOngoing || (totalVol != null && totalVol > 0)) {
-                val (filled, total) = if (book.isOngoing) {
-                    (if (book.effectiveVolumes > 0) 5 else 0) to 10
-                } else {
-                    book.effectiveVolumes.coerceIn(0, totalVol!!) to totalVol
-                }
-                EditorialSegmentedBar(
-                    filled = filled,
-                    total = total,
-                    fillColor = statusColor,
-                    trackColor = design.trackColor,
-                    height = 6.dp,
-                    gap = 3.dp,
-                    modifier = Modifier.padding(bottom = 16.dp),
-                )
-            }
-        }
-
-        if (unitCount > 0 || breakdownTiles.isNotEmpty()) {
-            EditorialHairlineDivider()
-            EditorialDetailRow(
-                label = avgLabel,
-                value = fmtNum(avgWords),
-            )
-        }
+        EditorialHairlineDivider()
+        EditorialDetailRow(
+            label = "Статус",
+            value = book.status.label,
+            valueColor = statusColor,
+        )
+        EditorialHairlineDivider()
+        EditorialDetailRow(
+            label = "Прочитано",
+            value = progressText,
+            valueColor = design.mutedTextColor,
+        )
+        EditorialHairlineDivider()
+        EditorialDetailRow(
+            label = "Слов",
+            value = wordsText,
+            valueColor = design.mutedTextColor,
+        )
         EditorialHairlineDivider()
 
-        // Breakdown section (По томам / По главам)
         if (breakdownTiles.isNotEmpty()) {
-            val maxW = remember(breakdownTiles) { breakdownTiles.maxOfOrNull { it.words } ?: 0 }
-            Spacer(modifier = Modifier.height(22.dp))
+            val sectionTitle = if (book.format == BookFormat.WEB) "Главы" else "Тома"
+            val perWord = if (book.format == BookFormat.WEB) "запись" else "том"
+            val totalWords = remember(breakdownTiles) { breakdownTiles.sumOf { it.words } }
+            val avgWords = remember(breakdownTiles, totalWords) {
+                if (breakdownTiles.isEmpty()) 0 else totalWords / breakdownTiles.size
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 EditorialSectionLabel(
-                    text = breakdownTitle,
+                    text = sectionTitle,
                     bottomPadding = 0.dp,
                     modifier = Modifier.weight(1f),
                 )
                 Text(
-                    text = "${breakdownTiles.size} · $breakdownPerWord",
-                    style = EditorialMonoTextStyle.copy(
+                    text = breakdownTiles.size.toString(),
+                    style = editorialNumberStyle().copy(
                         fontFamily = design.font,
-                        fontSize = 11.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Normal,
+                        letterSpacing = 0.sp,
                     ),
                     color = design.mutedTextColor,
                 )
             }
-            Spacer(modifier = Modifier.height(8.dp))
-            breakdownTiles.forEach { entry ->
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "Всего ${fmtNum(totalWords)} слов, в среднем ${fmtNum(avgWords)} на $perWord",
+                style = editorialNumberStyle().copy(
+                    fontFamily = design.font,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Normal,
+                    letterSpacing = 0.sp,
+                ),
+                color = design.mutedTextColor,
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+
+            if (book.format == BookFormat.WEB && book.chapterEntries.isNotEmpty()) {
                 EditorialHairlineDivider()
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 12.dp),
-                ) {
+                book.chapterEntries.forEach { ch ->
+                    val rangeLabel = if (ch.isRange) {
+                        "${ch.startChapter}–${ch.endChapter} гл."
+                    } else {
+                        "${ch.startChapter} гл."
+                    }
                     EditorialDetailRow(
-                        label = entry.title,
-                        value = if (entry.words > 0) fmtNum(entry.words) else "—",
+                        label = rangeLabel,
+                        value = if (ch.wordCount > 0) "${fmtNum(ch.wordCount)} сл." else "нет",
                         labelColor = design.foregroundColor,
+                        valueColor = design.mutedTextColor,
                     )
-                    val ratio = if (maxW > 0) entry.words.toFloat() / maxW.toFloat() else 0f
-                    EditorialProportionalBar(
-                        ratio = ratio,
-                        fillColor = design.mutedTextColor,
-                        trackColor = design.trackColor,
-                        height = 4.dp,
-                    )
+                    EditorialHairlineDivider()
+                }
+            } else {
+                val maxW = remember(breakdownTiles) { breakdownTiles.maxOfOrNull { it.words } ?: 0 }
+                val tileShape = remember(design.cardRadius) { RoundedCornerShape(design.cardRadius) }
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    breakdownTiles.forEach { entry ->
+                        val ratio = if (maxW > 0) entry.words.toFloat() / maxW.toFloat() else 0f
+                        Column(
+                            modifier = Modifier
+                                .width(IntrinsicSize.Max)
+                                .widthIn(min = 84.dp)
+                                .clip(tileShape)
+                                .border(1.dp, design.dividerColor, tileShape)
+                                .padding(10.dp),
+                        ) {
+                            Text(
+                                text = entry.title,
+                                style = editorialNumberStyle().copy(
+                                    fontFamily = design.font,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Normal,
+                                    letterSpacing = 0.sp,
+                                ),
+                                color = design.mutedTextColor,
+                                maxLines = 1,
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = if (entry.words > 0) fmtNum(entry.words) else "нет",
+                                style = editorialNumberStyle().copy(
+                                    fontFamily = design.font,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Normal,
+                                    letterSpacing = 0.sp,
+                                ),
+                                color = if (entry.words > 0) design.foregroundColor else design.mutedTextColor,
+                                maxLines = 1,
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            EditorialProportionalBar(
+                                ratio = ratio,
+                                fillColor = design.mutedTextColor,
+                                trackColor = design.trackColor,
+                                height = 3.dp,
+                            )
+                        }
+                    }
                 }
             }
-            EditorialHairlineDivider()
         }
 
-        Spacer(modifier = Modifier.height(28.dp))
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
@@ -778,33 +788,36 @@ private fun EditorialDetailRow(
     label: String,
     value: String,
     labelColor: Color? = null,
+    valueColor: Color? = null,
 ) {
     val design = LocalAppDesign.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 12.dp),
+            .padding(vertical = 11.dp),
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.bodyLarge.copy(
+            style = TextStyle(
                 fontFamily = design.font,
                 fontWeight = FontWeight.Normal,
                 fontSize = 15.sp,
+                letterSpacing = 0.sp,
             ),
-            color = labelColor ?: design.mutedTextColor,
+            color = labelColor ?: design.foregroundColor,
             modifier = Modifier.weight(1f),
         )
         Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = value,
-            style = EditorialMonoTextStyle.copy(
+            style = editorialNumberStyle().copy(
                 fontFamily = design.font,
                 fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.Normal,
+                letterSpacing = 0.sp,
             ),
-            color = design.foregroundColor,
+            color = valueColor ?: design.mutedTextColor,
         )
     }
 }

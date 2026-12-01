@@ -104,6 +104,7 @@ fun AnalyticsScreen(
     settings: AppSettings,
     onBack: () -> Unit,
     onOpenBook: (String) -> Unit,
+    onUpdateGoal: ((GoalKey, Int) -> Unit)? = null,
 ) {
     val design = LocalAppDesign.current
     val isCompact = settings.wordsCardStyle == WordsCardStyle.INLINE
@@ -141,6 +142,7 @@ fun AnalyticsScreen(
                         metrics = metrics,
                         settings = settings,
                         onOpenBook = onOpenBook,
+                        onUpdateGoal = onUpdateGoal,
                     )
                 } else {
                 Column(
@@ -1039,7 +1041,7 @@ private fun GoalsSection(
                     )
                     Spacer(modifier = Modifier.width(if (isCompact) 10.dp else 12.dp))
                     Text(
-                        text = "Цели не заданы — укажите ориентиры в настройках",
+                        text = "Цели не заданы. Добавить их можно в настройках",
                         style = MaterialTheme.typography.bodySmall,
                         color = design.mutedTextColor,
                         modifier = Modifier.weight(1f),

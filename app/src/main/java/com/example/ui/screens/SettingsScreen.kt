@@ -84,6 +84,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -105,16 +109,20 @@ import com.example.data.settings.WordsCardStyle
 import com.example.ui.MainViewModel
 import com.example.ui.components.AppHeaderBar
 import com.example.ui.components.BoxedIconButton
+import com.example.ui.components.EditorialDialog
+import com.example.ui.components.EditorialHairlineDivider
+import com.example.ui.components.EditorialSwitch
 import com.example.ui.components.PhysicsVerticalOverscrollContainer
 import com.example.ui.components.SectionLabel
 import com.example.ui.components.StyledCardContainer
 import com.example.ui.components.fmtNum
-import com.example.ui.theme.EditorialMonoTextStyle
-import com.example.ui.theme.LiterataFontFamily
 import com.example.ui.theme.LocalAppDesign
 import com.example.ui.theme.LocalSmoothPhysics
 import com.example.ui.theme.NumberTextStyle
 import com.example.ui.theme.PresetColorSwatches
+import com.example.ui.theme.editorialMonoStyle
+import com.example.ui.theme.editorialNumberStyle
+import com.example.ui.theme.noAiWeight
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -253,87 +261,166 @@ fun SettingsScreen(
                         .navigationBarsPadding()
                         .imePadding(),
                 ) {
-                // 0. Interface Mode (no AI)
-                item(key = "interface_mode") {
-                    Column {
-                        SectionLabel("Интерфейс")
-                        StyledCardContainer {
-                            Column {
-                                SwitchRow(
-                                    title = "no AI",
-                                    subtitle = if (settings.noAiMode) {
-                                        "Книжно-журнальный интерфейс включён"
-                                    } else {
-                                        "Переключить весь интерфейс в книжно-журнальный стиль"
-                                    },
-                                    checked = settings.noAiMode,
-                                    onCheckedChange = viewModel::setNoAiMode,
-                                    testTag = "switch_no_ai_mode",
-                                )
-                                SettingsDivider()
-                                SwitchRow(
-                                    title = "Обычный шрифт",
-                                    subtitle = if (settings.noAiStandardFont) {
-                                        "В оформлении no AI используется обычный стандартный шрифт"
-                                    } else {
-                                        "Использовать обычный шрифт вместо Literata"
-                                    },
-                                    checked = settings.noAiStandardFont,
-                                    onCheckedChange = viewModel::setNoAiStandardFont,
-                                    testTag = "switch_no_ai_standard_font",
-                                )
-                                SettingsDivider()
-                                SwitchRow(
-                                    title = "Обычная полоса вместо сегментов",
-                                    subtitle = if (settings.noAiSolidProgressBar) {
-                                        "В оформлении no AI показывается сплошная полоса"
-                                    } else {
-                                        "Для оформления no AI: заменить сегменты на обычную полосу"
-                                    },
-                                    checked = settings.noAiSolidProgressBar,
-                                    onCheckedChange = viewModel::setNoAiSolidProgressBar,
-                                    testTag = "switch_no_ai_solid_bar",
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // 1. Themes (AMOLED / Dark / Light)
-                item(key = "theme") {
-                    Column {
-                        SectionLabel("Тема")
-                        StyledCardContainer {
-                            Column {
-                                ThemeMode.entries.forEachIndexed { idx, mode ->
-                                    RadioOptionRow(
-                                        title = mode.label,
-                                        subtitle = mode.subtitle,
-                                        selected = settings.themeMode == mode,
-                                        onClick = { viewModel.setThemeMode(mode) },
-                                        testTag = "theme_${mode.name.lowercase()}",
+                // 0. Interface Mode (no AI) & Appearance
+                if (design.isNoAi) {
+                    item(key = "appearance_no_ai") {
+                        Column {
+                            SectionLabel("Внешний вид")
+                            SettingsGroupContainer {
+                                Column {
+                                    SwitchRow(
+                                        title = "no AI",
+                                        subtitle = "Книжно-журнальный интерфейс включён",
+                                        checked = settings.noAiMode,
+                                        onCheckedChange = viewModel::setNoAiMode,
+                                        testTag = "switch_no_ai_mode",
                                     )
-                                    if (idx < ThemeMode.entries.lastIndex) {
-                                        SettingsDivider()
+                                    SettingsDivider()
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 11.dp),
+                                    ) {
+                                        Text(
+                                            text = "Тема",
+                                            style = TextStyle(
+                                                fontFamily = design.font,
+                                                fontWeight = FontWeight.Normal,
+                                                fontSize = 15.sp,
+                                                letterSpacing = 0.sp,
+                                            ),
+                                            color = design.foregroundColor,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        ThemeMode.entries.forEach { mode ->
+                                            val isSelected = settings.themeMode == mode
+                                            val chipShape = RoundedCornerShape(design.cardRadius)
+                                            Box(
+                                                contentAlignment = Alignment.Center,
+                                                modifier = Modifier
+                                                    .testTag("theme_${mode.name.lowercase()}")
+                                                    .semantics { selected = isSelected }
+                                                    .clip(chipShape)
+                                                    .background(if (isSelected) design.boxButtonColor else Color.Transparent)
+                                                    .clickable(
+                                                        role = Role.RadioButton,
+                                                        onClick = { viewModel.setThemeMode(mode) },
+                                                    )
+                                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                            ) {
+                                                Text(
+                                                    text = mode.label,
+                                                    style = TextStyle(
+                                                        fontFamily = design.font,
+                                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                                        fontSize = 13.sp,
+                                                        letterSpacing = 0.sp,
+                                                    ),
+                                                    color = if (isSelected) design.foregroundColor else design.mutedTextColor,
+                                                )
+                                            }
+                                        }
+                                    }
+                                    SettingsDivider()
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("settings_colors_row")
+                                            .clickable { showColorsDialog = true }
+                                            .padding(vertical = 11.dp),
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "Цвета акцента, статусов и форматов",
+                                                style = TextStyle(
+                                                    fontFamily = design.font,
+                                                    fontWeight = FontWeight.Normal,
+                                                    fontSize = 15.sp,
+                                                    letterSpacing = 0.sp,
+                                                ),
+                                                color = design.foregroundColor,
+                                            )
+                                            Text(
+                                                text = "Настроить вручную или сбросить к исходным",
+                                                style = TextStyle(
+                                                    fontFamily = design.font,
+                                                    fontWeight = FontWeight.Normal,
+                                                    fontSize = 12.5.sp,
+                                                    letterSpacing = 0.sp,
+                                                ),
+                                                color = design.mutedTextColor,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .size(16.dp)
+                                                .clip(RoundedCornerShape(2.dp))
+                                                .background(design.accent)
+                                                .border(1.dp, design.dividerColor, RoundedCornerShape(2.dp)),
+                                        )
                                     }
                                 }
                             }
                         }
                     }
-                }
+                } else {
+                    item(key = "interface_mode") {
+                        Column {
+                            SectionLabel("Интерфейс")
+                            StyledCardContainer {
+                                SwitchRow(
+                                    title = "no AI",
+                                    subtitle = "Переключить весь интерфейс в книжно-журнальный стиль",
+                                    checked = settings.noAiMode,
+                                    onCheckedChange = viewModel::setNoAiMode,
+                                    testTag = "switch_no_ai_mode",
+                                )
+                            }
+                        }
+                    }
 
-                // 2. Colors
-                item(key = "colors") {
-                    Column {
-                        SectionLabel("Цвета")
-                        StyledCardContainer {
-                            ActionRow(
-                                icon = Icons.Rounded.Palette,
-                                title = "Цвета акцента, статусов и форматов",
-                                subtitle = "Настроить вручную или сбросить к исходным",
-                                onClick = { showColorsDialog = true },
-                                testTag = "settings_colors_row",
-                            )
+                    // 1. Themes (AMOLED / Dark / Light)
+                    item(key = "theme") {
+                        Column {
+                            SectionLabel("Тема")
+                            StyledCardContainer {
+                                Column {
+                                    ThemeMode.entries.forEachIndexed { idx, mode ->
+                                        RadioOptionRow(
+                                            title = mode.label,
+                                            subtitle = mode.subtitle,
+                                            selected = settings.themeMode == mode,
+                                            onClick = { viewModel.setThemeMode(mode) },
+                                            testTag = "theme_${mode.name.lowercase()}",
+                                        )
+                                        if (idx < ThemeMode.entries.lastIndex) {
+                                            SettingsDivider()
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 2. Colors
+                    item(key = "colors") {
+                        Column {
+                            SectionLabel("Цвета")
+                            StyledCardContainer {
+                                ActionRow(
+                                    icon = Icons.Rounded.Palette,
+                                    title = "Цвета акцента, статусов и форматов",
+                                    subtitle = "Настроить вручную или сбросить к исходным",
+                                    onClick = { showColorsDialog = true },
+                                    testTag = "settings_colors_row",
+                                )
+                            }
                         }
                     }
                 }
@@ -342,7 +429,7 @@ fun SettingsScreen(
                 item(key = "card_style") {
                     Column {
                         SectionLabel("Стиль карточек")
-                        StyledCardContainer {
+                        SettingsGroupContainer {
                             Column {
                                 CardStyle.entries.forEachIndexed { idx, style ->
                                     CardStyleOptionTile(
@@ -364,7 +451,7 @@ fun SettingsScreen(
                 item(key = "header_and_cards") {
                     Column {
                         SectionLabel("Шапка и карточки")
-                        StyledCardContainer {
+                        SettingsGroupContainer {
                             Column {
                                 SwitchRow(
                                     title = "Заголовки по центру",
@@ -376,15 +463,15 @@ fun SettingsScreen(
                                 SettingsDivider()
                                 ActionRow(
                                     icon = null,
-                                    title = "Название раздела «Библиотека»",
+                                    title = if (design.isNoAi) "Название раздела" else "Название раздела «Библиотека»",
                                     subtitle = "Сейчас: ${settings.effectiveLibraryTitle}",
                                     onClick = { showLibraryTitleDialog = true },
                                     testTag = "settings_library_title_row",
                                 )
                                 SettingsDivider()
                                 SwitchRow(
-                                    title = "Статус в карточке",
-                                    subtitle = if (settings.showStatusLabel) "Название статуса отображается" else "Скрыто, остаётся цветная метка",
+                                    title = if (design.isNoAi) "Статус в строке" else "Статус в карточке",
+                                    subtitle = if (settings.showStatusLabel) "Показывать рядом с форматом" else "Скрыто, остаётся цветная метка",
                                     checked = settings.showStatusLabel,
                                     onCheckedChange = viewModel::setShowStatusLabel,
                                     testTag = "switch_show_status_label",
@@ -400,7 +487,7 @@ fun SettingsScreen(
                                 SettingsDivider()
                                 SwitchRow(
                                     title = "Название в одну строку",
-                                    subtitle = if (settings.singleLineTitle) "Длинное название обрезается с ..." else "До двух строк в карточке",
+                                    subtitle = if (settings.singleLineTitle) "Длинное название обрезается с ..." else "Переносится на несколько строк",
                                     checked = settings.singleLineTitle,
                                     onCheckedChange = viewModel::setSingleLineTitle,
                                     testTag = "switch_single_line_title",
@@ -428,7 +515,7 @@ fun SettingsScreen(
                                     testTagPrefix = "library_title_scale",
                                 )
                                 SettingsDivider()
-                                StatusDividerPosition.entries.forEachIndexed { idx, pos ->
+                                StatusDividerPosition.entries.forEach { pos ->
                                     RadioOptionRow(
                                         title = "Линия у статусов: ${pos.label}",
                                         subtitle = pos.subtitle,
@@ -459,7 +546,7 @@ fun SettingsScreen(
                 item(key = "stats_mode") {
                     Column {
                         SectionLabel("Режим аналитики")
-                        StyledCardContainer {
+                        SettingsGroupContainer {
                             Column {
                                 StatsMode.entries.forEachIndexed { idx, mode ->
                                     RadioOptionRow(
@@ -482,7 +569,7 @@ fun SettingsScreen(
                 item(key = "words_card_style") {
                     Column {
                         SectionLabel("Вид аналитики")
-                        StyledCardContainer {
+                        SettingsGroupContainer {
                             Column {
                                 WordsCardStyle.entries.forEachIndexed { idx, style ->
                                     RadioOptionRow(
@@ -511,14 +598,17 @@ fun SettingsScreen(
                         }
 
                         if (enabled.isNotEmpty()) {
-                            StyledCardContainer {
+                            SettingsGroupContainer {
                                 Column {
                                     enabled.forEachIndexed { idx, section ->
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                                                .padding(
+                                                    horizontal = if (design.isNoAi) 0.dp else 8.dp,
+                                                    vertical = 4.dp,
+                                                ),
                                         ) {
                                             Checkbox(
                                                 checked = true,
@@ -527,14 +617,23 @@ fun SettingsScreen(
                                                 },
                                                 colors = CheckboxDefaults.colors(
                                                     checkedColor = design.accent,
-                                                    checkmarkColor = if (design.isNoAi) design.backgroundColor else if (design.isDark) Color.Black else Color.White,
+                                                    checkmarkColor = if (design.isNoAi) MaterialTheme.colorScheme.onPrimary else if (design.isDark) Color.Black else Color.White,
                                                 ),
                                             )
                                             Text(
                                                 text = section.label,
-                                                style = MaterialTheme.typography.bodyMedium.copy(
-                                                    fontWeight = if (design.isNoAi) FontWeight.Medium else FontWeight.SemiBold,
-                                                ),
+                                                style = if (design.isNoAi) {
+                                                    TextStyle(
+                                                        fontFamily = design.font,
+                                                        fontWeight = FontWeight.Normal,
+                                                        fontSize = 15.sp,
+                                                        letterSpacing = 0.sp,
+                                                    )
+                                                } else {
+                                                    MaterialTheme.typography.bodyMedium.copy(
+                                                        fontWeight = FontWeight.SemiBold,
+                                                    )
+                                                },
                                                 color = design.foregroundColor,
                                                 modifier = Modifier.weight(1f),
                                             )
@@ -568,7 +667,7 @@ fun SettingsScreen(
 
                         if (disabled.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(8.dp))
-                            StyledCardContainer {
+                            SettingsGroupContainer {
                                 Column {
                                     disabled.forEachIndexed { idx, section ->
                                         Row(
@@ -576,7 +675,10 @@ fun SettingsScreen(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .clickable { viewModel.toggleAnalyticsSection(section, true) }
-                                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                                                .padding(
+                                                    horizontal = if (design.isNoAi) 0.dp else 8.dp,
+                                                    vertical = 4.dp,
+                                                ),
                                         ) {
                                             Checkbox(
                                                 checked = false,
@@ -589,7 +691,16 @@ fun SettingsScreen(
                                             )
                                             Text(
                                                 text = section.label,
-                                                style = MaterialTheme.typography.bodyMedium,
+                                                style = if (design.isNoAi) {
+                                                    TextStyle(
+                                                        fontFamily = design.font,
+                                                        fontWeight = FontWeight.Normal,
+                                                        fontSize = 15.sp,
+                                                        letterSpacing = 0.sp,
+                                                    )
+                                                } else {
+                                                    MaterialTheme.typography.bodyMedium
+                                                },
                                                 color = design.mutedTextColor,
                                                 modifier = Modifier.weight(1f),
                                             )
@@ -618,8 +729,14 @@ fun SettingsScreen(
                                 Modifier
                             },
                         ) {
-                            SectionLabel("Настройки блока «По форматам · Компакт»")
-                            StyledCardContainer {
+                            SectionLabel(
+                                if (design.isNoAi) {
+                                    "Блок «По форматам», компактный вид"
+                                } else {
+                                    "Настройки блока «По форматам · Компакт»"
+                                },
+                            )
+                            SettingsGroupContainer {
                                 Column {
                                     SwitchRow(
                                         title = "Без иконок",
@@ -672,7 +789,7 @@ fun SettingsScreen(
                 item(key = "goals") {
                     Column {
                         SectionLabel("Цели")
-                        StyledCardContainer {
+                        SettingsGroupContainer {
                             Column {
                                 GoalKey.entries.forEachIndexed { idx, goal ->
                                     val curTarget = settings.goals[goal] ?: 0
@@ -696,12 +813,12 @@ fun SettingsScreen(
                 item(key = "data") {
                     Column {
                         SectionLabel("Данные")
-                        StyledCardContainer {
+                        SettingsGroupContainer {
                             Column {
                                 ActionRow(
                                     icon = Icons.Rounded.Upload,
-                                    title = "Экспорт библиотеки (JSON)",
-                                    subtitle = "Сохранить все тайтлы, тома и диапазоны глав в файл",
+                                    title = if (design.isNoAi) "Экспорт библиотеки" else "Экспорт библиотеки (JSON)",
+                                    subtitle = if (design.isNoAi) "Тайтлы, тома и главы в виде JSON" else "Сохранить все тайтлы, тома и диапазоны глав в файл",
                                     onClick = {
                                         exportLibraryLauncher.launch("readtracker_lite_library_${currentDateStamp()}.json")
                                     },
@@ -710,8 +827,8 @@ fun SettingsScreen(
                                 SettingsDivider()
                                 ActionRow(
                                     icon = Icons.Rounded.Download,
-                                    title = "Импорт библиотеки (JSON)",
-                                    subtitle = "Загрузить коллекцию (дополнить или заменить)",
+                                    title = if (design.isNoAi) "Импорт библиотеки" else "Импорт библиотеки (JSON)",
+                                    subtitle = if (design.isNoAi) "Заменить коллекцию данными из JSON" else "Загрузить коллекцию (дополнить или заменить)",
                                     onClick = {
                                         importLibraryLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
                                     },
@@ -720,7 +837,7 @@ fun SettingsScreen(
                                 SettingsDivider()
                                 ActionRow(
                                     icon = Icons.Rounded.Upload,
-                                    title = "Экспорт настроек (JSON)",
+                                    title = if (design.isNoAi) "Экспорт настроек" else "Экспорт настроек (JSON)",
                                     subtitle = "Сохранить тему, цвета, карточки и блоки аналитики",
                                     onClick = {
                                         exportSettingsLauncher.launch("readtracker_lite_settings_${currentDateStamp()}.json")
@@ -730,7 +847,7 @@ fun SettingsScreen(
                                 SettingsDivider()
                                 ActionRow(
                                     icon = Icons.Rounded.Download,
-                                    title = "Импорт настроек (JSON)",
+                                    title = if (design.isNoAi) "Импорт настроек" else "Импорт настроек (JSON)",
                                     subtitle = "Применить сохранённую конфигурацию из файла",
                                     onClick = {
                                         importSettingsLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
@@ -741,7 +858,7 @@ fun SettingsScreen(
                                 ActionRow(
                                     icon = Icons.Rounded.RestartAlt,
                                     title = "Сбросить настройки",
-                                    subtitle = "Вернуть параметры и цвета по умолчанию (книги останутся)",
+                                    subtitle = "Вернуть параметры к исходным, книги останутся",
                                     tint = design.statusColor(BookStatus.DROPPED),
                                     onClick = { showResetAllConfirm = true },
                                     testTag = "reset_settings_button",
@@ -758,58 +875,135 @@ fun SettingsScreen(
     // Rename Library Title Dialog
     if (showLibraryTitleDialog) {
         var text by remember { mutableStateOf(settings.customLibraryTitle) }
-        AlertDialog(
-            onDismissRequest = { showLibraryTitleDialog = false },
-            containerColor = design.cardColor,
-            shape = RoundedCornerShape(design.cardRadius + 2.dp),
-            title = {
-                Text(
-                    text = "Название заголовка",
-                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp),
-                    color = design.foregroundColor,
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (design.isNoAi) {
+            EditorialDialog(
+                onDismissRequest = { showLibraryTitleDialog = false },
+                title = "Название раздела",
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = "Оставьте пустым для стандартного названия «Библиотека».",
+                            style = TextStyle(
+                                fontFamily = design.font,
+                                fontWeight = FontWeight.Normal,
+                                fontSize = 15.sp,
+                                letterSpacing = 0.sp,
+                            ),
+                            color = design.mutedTextColor,
+                        )
+                        OutlinedTextField(
+                            value = text,
+                            onValueChange = { text = it },
+                            singleLine = true,
+                            placeholder = { Text("Библиотека") },
+                            textStyle = TextStyle(
+                                fontFamily = design.font,
+                                fontWeight = FontWeight.Normal,
+                                fontSize = 15.sp,
+                                letterSpacing = 0.sp,
+                            ),
+                            shape = RoundedCornerShape(design.cardRadius),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = design.accent,
+                                unfocusedBorderColor = design.dividerColor,
+                                focusedTextColor = design.foregroundColor,
+                                unfocusedTextColor = design.foregroundColor,
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("input_custom_library_title"),
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            viewModel.setCustomLibraryTitle(text)
+                            showLibraryTitleDialog = false
+                        },
+                        modifier = Modifier.testTag("save_custom_library_title"),
+                    ) {
+                        Text(
+                            text = "Сохранить",
+                            style = TextStyle(
+                                fontFamily = design.font,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.sp,
+                                letterSpacing = 0.sp,
+                            ),
+                            color = design.accent,
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showLibraryTitleDialog = false }) {
+                        Text(
+                            text = "Отмена",
+                            style = TextStyle(
+                                fontFamily = design.font,
+                                fontWeight = FontWeight.Normal,
+                                fontSize = 15.sp,
+                                letterSpacing = 0.sp,
+                            ),
+                            color = design.mutedTextColor,
+                        )
+                    }
+                },
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = { showLibraryTitleDialog = false },
+                containerColor = design.cardColor,
+                shape = RoundedCornerShape(design.cardRadius + 2.dp),
+                title = {
                     Text(
-                        text = "Оставьте пустым для стандартного названия «Библиотека».",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = design.mutedTextColor,
+                        text = "Название заголовка",
+                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp),
+                        color = design.foregroundColor,
                     )
-                    OutlinedTextField(
-                        value = text,
-                        onValueChange = { text = it },
-                        singleLine = true,
-                        placeholder = { Text("Библиотека") },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = design.accent,
-                            unfocusedBorderColor = design.dividerColor,
-                            focusedTextColor = design.foregroundColor,
-                            unfocusedTextColor = design.foregroundColor,
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("input_custom_library_title"),
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.setCustomLibraryTitle(text)
-                        showLibraryTitleDialog = false
-                    },
-                    modifier = Modifier.testTag("save_custom_library_title"),
-                ) {
-                    Text("Сохранить", color = design.accent, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showLibraryTitleDialog = false }) {
-                    Text("Отмена", color = design.mutedTextColor)
-                }
-            },
-        )
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "Оставьте пустым для стандартного названия «Библиотека».",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = design.mutedTextColor,
+                        )
+                        OutlinedTextField(
+                            value = text,
+                            onValueChange = { text = it },
+                            singleLine = true,
+                            placeholder = { Text("Библиотека") },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = design.accent,
+                                unfocusedBorderColor = design.dividerColor,
+                                focusedTextColor = design.foregroundColor,
+                                unfocusedTextColor = design.foregroundColor,
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("input_custom_library_title"),
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            viewModel.setCustomLibraryTitle(text)
+                            showLibraryTitleDialog = false
+                        },
+                        modifier = Modifier.testTag("save_custom_library_title"),
+                    ) {
+                        Text("Сохранить", color = design.accent, fontWeight = noAiWeight(FontWeight.Bold))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showLibraryTitleDialog = false }) {
+                        Text("Отмена", color = design.mutedTextColor)
+                    }
+                },
+            )
+        }
     }
 
     // Goal Editor Dialog
@@ -817,372 +1011,918 @@ fun SettingsScreen(
         var text by remember(goal) {
             mutableStateOf((settings.goals[goal] ?: 0).takeIf { it > 0 }?.toString() ?: "")
         }
-        AlertDialog(
-            onDismissRequest = { editingGoal = null },
-            containerColor = design.cardColor,
-            shape = RoundedCornerShape(design.cardRadius + 2.dp),
-            title = {
-                Text(
-                    text = goal.label,
-                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp),
-                    color = design.foregroundColor,
-                )
-            },
-            text = {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { raw -> text = raw.filter { it.isDigit() } },
-                    singleLine = true,
-                    label = { Text("Целевое значение (0 — убрать)") },
-                    textStyle = (if (design.isNoAi) EditorialMonoTextStyle else NumberTextStyle).copy(fontSize = 15.sp),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = design.accent,
-                        unfocusedBorderColor = design.dividerColor,
-                        focusedTextColor = design.foregroundColor,
-                        unfocusedTextColor = design.foregroundColor,
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.setGoal(goal, text.toIntOrNull() ?: 0)
-                        editingGoal = null
-                    },
-                ) {
-                    Text("Сохранить", color = design.accent, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { editingGoal = null }) {
-                    Text("Отмена", color = design.mutedTextColor)
-                }
-            },
-        )
+        if (design.isNoAi) {
+            val goalDialogTitle = when (goal) {
+                GoalKey.WORDS -> "Цель по словам"
+                GoalKey.VOLUMES -> "Цель по томам"
+                GoalKey.SERIES -> "Цель по сериям"
+                GoalKey.WEB -> "Цель по веб-новеллам"
+            }
+            EditorialDialog(
+                onDismissRequest = { editingGoal = null },
+                title = goalDialogTitle,
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = text,
+                            onValueChange = { raw -> text = raw.filter { it.isDigit() } },
+                            singleLine = true,
+                            placeholder = { Text("0") },
+                            textStyle = editorialMonoStyle().copy(
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Normal,
+                                letterSpacing = 0.sp,
+                            ),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            shape = RoundedCornerShape(design.cardRadius),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = design.accent,
+                                unfocusedBorderColor = design.dividerColor,
+                                focusedTextColor = design.foregroundColor,
+                                unfocusedTextColor = design.foregroundColor,
+                            ),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Text(
+                            text = "0, чтобы убрать цель",
+                            style = TextStyle(
+                                fontFamily = design.font,
+                                fontWeight = FontWeight.Normal,
+                                fontSize = 12.5.sp,
+                                letterSpacing = 0.sp,
+                            ),
+                            color = design.mutedTextColor,
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            viewModel.setGoal(goal, text.toIntOrNull() ?: 0)
+                            editingGoal = null
+                        },
+                    ) {
+                        Text(
+                            text = "Сохранить",
+                            style = TextStyle(
+                                fontFamily = design.font,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.sp,
+                                letterSpacing = 0.sp,
+                            ),
+                            color = design.accent,
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { editingGoal = null }) {
+                        Text(
+                            text = "Отмена",
+                            style = TextStyle(
+                                fontFamily = design.font,
+                                fontWeight = FontWeight.Normal,
+                                fontSize = 15.sp,
+                                letterSpacing = 0.sp,
+                            ),
+                            color = design.mutedTextColor,
+                        )
+                    }
+                },
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = { editingGoal = null },
+                containerColor = design.cardColor,
+                shape = RoundedCornerShape(design.cardRadius + 2.dp),
+                title = {
+                    Text(
+                        text = goal.label,
+                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp),
+                        color = design.foregroundColor,
+                    )
+                },
+                text = {
+                    OutlinedTextField(
+                        value = text,
+                        onValueChange = { raw -> text = raw.filter { it.isDigit() } },
+                        singleLine = true,
+                        label = { Text("Целевое значение (0, чтобы убрать)") },
+                        textStyle = NumberTextStyle.copy(fontSize = 15.sp),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = design.accent,
+                            unfocusedBorderColor = design.dividerColor,
+                            focusedTextColor = design.foregroundColor,
+                            unfocusedTextColor = design.foregroundColor,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            viewModel.setGoal(goal, text.toIntOrNull() ?: 0)
+                            editingGoal = null
+                        },
+                    ) {
+                        Text("Сохранить", color = design.accent, fontWeight = noAiWeight(FontWeight.Bold))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { editingGoal = null }) {
+                        Text("Отмена", color = design.mutedTextColor)
+                    }
+                },
+            )
+        }
     }
 
     // Colors Overview Dialog
     if (showColorsDialog) {
-        AlertDialog(
-            onDismissRequest = { showColorsDialog = false },
-            containerColor = design.cardColor,
-            shape = RoundedCornerShape(design.cardRadius + 2.dp),
-            title = {
-                Text(
-                    text = "Настройка цветов",
-                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp),
-                    color = design.foregroundColor,
-                )
-            },
-            text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                ) {
-                    ColorTarget.entries.forEach { target ->
-                        val curColor = Color(settings.colorForTarget(target))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(design.smallRadius))
-                                .clickable { editingColorTarget = target }
-                                .padding(vertical = 8.dp, horizontal = 4.dp),
-                        ) {
-                            Box(
+        if (design.isNoAi) {
+            EditorialDialog(
+                onDismissRequest = { showColorsDialog = false },
+                title = "Настройка цветов",
+                text = {
+                    Column(
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                    ) {
+                        ColorTarget.entries.forEachIndexed { idx, target ->
+                            val curColor = Color(settings.colorForTarget(target))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
-                                    .size(22.dp)
-                                    .clip(CircleShape)
-                                    .background(curColor)
-                                    .border(1.dp, design.dividerColor, CircleShape),
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(
-                                text = target.label,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = design.foregroundColor,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                contentDescription = null,
-                                tint = design.mutedTextColor,
-                                modifier = Modifier.size(18.dp),
-                            )
+                                    .fillMaxWidth()
+                                    .clickable { editingColorTarget = target }
+                                    .padding(vertical = 10.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(16.dp)
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(curColor)
+                                        .border(1.dp, design.dividerColor, RoundedCornerShape(2.dp)),
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Text(
+                                    text = target.label,
+                                    style = TextStyle(
+                                        fontFamily = design.font,
+                                        fontWeight = FontWeight.Normal,
+                                        fontSize = 15.sp,
+                                        letterSpacing = 0.sp,
+                                    ),
+                                    color = design.foregroundColor,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            if (idx < ColorTarget.entries.lastIndex) {
+                                EditorialHairlineDivider()
+                            }
                         }
                     }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showColorsDialog = false }) {
-                    Text("Готово", color = design.accent, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        showColorsDialog = false
-                        showResetColorsConfirm = true
-                    },
-                ) {
-                    Text("Сбросить цвета", color = design.statusColor(BookStatus.DROPPED))
-                }
-            },
-        )
-    }
-
-    // Individual Swatch Picker Dialog
-    editingColorTarget?.let { target ->
-        val selectedArgb = settings.colorForTarget(target)
-        AlertDialog(
-            onDismissRequest = { editingColorTarget = null },
-            containerColor = design.cardColor,
-            shape = RoundedCornerShape(design.cardRadius + 2.dp),
-            title = {
-                Text(
-                    text = target.label,
-                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp),
-                    color = design.foregroundColor,
-                )
-            },
-            text = {
-                @OptIn(ExperimentalLayoutApi::class)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    PresetColorSwatches.forEach { argb ->
-                        val isSelected = argb == selectedArgb
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(Color(argb))
-                                .border(
-                                    width = if (isSelected) 2.5.dp else 1.dp,
-                                    color = if (isSelected) design.foregroundColor else design.dividerColor,
-                                    shape = CircleShape,
+                },
+                confirmButton = {
+                    TextButton(onClick = { showColorsDialog = false }) {
+                        Text(
+                            text = "Готово",
+                            style = TextStyle(
+                                fontFamily = design.font,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.sp,
+                                letterSpacing = 0.sp,
+                            ),
+                            color = design.accent,
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = {
+                            showColorsDialog = false
+                            showResetColorsConfirm = true
+                        },
+                    ) {
+                        Text(
+                            text = "Сбросить цвета",
+                            style = TextStyle(
+                                fontFamily = design.font,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.sp,
+                                letterSpacing = 0.sp,
+                            ),
+                            color = design.statusColor(BookStatus.DROPPED),
+                        )
+                    }
+                },
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = { showColorsDialog = false },
+                containerColor = design.cardColor,
+                shape = RoundedCornerShape(design.cardRadius + 2.dp),
+                title = {
+                    Text(
+                        text = "Настройка цветов",
+                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp),
+                        color = design.foregroundColor,
+                    )
+                },
+                text = {
+                    Column(
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                    ) {
+                        ColorTarget.entries.forEach { target ->
+                            val curColor = Color(settings.colorForTarget(target))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(design.smallRadius))
+                                    .clickable { editingColorTarget = target }
+                                    .padding(vertical = 8.dp, horizontal = 4.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .clip(CircleShape)
+                                        .background(curColor)
+                                        .border(1.dp, design.dividerColor, CircleShape),
                                 )
-                                .clickable {
-                                    viewModel.setColor(target, argb)
-                                    editingColorTarget = null
-                                },
-                        ) {
-                            if (isSelected) {
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Text(
+                                    text = target.label,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = design.foregroundColor,
+                                    modifier = Modifier.weight(1f),
+                                )
                                 Icon(
-                                    imageVector = Icons.Rounded.Check,
+                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                     contentDescription = null,
-                                    tint = Color.Black,
+                                    tint = design.mutedTextColor,
                                     modifier = Modifier.size(18.dp),
                                 )
                             }
                         }
                     }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.setColor(target, target.defaultColor)
-                        editingColorTarget = null
-                    },
-                ) {
-                    Text("По умолчанию", color = design.accent)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { editingColorTarget = null }) {
-                    Text("Закрыть", color = design.mutedTextColor)
-                }
-            },
-        )
+                },
+                confirmButton = {
+                    TextButton(onClick = { showColorsDialog = false }) {
+                        Text("Готово", color = design.accent, fontWeight = noAiWeight(FontWeight.Bold))
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = {
+                            showColorsDialog = false
+                            showResetColorsConfirm = true
+                        },
+                    ) {
+                        Text("Сбросить цвета", color = design.statusColor(BookStatus.DROPPED))
+                    }
+                },
+            )
+        }
+    }
+
+    // Individual Swatch Picker Dialog
+    editingColorTarget?.let { target ->
+        val selectedArgb = settings.colorForTarget(target)
+        if (design.isNoAi) {
+            EditorialDialog(
+                onDismissRequest = { editingColorTarget = null },
+                title = target.label,
+                text = {
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        PresetColorSwatches.forEach { argb ->
+                            val isSelected = argb == selectedArgb
+                            val swatchShape = RoundedCornerShape(design.cardRadius)
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(swatchShape)
+                                    .background(Color(argb))
+                                    .border(
+                                        width = if (isSelected) 2.dp else 1.dp,
+                                        color = if (isSelected) design.foregroundColor else design.dividerColor,
+                                        shape = swatchShape,
+                                    )
+                                    .clickable {
+                                        viewModel.setColor(target, argb)
+                                        editingColorTarget = null
+                                    },
+                            ) {
+                                if (isSelected) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = null,
+                                        tint = Color.Black,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            viewModel.setColor(target, target.defaultColor)
+                            editingColorTarget = null
+                        },
+                    ) {
+                        Text(
+                            text = "По умолчанию",
+                            style = TextStyle(
+                                fontFamily = design.font,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.sp,
+                                letterSpacing = 0.sp,
+                            ),
+                            color = design.accent,
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { editingColorTarget = null }) {
+                        Text(
+                            text = "Закрыть",
+                            style = TextStyle(
+                                fontFamily = design.font,
+                                fontWeight = FontWeight.Normal,
+                                fontSize = 15.sp,
+                                letterSpacing = 0.sp,
+                            ),
+                            color = design.mutedTextColor,
+                        )
+                    }
+                },
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = { editingColorTarget = null },
+                containerColor = design.cardColor,
+                shape = RoundedCornerShape(design.cardRadius + 2.dp),
+                title = {
+                    Text(
+                        text = target.label,
+                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp),
+                        color = design.foregroundColor,
+                    )
+                },
+                text = {
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        PresetColorSwatches.forEach { argb ->
+                            val isSelected = argb == selectedArgb
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(argb))
+                                    .border(
+                                        width = if (isSelected) 2.5.dp else 1.dp,
+                                        color = if (isSelected) design.foregroundColor else design.dividerColor,
+                                        shape = CircleShape,
+                                    )
+                                    .clickable {
+                                        viewModel.setColor(target, argb)
+                                        editingColorTarget = null
+                                    },
+                            ) {
+                                if (isSelected) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = null,
+                                        tint = Color.Black,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            viewModel.setColor(target, target.defaultColor)
+                            editingColorTarget = null
+                        },
+                    ) {
+                        Text("По умолчанию", color = design.accent)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { editingColorTarget = null }) {
+                        Text("Закрыть", color = design.mutedTextColor)
+                    }
+                },
+            )
+        }
     }
 
     // Reset Colors Confirmation
     if (showResetColorsConfirm) {
-        AlertDialog(
-            onDismissRequest = { showResetColorsConfirm = false },
-            containerColor = design.cardColor,
-            shape = RoundedCornerShape(design.cardRadius + 2.dp),
-            title = { Text("Сбросить цвета?", color = design.foregroundColor) },
-            text = {
-                Text(
-                    text = "Все цвета акцента, статусов и форматов вернутся к стандартным.",
-                    color = design.mutedTextColor,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.resetColors()
-                        showResetColorsConfirm = false
-                        showMessage("Цвета сброшены")
-                    },
-                ) {
-                    Text("Сбросить", color = design.statusColor(BookStatus.DROPPED), fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showResetColorsConfirm = false }) {
-                    Text("Отмена", color = design.mutedTextColor)
-                }
-            },
-        )
+        if (design.isNoAi) {
+            EditorialDialog(
+                onDismissRequest = { showResetColorsConfirm = false },
+                title = "Сбросить цвета?",
+                text = {
+                    Text(
+                        text = "Все цвета акцента, статусов и форматов вернутся к стандартным.",
+                        style = TextStyle(
+                            fontFamily = design.font,
+                            fontWeight = FontWeight.Normal,
+                            fontSize = 15.sp,
+                            letterSpacing = 0.sp,
+                        ),
+                        color = design.mutedTextColor,
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            viewModel.resetColors()
+                            showResetColorsConfirm = false
+                            showMessage("Цвета сброшены")
+                        },
+                    ) {
+                        Text(
+                            text = "Сбросить",
+                            style = TextStyle(
+                                fontFamily = design.font,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.sp,
+                                letterSpacing = 0.sp,
+                            ),
+                            color = design.statusColor(BookStatus.DROPPED),
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showResetColorsConfirm = false }) {
+                        Text(
+                            text = "Отмена",
+                            style = TextStyle(
+                                fontFamily = design.font,
+                                fontWeight = FontWeight.Normal,
+                                fontSize = 15.sp,
+                                letterSpacing = 0.sp,
+                            ),
+                            color = design.mutedTextColor,
+                        )
+                    }
+                },
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = { showResetColorsConfirm = false },
+                containerColor = design.cardColor,
+                shape = RoundedCornerShape(design.cardRadius + 2.dp),
+                title = { Text("Сбросить цвета?", color = design.foregroundColor) },
+                text = {
+                    Text(
+                        text = "Все цвета акцента, статусов и форматов вернутся к стандартным.",
+                        color = design.mutedTextColor,
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            viewModel.resetColors()
+                            showResetColorsConfirm = false
+                            showMessage("Цвета сброшены")
+                        },
+                    ) {
+                        Text("Сбросить", color = design.statusColor(BookStatus.DROPPED), fontWeight = noAiWeight(FontWeight.Bold))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showResetColorsConfirm = false }) {
+                        Text("Отмена", color = design.mutedTextColor)
+                    }
+                },
+            )
+        }
     }
 
     // Reset All Settings Confirmation
     if (showResetAllConfirm) {
-        AlertDialog(
-            onDismissRequest = { showResetAllConfirm = false },
-            containerColor = design.cardColor,
-            shape = RoundedCornerShape(design.cardRadius + 2.dp),
-            title = { Text("Сбросить все настройки?", color = design.foregroundColor) },
-            text = {
-                Text(
-                    text = "Все параметры и цвета вернутся к значениям по умолчанию. Библиотека не изменится.",
-                    color = design.mutedTextColor,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.resetAllSettings()
-                        showResetAllConfirm = false
-                        showMessage("Настройки сброшены")
-                    },
-                ) {
-                    Text("Сбросить", color = design.statusColor(BookStatus.DROPPED), fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showResetAllConfirm = false }) {
-                    Text("Отмена", color = design.mutedTextColor)
-                }
-            },
-        )
+        if (design.isNoAi) {
+            EditorialDialog(
+                onDismissRequest = { showResetAllConfirm = false },
+                title = "Сбросить настройки?",
+                text = {
+                    Text(
+                        text = "Параметры вернутся к исходным, книги останутся.",
+                        style = TextStyle(
+                            fontFamily = design.font,
+                            fontWeight = FontWeight.Normal,
+                            fontSize = 15.sp,
+                            letterSpacing = 0.sp,
+                        ),
+                        color = design.mutedTextColor,
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            viewModel.resetAllSettings()
+                            showResetAllConfirm = false
+                            showMessage("Настройки сброшены")
+                        },
+                    ) {
+                        Text(
+                            text = "Сбросить",
+                            style = TextStyle(
+                                fontFamily = design.font,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.sp,
+                                letterSpacing = 0.sp,
+                            ),
+                            color = design.statusColor(BookStatus.DROPPED),
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showResetAllConfirm = false }) {
+                        Text(
+                            text = "Отмена",
+                            style = TextStyle(
+                                fontFamily = design.font,
+                                fontWeight = FontWeight.Normal,
+                                fontSize = 15.sp,
+                                letterSpacing = 0.sp,
+                            ),
+                            color = design.mutedTextColor,
+                        )
+                    }
+                },
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = { showResetAllConfirm = false },
+                containerColor = design.cardColor,
+                shape = RoundedCornerShape(design.cardRadius + 2.dp),
+                title = { Text("Сбросить все настройки?", color = design.foregroundColor) },
+                text = {
+                    Text(
+                        text = "Все параметры и цвета вернутся к значениям по умолчанию. Библиотека не изменится.",
+                        color = design.mutedTextColor,
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            viewModel.resetAllSettings()
+                            showResetAllConfirm = false
+                            showMessage("Настройки сброшены")
+                        },
+                    ) {
+                        Text("Сбросить", color = design.statusColor(BookStatus.DROPPED), fontWeight = noAiWeight(FontWeight.Bold))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showResetAllConfirm = false }) {
+                        Text("Отмена", color = design.mutedTextColor)
+                    }
+                },
+            )
+        }
     }
 
     // Import Library Mode Dialog (Merge vs Replace)
     pendingImportedBooks?.let { imported ->
-        AlertDialog(
-            onDismissRequest = { pendingImportedBooks = null },
-            containerColor = design.cardColor,
-            shape = RoundedCornerShape(design.cardRadius + 2.dp),
-            title = {
-                Text(
-                    text = "Импорт библиотеки (${imported.size})",
-                    color = design.foregroundColor,
-                )
-            },
-            text = {
-                Text(
-                    text = "Дополнить текущую библиотеку или полностью заменить её содержимым файла?",
-                    color = design.mutedTextColor,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        pendingImportedBooks = null
-                        scope.launch {
-                            viewModel.applyLibraryImport(imported, merge = true)
-                            showMessage("Добавлено/обновлено: ${imported.size}")
-                        }
-                    },
-                ) {
-                    Text("Дополнить", color = design.accent, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = { pendingImportedBooks = null }) {
-                        Text("Отмена", color = design.mutedTextColor)
-                    }
+        if (design.isNoAi) {
+            EditorialDialog(
+                onDismissRequest = { pendingImportedBooks = null },
+                title = "Импорт библиотеки (${imported.size})",
+                text = {
+                    Text(
+                        text = "Дополнить текущую библиотеку или полностью заменить её содержимым файла?",
+                        style = TextStyle(
+                            fontFamily = design.font,
+                            fontWeight = FontWeight.Normal,
+                            fontSize = 15.sp,
+                            letterSpacing = 0.sp,
+                        ),
+                        color = design.mutedTextColor,
+                    )
+                },
+                confirmButton = {
                     TextButton(
                         onClick = {
                             pendingImportedBooks = null
-                            pendingReplaceAllConfirm = imported
+                            scope.launch {
+                                viewModel.applyLibraryImport(imported, merge = true)
+                                showMessage("Добавлено/обновлено: ${imported.size}")
+                            }
                         },
                     ) {
-                        Text("Заменить", color = design.statusColor(BookStatus.DROPPED), fontWeight = FontWeight.Bold)
+                        Text(
+                            text = "Дополнить",
+                            style = TextStyle(
+                                fontFamily = design.font,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.sp,
+                                letterSpacing = 0.sp,
+                            ),
+                            color = design.accent,
+                        )
                     }
-                }
-            },
-        )
+                },
+                dismissButton = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        TextButton(onClick = { pendingImportedBooks = null }) {
+                            Text(
+                                text = "Отмена",
+                                style = TextStyle(
+                                    fontFamily = design.font,
+                                    fontWeight = FontWeight.Normal,
+                                    fontSize = 15.sp,
+                                    letterSpacing = 0.sp,
+                                ),
+                                color = design.mutedTextColor,
+                            )
+                        }
+                        TextButton(
+                            onClick = {
+                                pendingImportedBooks = null
+                                pendingReplaceAllConfirm = imported
+                            },
+                        ) {
+                            Text(
+                                text = "Заменить",
+                                style = TextStyle(
+                                    fontFamily = design.font,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 15.sp,
+                                    letterSpacing = 0.sp,
+                                ),
+                                color = design.statusColor(BookStatus.DROPPED),
+                            )
+                        }
+                    }
+                },
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = { pendingImportedBooks = null },
+                containerColor = design.cardColor,
+                shape = RoundedCornerShape(design.cardRadius + 2.dp),
+                title = {
+                    Text(
+                        text = "Импорт библиотеки (${imported.size})",
+                        color = design.foregroundColor,
+                    )
+                },
+                text = {
+                    Text(
+                        text = "Дополнить текущую библиотеку или полностью заменить её содержимым файла?",
+                        color = design.mutedTextColor,
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            pendingImportedBooks = null
+                            scope.launch {
+                                viewModel.applyLibraryImport(imported, merge = true)
+                                showMessage("Добавлено/обновлено: ${imported.size}")
+                            }
+                        },
+                    ) {
+                        Text("Дополнить", color = design.accent, fontWeight = noAiWeight(FontWeight.Bold))
+                    }
+                },
+                dismissButton = {
+                    Row {
+                        TextButton(onClick = { pendingImportedBooks = null }) {
+                            Text("Отмена", color = design.mutedTextColor)
+                        }
+                        TextButton(
+                            onClick = {
+                                pendingImportedBooks = null
+                                pendingReplaceAllConfirm = imported
+                            },
+                        ) {
+                            Text("Заменить", color = design.statusColor(BookStatus.DROPPED), fontWeight = noAiWeight(FontWeight.Bold))
+                        }
+                    }
+                },
+            )
+        }
     }
 
     // Extra Confirmation for Replace All
     pendingReplaceAllConfirm?.let { imported ->
-        AlertDialog(
-            onDismissRequest = { pendingReplaceAllConfirm = null },
-            containerColor = design.cardColor,
-            shape = RoundedCornerShape(design.cardRadius + 2.dp),
-            title = { Text("Заменить всю библиотеку?", color = design.foregroundColor) },
-            text = {
-                Text(
-                    text = "Текущие записи будут удалены и заменены данными из файла (${imported.size} тайтлов).",
-                    color = design.mutedTextColor,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        pendingReplaceAllConfirm = null
-                        scope.launch {
-                            viewModel.applyLibraryImport(imported, merge = false)
-                            showMessage("Загружено: ${imported.size} тайтлов")
-                        }
-                    },
-                ) {
-                    Text("Заменить", color = design.statusColor(BookStatus.DROPPED), fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingReplaceAllConfirm = null }) {
-                    Text("Отмена", color = design.mutedTextColor)
-                }
-            },
-        )
+        if (design.isNoAi) {
+            EditorialDialog(
+                onDismissRequest = { pendingReplaceAllConfirm = null },
+                title = "Заменить всю библиотеку?",
+                text = {
+                    Text(
+                        text = "Текущие записи будут удалены и заменены данными из файла (${imported.size} тайтлов).",
+                        style = TextStyle(
+                            fontFamily = design.font,
+                            fontWeight = FontWeight.Normal,
+                            fontSize = 15.sp,
+                            letterSpacing = 0.sp,
+                        ),
+                        color = design.mutedTextColor,
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            pendingReplaceAllConfirm = null
+                            scope.launch {
+                                viewModel.applyLibraryImport(imported, merge = false)
+                                showMessage("Загружено: ${imported.size} тайтлов")
+                            }
+                        },
+                    ) {
+                        Text(
+                            text = "Заменить",
+                            style = TextStyle(
+                                fontFamily = design.font,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.sp,
+                                letterSpacing = 0.sp,
+                            ),
+                            color = design.statusColor(BookStatus.DROPPED),
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingReplaceAllConfirm = null }) {
+                        Text(
+                            text = "Отмена",
+                            style = TextStyle(
+                                fontFamily = design.font,
+                                fontWeight = FontWeight.Normal,
+                                fontSize = 15.sp,
+                                letterSpacing = 0.sp,
+                            ),
+                            color = design.mutedTextColor,
+                        )
+                    }
+                },
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = { pendingReplaceAllConfirm = null },
+                containerColor = design.cardColor,
+                shape = RoundedCornerShape(design.cardRadius + 2.dp),
+                title = { Text("Заменить всю библиотеку?", color = design.foregroundColor) },
+                text = {
+                    Text(
+                        text = "Текущие записи будут удалены и заменены данными из файла (${imported.size} тайтлов).",
+                        color = design.mutedTextColor,
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            pendingReplaceAllConfirm = null
+                            scope.launch {
+                                viewModel.applyLibraryImport(imported, merge = false)
+                                showMessage("Загружено: ${imported.size} тайтлов")
+                            }
+                        },
+                    ) {
+                        Text("Заменить", color = design.statusColor(BookStatus.DROPPED), fontWeight = noAiWeight(FontWeight.Bold))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingReplaceAllConfirm = null }) {
+                        Text("Отмена", color = design.mutedTextColor)
+                    }
+                },
+            )
+        }
     }
 
     // Import Settings Confirmation
     pendingSettingsJson?.let { raw ->
-        AlertDialog(
-            onDismissRequest = { pendingSettingsJson = null },
-            containerColor = design.cardColor,
-            shape = RoundedCornerShape(design.cardRadius + 2.dp),
-            title = { Text("Применить настройки?", color = design.foregroundColor) },
-            text = {
-                Text(
-                    text = "Текущие параметры и цвета будут заменены значениями из файла. Библиотека не изменится.",
-                    color = design.mutedTextColor,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        pendingSettingsJson = null
-                        scope.launch {
-                            val result = viewModel.importSettingsFromJson(raw)
-                            result.onSuccess {
-                                showMessage("Настройки применены")
-                            }.onFailure { e ->
-                                showMessage("Ошибка импорта: ${e.message ?: "неверный формат"}")
+        if (design.isNoAi) {
+            EditorialDialog(
+                onDismissRequest = { pendingSettingsJson = null },
+                title = "Применить настройки?",
+                text = {
+                    Text(
+                        text = "Текущие параметры и цвета будут заменены значениями из файла. Библиотека не изменится.",
+                        style = TextStyle(
+                            fontFamily = design.font,
+                            fontWeight = FontWeight.Normal,
+                            fontSize = 15.sp,
+                            letterSpacing = 0.sp,
+                        ),
+                        color = design.mutedTextColor,
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            pendingSettingsJson = null
+                            scope.launch {
+                                val result = viewModel.importSettingsFromJson(raw)
+                                result.onSuccess {
+                                    showMessage("Настройки применены")
+                                }.onFailure { e ->
+                                    showMessage("Ошибка импорта: ${e.message ?: "неверный формат"}")
+                                }
                             }
-                        }
-                    },
-                ) {
-                    Text("Применить", color = design.accent, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingSettingsJson = null }) {
-                    Text("Отмена", color = design.mutedTextColor)
-                }
-            },
-        )
+                        },
+                    ) {
+                        Text(
+                            text = "Применить",
+                            style = TextStyle(
+                                fontFamily = design.font,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.sp,
+                                letterSpacing = 0.sp,
+                            ),
+                            color = design.accent,
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingSettingsJson = null }) {
+                        Text(
+                            text = "Отмена",
+                            style = TextStyle(
+                                fontFamily = design.font,
+                                fontWeight = FontWeight.Normal,
+                                fontSize = 15.sp,
+                                letterSpacing = 0.sp,
+                            ),
+                            color = design.mutedTextColor,
+                        )
+                    }
+                },
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = { pendingSettingsJson = null },
+                containerColor = design.cardColor,
+                shape = RoundedCornerShape(design.cardRadius + 2.dp),
+                title = { Text("Применить настройки?", color = design.foregroundColor) },
+                text = {
+                    Text(
+                        text = "Текущие параметры и цвета будут заменены значениями из файла. Библиотека не изменится.",
+                        color = design.mutedTextColor,
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            pendingSettingsJson = null
+                            scope.launch {
+                                val result = viewModel.importSettingsFromJson(raw)
+                                result.onSuccess {
+                                    showMessage("Настройки применены")
+                                }.onFailure { e ->
+                                    showMessage("Ошибка импорта: ${e.message ?: "неверный формат"}")
+                                }
+                            }
+                        },
+                    ) {
+                        Text("Применить", color = design.accent, fontWeight = noAiWeight(FontWeight.Bold))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingSettingsJson = null }) {
+                        Text("Отмена", color = design.mutedTextColor)
+                    }
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingsGroupContainer(
+    content: @Composable () -> Unit,
+) {
+    val design = LocalAppDesign.current
+    if (design.isNoAi) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            EditorialHairlineDivider()
+            content()
+            EditorialHairlineDivider()
+        }
+    } else {
+        StyledCardContainer(content = content)
     }
 }
 
@@ -1225,8 +1965,12 @@ private fun CardStyleOptionTile(
         modifier = Modifier
             .fillMaxWidth()
             .testTag(testTag)
+            .let { if (design.isNoAi) it.semantics { this.selected = selected } else it }
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(
+                horizontal = if (design.isNoAi) 0.dp else 16.dp,
+                vertical = if (design.isNoAi) 11.dp else 12.dp,
+            ),
     ) {
         Box(
             contentAlignment = Alignment.Center,
@@ -1248,7 +1992,6 @@ private fun CardStyleOptionTile(
                 lineColor = lineColor,
                 isEditorial = design.isNoAi,
                 hairlineColor = design.dividerColor,
-                solidProgressBar = design.useSolidProgressBar,
             )
         }
 
@@ -1257,16 +2000,30 @@ private fun CardStyleOptionTile(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = style.label,
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontWeight = if (selected) FontWeight.Bold else if (design.isNoAi) FontWeight.Medium else FontWeight.SemiBold,
-                ),
+                style = if (design.isNoAi) {
+                    TextStyle(
+                        fontFamily = design.font,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        fontSize = 15.sp,
+                        letterSpacing = 0.sp,
+                    )
+                } else {
+                    MaterialTheme.typography.bodyMedium.copy(
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                    )
+                },
                 color = if (selected) design.accent else design.foregroundColor,
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = style.subtitle,
                 style = if (design.isNoAi) {
-                    EditorialMonoTextStyle.copy(fontSize = 11.sp)
+                    TextStyle(
+                        fontFamily = design.font,
+                        fontWeight = FontWeight.Normal,
+                        fontSize = 12.5.sp,
+                        letterSpacing = 0.sp,
+                    )
                 } else {
                     MaterialTheme.typography.bodySmall
                 },
@@ -1276,12 +2033,26 @@ private fun CardStyleOptionTile(
 
         Spacer(modifier = Modifier.width(10.dp))
 
-        Icon(
-            imageVector = if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-            contentDescription = null,
-            tint = if (selected) design.accent else design.mutedTextColor.copy(alpha = 0.55f),
-            modifier = Modifier.size(20.dp),
-        )
+        if (design.isNoAi) {
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .clip(CircleShape)
+                    .background(if (selected) design.accent else Color.Transparent)
+                    .border(
+                        width = 1.5.dp,
+                        color = if (selected) design.accent else design.mutedTextColor,
+                        shape = CircleShape,
+                    ),
+            )
+        } else {
+            Icon(
+                imageVector = if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                contentDescription = null,
+                tint = if (selected) design.accent else design.mutedTextColor.copy(alpha = 0.55f),
+                modifier = Modifier.size(20.dp),
+            )
+        }
     }
 }
 
@@ -1292,7 +2063,6 @@ private fun CardStyleMiniPreview(
     lineColor: Color,
     isEditorial: Boolean = false,
     hairlineColor: Color = lineColor,
-    solidProgressBar: Boolean = false,
 ) {
     if (isEditorial) {
         when (style) {
@@ -1312,34 +2082,18 @@ private fun CardStyleMiniPreview(
                             Box(modifier = Modifier.width(8.dp).height(3.5.dp).background(accentColor))
                         }
                         Box(modifier = Modifier.width(20.dp).height(2.5.dp).background(lineColor.copy(alpha = 0.65f)))
-                        if (solidProgressBar) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(2.5.dp)
+                                .background(hairlineColor),
+                        ) {
                             Box(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(2.5.dp)
-                                    .background(hairlineColor),
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth(0.6f)
-                                        .fillMaxHeight()
-                                        .background(accentColor),
-                                )
-                            }
-                        } else {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(1.5.dp),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                repeat(5) { idx ->
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(2.5.dp)
-                                            .background(if (idx < 3) accentColor else hairlineColor),
-                                    )
-                                }
-                            }
+                                    .fillMaxWidth(0.6f)
+                                    .fillMaxHeight()
+                                    .background(accentColor),
+                            )
                         }
                     }
                     Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(hairlineColor))
@@ -1360,14 +2114,7 @@ private fun CardStyleMiniPreview(
                             Spacer(modifier = Modifier.width(3.dp))
                             Box(modifier = Modifier.width(8.dp).height(3.5.dp).background(accentColor))
                         }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Box(modifier = Modifier.size(4.dp).clip(CircleShape).background(accentColor))
-                            Spacer(modifier = Modifier.width(3.dp))
-                            Box(modifier = Modifier.width(22.dp).height(2.5.dp).background(lineColor.copy(alpha = 0.65f)))
-                        }
+                        Box(modifier = Modifier.width(24.dp).height(2.5.dp).background(lineColor.copy(alpha = 0.65f)))
                     }
                     Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(hairlineColor))
                 }
@@ -1561,11 +2308,15 @@ private fun CardStyleMiniPreview(
 @Composable
 private fun SettingsDivider() {
     val design = LocalAppDesign.current
-    HorizontalDivider(
-        thickness = if (design.isNoAi) 1.dp else 0.7.dp,
-        color = design.dividerColor,
-        modifier = Modifier.padding(horizontal = if (design.isNoAi) 0.dp else 16.dp),
-    )
+    if (design.isNoAi) {
+        EditorialHairlineDivider()
+    } else {
+        HorizontalDivider(
+            thickness = 0.7.dp,
+            color = design.dividerColor,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+    }
 }
 
 @Composable
@@ -1577,6 +2328,55 @@ private fun RadioOptionRow(
     testTag: String? = null,
 ) {
     val design = LocalAppDesign.current
+    if (design.isNoAi) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .let { if (testTag != null) it.testTag(testTag) else it }
+                .semantics { this.selected = selected }
+                .clickable(role = Role.RadioButton, onClick = onClick)
+                .padding(vertical = 11.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .clip(CircleShape)
+                    .background(if (selected) design.accent else Color.Transparent)
+                    .border(
+                        width = 1.5.dp,
+                        color = if (selected) design.accent else design.mutedTextColor,
+                        shape = CircleShape,
+                    ),
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = TextStyle(
+                        fontFamily = design.font,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        fontSize = 15.sp,
+                        letterSpacing = 0.sp,
+                    ),
+                    color = design.foregroundColor,
+                )
+                Text(
+                    text = subtitle,
+                    style = TextStyle(
+                        fontFamily = design.font,
+                        fontWeight = FontWeight.Normal,
+                        fontSize = 12.5.sp,
+                        letterSpacing = 0.sp,
+                    ),
+                    color = design.mutedTextColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        return
+    }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -1598,17 +2398,13 @@ private fun RadioOptionRow(
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyMedium.copy(
-                    fontWeight = if (design.isNoAi) FontWeight.Medium else FontWeight.SemiBold,
+                    fontWeight = FontWeight.SemiBold,
                 ),
                 color = design.foregroundColor,
             )
             Text(
                 text = subtitle,
-                style = if (design.isNoAi) {
-                    EditorialMonoTextStyle.copy(fontSize = 11.sp)
-                } else {
-                    MaterialTheme.typography.bodySmall
-                },
+                style = MaterialTheme.typography.bodySmall,
                 color = design.mutedTextColor,
             )
         }
@@ -1634,7 +2430,10 @@ private fun ScaleSettingRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(
+                horizontal = if (design.isNoAi) 0.dp else 16.dp,
+                vertical = if (design.isNoAi) 11.dp else 10.dp,
+            ),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -1643,19 +2442,33 @@ private fun ScaleSettingRow(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontWeight = if (design.isNoAi) FontWeight.Medium else FontWeight.SemiBold,
-                    ),
+                    style = if (design.isNoAi) {
+                        TextStyle(
+                            fontFamily = design.font,
+                            fontWeight = FontWeight.Normal,
+                            fontSize = 15.sp,
+                            letterSpacing = 0.sp,
+                        )
+                    } else {
+                        MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
+                    },
                     color = design.foregroundColor,
                 )
                 Text(
                     text = subtitle,
                     style = if (design.isNoAi) {
-                        EditorialMonoTextStyle.copy(fontSize = 11.sp)
+                        TextStyle(
+                            fontFamily = design.font,
+                            fontWeight = FontWeight.Normal,
+                            fontSize = 12.5.sp,
+                            letterSpacing = 0.sp,
+                        )
                     } else {
                         MaterialTheme.typography.bodySmall
                     },
                     color = design.mutedTextColor,
+                    maxLines = if (design.isNoAi) 1 else Int.MAX_VALUE,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Spacer(modifier = Modifier.width(8.dp))
@@ -1691,10 +2504,19 @@ private fun ScaleSettingRow(
                     .padding(horizontal = 9.dp, vertical = 4.dp),
             ) {
                 Text(
-                    text = if (isDefault) "$pct%" else "$pct% · сброс",
-                    style = (if (design.isNoAi) EditorialMonoTextStyle else NumberTextStyle).copy(
-                        fontSize = 11.5.sp,
-                        fontWeight = if (design.isNoAi) FontWeight.Medium else FontWeight.Bold,
+                    text = when {
+                        isDefault -> "$pct%"
+                        design.isNoAi -> "$pct%, сброс"
+                        else -> "$pct% · сброс"
+                    },
+                    style = (if (design.isNoAi) editorialMonoStyle() else NumberTextStyle).copy(
+                        fontSize = if (design.isNoAi) 12.5.sp else 11.5.sp,
+                        fontWeight = if (design.isNoAi) {
+                            if (isDefault) FontWeight.Normal else FontWeight.SemiBold
+                        } else {
+                            FontWeight.Bold
+                        },
+                        letterSpacing = 0.sp,
                     ),
                     color = if (isDefault) design.mutedTextColor else design.accent,
                 )
@@ -1758,6 +2580,47 @@ private fun SwitchRow(
     testTag: String? = null,
 ) {
     val design = LocalAppDesign.current
+    if (design.isNoAi) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onCheckedChange(!checked) }
+                .padding(vertical = 11.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = TextStyle(
+                        fontFamily = design.font,
+                        fontWeight = FontWeight.Normal,
+                        fontSize = 15.sp,
+                        letterSpacing = 0.sp,
+                    ),
+                    color = design.foregroundColor,
+                )
+                Text(
+                    text = subtitle,
+                    style = TextStyle(
+                        fontFamily = design.font,
+                        fontWeight = FontWeight.Normal,
+                        fontSize = 12.5.sp,
+                        letterSpacing = 0.sp,
+                    ),
+                    color = design.mutedTextColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            EditorialSwitch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                modifier = if (testTag != null) Modifier.testTag(testTag) else Modifier,
+            )
+        }
+        return
+    }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -1769,17 +2632,13 @@ private fun SwitchRow(
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyMedium.copy(
-                    fontWeight = if (design.isNoAi) FontWeight.Medium else FontWeight.SemiBold,
+                    fontWeight = FontWeight.SemiBold,
                 ),
                 color = design.foregroundColor,
             )
             Text(
                 text = subtitle,
-                style = if (design.isNoAi) {
-                    EditorialMonoTextStyle.copy(fontSize = 11.sp)
-                } else {
-                    MaterialTheme.typography.bodySmall
-                },
+                style = MaterialTheme.typography.bodySmall,
                 color = design.mutedTextColor,
             )
         }
@@ -1788,20 +2647,10 @@ private fun SwitchRow(
             checked = checked,
             onCheckedChange = onCheckedChange,
             modifier = if (testTag != null) Modifier.testTag(testTag) else Modifier,
-            colors = if (design.isNoAi) {
-                SwitchDefaults.colors(
-                    checkedThumbColor = design.backgroundColor,
-                    checkedTrackColor = design.accent,
-                    uncheckedThumbColor = design.mutedTextColor,
-                    uncheckedTrackColor = design.trackColor,
-                    uncheckedBorderColor = design.dividerColor,
-                )
-            } else {
-                SwitchDefaults.colors(
-                    checkedThumbColor = Color.White,
-                    checkedTrackColor = design.accent,
-                )
-            },
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = design.accent,
+            ),
         )
     }
 }
@@ -1816,6 +2665,42 @@ private fun ActionRow(
     testTag: String? = null,
 ) {
     val design = LocalAppDesign.current
+    if (design.isNoAi) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .let { if (testTag != null) it.testTag(testTag) else it }
+                .clickable(onClick = onClick)
+                .padding(vertical = 11.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = TextStyle(
+                        fontFamily = design.font,
+                        fontWeight = if (tint != null) FontWeight.SemiBold else FontWeight.Normal,
+                        fontSize = 15.sp,
+                        letterSpacing = 0.sp,
+                    ),
+                    color = tint ?: design.foregroundColor,
+                )
+                Text(
+                    text = subtitle,
+                    style = TextStyle(
+                        fontFamily = design.font,
+                        fontWeight = FontWeight.Normal,
+                        fontSize = 12.5.sp,
+                        letterSpacing = 0.sp,
+                    ),
+                    color = design.mutedTextColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        return
+    }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -1837,17 +2722,13 @@ private fun ActionRow(
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyMedium.copy(
-                    fontWeight = if (design.isNoAi) FontWeight.Medium else FontWeight.SemiBold,
+                    fontWeight = FontWeight.SemiBold,
                 ),
                 color = tint ?: design.foregroundColor,
             )
             Text(
                 text = subtitle,
-                style = if (design.isNoAi) {
-                    EditorialMonoTextStyle.copy(fontSize = 11.sp)
-                } else {
-                    MaterialTheme.typography.bodySmall
-                },
+                style = MaterialTheme.typography.bodySmall,
                 color = design.mutedTextColor,
             )
         }

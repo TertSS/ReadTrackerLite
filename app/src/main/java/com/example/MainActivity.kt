@@ -190,7 +190,17 @@ fun ReadTrackerLiteApp(viewModel: MainViewModel = viewModel()) {
                     onCancel = safePopBackStack,
                     onSaveBook = { book ->
                         viewModel.saveBook(book)
-                        safePopBackStack()
+                        if (settings.noAiMode) {
+                            val current = navController.currentBackStackEntry
+                            if (current == null || current.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                                navController.navigate(Routes.detail(book.id)) {
+                                    popUpTo(Routes.ADD) { inclusive = true }
+                                    launchSingleTop = true
+                                }
+                            }
+                        } else {
+                            safePopBackStack()
+                        }
                     },
                 )
             }
@@ -265,6 +275,7 @@ fun ReadTrackerLiteApp(viewModel: MainViewModel = viewModel()) {
                     settings = settings,
                     onBack = safePopBackStack,
                     onOpenBook = { bookId -> safeNavigate(Routes.detail(bookId)) },
+                    onUpdateGoal = viewModel::setGoal,
                 )
             }
 
