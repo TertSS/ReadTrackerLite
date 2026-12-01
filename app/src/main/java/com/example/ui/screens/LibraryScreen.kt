@@ -453,7 +453,7 @@ fun LibraryScreen(
                                                     .padding(
                                                         start = 20.dp,
                                                         end = 20.dp,
-                                                        top = if (groupIdx == 0) 12.dp else 20.dp,
+                                                        top = if (groupIdx == 0) 12.dp else 22.dp,
                                                         bottom = 6.dp,
                                                     ),
                                             ) {
@@ -514,10 +514,11 @@ fun LibraryScreen(
                                                         modifier = Modifier.padding(horizontal = 20.dp),
                                                     )
                                                 }
+                                                val showEditorialStatus = settings.showStatusLabel && pageTab == LibraryTab.ALL
                                                 when (settings.cardStyle) {
                                                     CardStyle.COMPACT -> EditorialBookRowCompact(
                                                         book = book,
-                                                        showStatusLabel = settings.showStatusLabel,
+                                                        showStatusLabel = showEditorialStatus,
                                                         showCardArrow = settings.showCardArrow,
                                                         singleLineTitle = settings.singleLineTitle,
                                                         cardScale = settings.cardScale,
@@ -528,7 +529,7 @@ fun LibraryScreen(
                                                     )
                                                     CardStyle.MINIMAL -> EditorialBookRowMinimal(
                                                         book = book,
-                                                        showStatusLabel = settings.showStatusLabel,
+                                                        showStatusLabel = showEditorialStatus,
                                                         showCardArrow = settings.showCardArrow,
                                                         singleLineTitle = settings.singleLineTitle,
                                                         cardScale = settings.cardScale,
@@ -539,7 +540,7 @@ fun LibraryScreen(
                                                     )
                                                     CardStyle.NUMBERS -> EditorialBookRowNumbers(
                                                         book = book,
-                                                        showStatusLabel = settings.showStatusLabel,
+                                                        showStatusLabel = showEditorialStatus,
                                                         showCardArrow = settings.showCardArrow,
                                                         singleLineTitle = settings.singleLineTitle,
                                                         cardScale = settings.cardScale,

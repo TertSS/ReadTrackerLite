@@ -559,4 +559,86 @@ class AnalyticsAndSettingsUiTest {
         composeRule.onNodeWithTag("input_book_title").assertIsDisplayed()
         composeRule.onNodeWithTag("step_next_button").assertIsDisplayed()
     }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w411dp-h915dp")
+    fun noAiModeLibraryOmitsFormatLabelsAndSingleVolumeProgress() {
+        val summaries = sampleSummaries()
+        val grouped = groupBookSummariesByTab(summaries)
+        val cardStyleState = androidx.compose.runtime.mutableStateOf(CardStyle.COMPACT)
+
+        composeRule.setContent {
+            val settings = AppSettings(
+                noAiMode = true,
+                cardStyle = cardStyleState.value,
+                showStatusLabel = true,
+                smoothPhysics = false,
+            )
+            ReadTrackerTheme(settings = settings) {
+                LibraryScreen(
+                    allBooks = summaries,
+                    booksByTab = grouped,
+                    selectedTab = com.example.data.model.LibraryTab.ALL,
+                    settings = settings,
+                    onSelectTab = {},
+                    onOpenAnalytics = {},
+                    onOpenSettings = {},
+                    onAddBook = {},
+                    onOpenBook = {},
+                    onDeleteBook = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        CardStyle.entries.forEach { style ->
+            cardStyleState.value = style
+            composeRule.waitForIdle()
+
+            composeRule.onNodeWithText("1 т.").assertDoesNotExist()
+            composeRule.onNodeWithText("одиночный том").assertDoesNotExist()
+            composeRule.onNodeWithText("серия").assertDoesNotExist()
+            composeRule.onNodeWithText("веб").assertDoesNotExist()
+            composeRule.onNode(
+                hasText("Читаю") and hasAnyAncestor(hasTestTag("book_card_sg1")),
+                useUnmergedTree = true,
+            ).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun noAiModeLibraryHidesStatusLabelInRowsOutsideAllTab() {
+        val summaries = sampleSummaries()
+        val grouped = groupBookSummariesByTab(summaries)
+
+        composeRule.setContent {
+            val settings = AppSettings(
+                noAiMode = true,
+                cardStyle = CardStyle.COMPACT,
+                showStatusLabel = true,
+                smoothPhysics = false,
+            )
+            ReadTrackerTheme(settings = settings) {
+                LibraryScreen(
+                    allBooks = summaries,
+                    booksByTab = grouped,
+                    selectedTab = com.example.data.model.LibraryTab.READING,
+                    settings = settings,
+                    onSelectTab = {},
+                    onOpenAnalytics = {},
+                    onOpenSettings = {},
+                    onAddBook = {},
+                    onOpenBook = {},
+                    onDeleteBook = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("book_card_sg1").assertIsDisplayed()
+        composeRule.onNode(
+            hasText("Читаю") and hasAnyAncestor(hasTestTag("book_card_sg1")),
+            useUnmergedTree = true,
+        ).assertDoesNotExist()
+    }
 }

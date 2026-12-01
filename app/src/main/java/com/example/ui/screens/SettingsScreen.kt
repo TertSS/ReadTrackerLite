@@ -82,7 +82,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -93,6 +92,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -275,16 +275,14 @@ fun SettingsScreen(
                             SettingsGroupContainer {
                                 Column {
                                     SwitchRow(
-                                        title = "no AI",
-                                        subtitle = "Книжно-журнальный интерфейс включён",
+                                        title = "Режим No AI",
+                                        subtitle = "Спокойный интерфейс без декора",
                                         checked = settings.noAiMode,
                                         onCheckedChange = viewModel::setNoAiMode,
                                         testTag = "switch_no_ai_mode",
                                     )
                                     SettingsDivider()
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .padding(vertical = 11.dp),
@@ -299,12 +297,11 @@ fun SettingsScreen(
                                             ),
                                             color = design.foregroundColor,
                                             maxLines = 1,
-                                            modifier = Modifier.weight(1f),
                                         )
-                                        @OptIn(ExperimentalLayoutApi::class)
-                                        FlowRow(
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
-                                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        Spacer(modifier = Modifier.height(10.dp))
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            modifier = Modifier.fillMaxWidth(),
                                         ) {
                                             ThemeMode.entries.forEach { mode ->
                                                 val isSelected = settings.themeMode == mode
@@ -312,26 +309,34 @@ fun SettingsScreen(
                                                 Box(
                                                     contentAlignment = Alignment.Center,
                                                     modifier = Modifier
+                                                        .weight(1f)
+                                                        .heightIn(min = 48.dp)
                                                         .testTag("theme_${mode.name.lowercase()}")
                                                         .semantics { selected = isSelected }
                                                         .clip(chipShape)
                                                         .background(if (isSelected) design.boxButtonColor else Color.Transparent)
+                                                        .border(
+                                                            width = 1.dp,
+                                                            color = if (isSelected) design.foregroundColor else design.dividerColor,
+                                                            shape = chipShape,
+                                                        )
                                                         .clickable(
                                                             role = Role.RadioButton,
                                                             onClick = { viewModel.setThemeMode(mode) },
                                                         )
-                                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                                        .padding(horizontal = 8.dp, vertical = 10.dp),
                                                 ) {
                                                     Text(
                                                         text = mode.label,
                                                         style = TextStyle(
                                                             fontFamily = design.font,
                                                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                                            fontSize = 12.5.sp,
+                                                            fontSize = 15.sp,
                                                             letterSpacing = 0.sp,
                                                         ),
                                                         color = if (isSelected) design.foregroundColor else design.mutedTextColor,
                                                         maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
                                                     )
                                                 }
                                             }
@@ -366,7 +371,7 @@ fun SettingsScreen(
                                                     letterSpacing = 0.sp,
                                                 ),
                                                 color = design.mutedTextColor,
-                                                maxLines = 1,
+                                                maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis,
                                             )
                                         }
@@ -805,27 +810,35 @@ fun SettingsScreen(
                                         onCheckedChange = viewModel::setFormatCompactHideIcons,
                                     )
                                     SettingsDivider()
-                                    SwitchRow(
-                                        title = "Иконки в рамке",
-                                        subtitle = "Помещать иконку формата в квадратный блок",
-                                        checked = settings.formatCompactBoxIcons,
-                                        onCheckedChange = viewModel::setFormatCompactBoxIcons,
-                                    )
-                                    SettingsDivider()
+                                    if (!design.isNoAi) {
+                                        SwitchRow(
+                                            title = "Иконки в рамке",
+                                            subtitle = "Помещать иконку формата в квадратный блок",
+                                            checked = settings.formatCompactBoxIcons,
+                                            onCheckedChange = viewModel::setFormatCompactBoxIcons,
+                                        )
+                                        SettingsDivider()
+                                    }
                                     SwitchRow(
                                         title = "Без числа тайтлов",
-                                        subtitle = "Скрыть крупное число справа в строке формата",
+                                        subtitle = if (design.isNoAi) {
+                                            "Скрыть количество тайтлов справа"
+                                        } else {
+                                            "Скрыть крупное число справа в строке формата"
+                                        },
                                         checked = settings.formatCompactHideCount,
                                         onCheckedChange = viewModel::setFormatCompactHideCount,
                                     )
                                     SettingsDivider()
-                                    SwitchRow(
-                                        title = "Число в рамке",
-                                        subtitle = "Оформлять счётчик тайтлов внутри блока",
-                                        checked = settings.formatCompactBoxCount,
-                                        onCheckedChange = viewModel::setFormatCompactBoxCount,
-                                    )
-                                    SettingsDivider()
+                                    if (!design.isNoAi) {
+                                        SwitchRow(
+                                            title = "Число в рамке",
+                                            subtitle = "Оформлять счётчик тайтлов внутри блока",
+                                            checked = settings.formatCompactBoxCount,
+                                            onCheckedChange = viewModel::setFormatCompactBoxCount,
+                                        )
+                                        SettingsDivider()
+                                    }
                                     SwitchRow(
                                         title = "Объединить серии и одиночные тома",
                                         subtitle = "Общая строка «Серии/Одиночные тома»",
@@ -953,28 +966,15 @@ fun SettingsScreen(
                             ),
                             color = design.mutedTextColor,
                         )
-                        OutlinedTextField(
+                        EditorialLabeledField(
+                            label = "",
+                            showLabel = false,
                             value = text,
                             onValueChange = { text = it },
-                            singleLine = true,
-                            placeholder = { Text("Библиотека") },
-                            textStyle = TextStyle(
-                                fontFamily = design.font,
-                                fontWeight = FontWeight.Normal,
-                                fontSize = 15.sp,
-                                letterSpacing = 0.sp,
-                            ),
-                            shape = RoundedCornerShape(design.cardRadius),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = design.accent,
-                                unfocusedBorderColor = design.dividerColor,
-                                focusedTextColor = design.foregroundColor,
-                                unfocusedTextColor = design.foregroundColor,
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .focusRequester(focusRequester)
-                                .testTag("input_custom_library_title"),
+                            placeholder = "Библиотека",
+                            capitalization = KeyboardCapitalization.Sentences,
+                            focusRequester = focusRequester,
+                            testTag = "input_custom_library_title",
                         )
                     }
                 },
@@ -1088,27 +1088,15 @@ fun SettingsScreen(
                 title = goalDialogTitle,
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
+                        EditorialLabeledField(
+                            label = "",
+                            showLabel = false,
                             value = text,
                             onValueChange = { raw -> text = raw.filter { it.isDigit() } },
-                            singleLine = true,
-                            placeholder = { Text("0") },
-                            textStyle = editorialMonoStyle().copy(
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Normal,
-                                letterSpacing = 0.sp,
-                            ),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            shape = RoundedCornerShape(design.cardRadius),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = design.accent,
-                                unfocusedBorderColor = design.dividerColor,
-                                focusedTextColor = design.foregroundColor,
-                                unfocusedTextColor = design.foregroundColor,
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .focusRequester(focusRequester),
+                            placeholder = "0",
+                            keyboardType = KeyboardType.Number,
+                            isNumber = true,
+                            focusRequester = focusRequester,
                         )
                         Text(
                             text = "0, чтобы убрать цель",
@@ -1211,9 +1199,7 @@ fun SettingsScreen(
                 onDismissRequest = { showColorsDialog = false },
                 title = "Настройка цветов",
                 text = {
-                    Column(
-                        modifier = Modifier.verticalScroll(rememberScrollState()),
-                    ) {
+                    Column {
                         ColorTarget.entries.forEachIndexed { idx, target ->
                             val curColor = Color(settings.colorForTarget(target))
                             Row(
@@ -2039,8 +2025,8 @@ private fun CardStyleOptionTile(
     val accentColor = if (selected) design.accent else design.mutedTextColor.copy(alpha = 0.7f)
     val previewBg by animateColorAsState(
         targetValue = when {
-            selected -> design.accent.copy(alpha = 0.08f)
             design.isNoAi -> design.backgroundColor
+            selected -> design.accent.copy(alpha = 0.08f)
             else -> design.boxButtonColor
         },
         animationSpec = if (smooth) spring(stiffness = 500f) else snap(),
@@ -2108,7 +2094,7 @@ private fun CardStyleOptionTile(
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
                     )
                 },
-                color = if (selected) design.accent else design.foregroundColor,
+                color = if (selected && !design.isNoAi) design.accent else design.foregroundColor,
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
@@ -2466,7 +2452,7 @@ private fun RadioOptionRow(
                         letterSpacing = 0.sp,
                     ),
                     color = design.mutedTextColor,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -2563,7 +2549,7 @@ private fun ScaleSettingRow(
                         MaterialTheme.typography.bodySmall
                     },
                     color = design.mutedTextColor,
-                    maxLines = if (design.isNoAi) 1 else Int.MAX_VALUE,
+                    maxLines = if (design.isNoAi) 2 else Int.MAX_VALUE,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -2704,7 +2690,7 @@ private fun SwitchRow(
                         letterSpacing = 0.sp,
                     ),
                     color = design.mutedTextColor,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -2790,7 +2776,7 @@ private fun ActionRow(
                         letterSpacing = 0.sp,
                     ),
                     color = design.mutedTextColor,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

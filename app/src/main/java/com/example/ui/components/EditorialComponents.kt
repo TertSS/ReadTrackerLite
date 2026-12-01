@@ -15,15 +15,19 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -118,7 +122,7 @@ fun EditorialLibraryHeaderBar(
     val design = LocalAppDesign.current
     val titleSize = (22f * titleScale).sp
     val titleLineHeight = (28f * titleScale).sp
-    val barHeight = (48f * (1f + ((titleScale - 1f).coerceAtLeast(0f) * 0.35f))).dp
+    val barHeight = (56f * (1f + ((titleScale - 1f).coerceAtLeast(0f) * 0.35f))).dp
 
     Surface(
         color = design.backgroundColor,
@@ -129,7 +133,7 @@ fun EditorialLibraryHeaderBar(
                 .fillMaxWidth()
                 .statusBarsPadding()
                 .height(barHeight)
-                .padding(start = 20.dp, end = 7.dp),
+                .padding(start = if (centered) 7.dp else 20.dp, end = 7.dp),
         ) {
             if (centered) {
                 Text(
@@ -210,7 +214,7 @@ fun EditorialScreenTopBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .height(48.dp)
+                .height(56.dp)
                 .padding(horizontal = 7.dp),
         ) {
             if (centered) {
@@ -252,7 +256,7 @@ fun EditorialScreenTopBar(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
+                        .height(56.dp)
                         .align(Alignment.CenterStart),
                 ) {
                     if (leading != null) {
@@ -471,9 +475,11 @@ fun EditorialDialog(
             shadowElevation = 0.dp,
             tonalElevation = 0.dp,
             modifier = Modifier
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 20.dp, vertical = 16.dp)
+                .imePadding()
                 .fillMaxWidth()
-                .widthIn(max = 340.dp),
+                .widthIn(max = 340.dp)
+                .heightIn(max = 520.dp),
         ) {
             Column(
                 modifier = Modifier.padding(20.dp),
@@ -490,7 +496,12 @@ fun EditorialDialog(
                     color = design.foregroundColor,
                 )
                 Spacer(modifier = Modifier.height(10.dp))
-                Column(content = text)
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
+                    content = text,
+                )
                 Spacer(modifier = Modifier.height(18.dp))
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.End),

@@ -15,6 +15,7 @@ import com.example.data.settings.WordsCardStyle
 import com.example.data.model.BookSummary
 import com.example.data.model.toSummary
 import com.example.data.settings.ColorTarget
+import com.example.ui.components.plural
 import com.example.ui.computeAnalyticsMetrics
 import com.example.ui.groupBookSummariesByTab
 import org.junit.Assert.assertEquals
@@ -228,5 +229,21 @@ class ReadTrackerLogicTest {
         }
         assertEquals(LibraryTab.ALL, LibraryTab.fromName(null))
         assertEquals(LibraryTab.ALL, LibraryTab.fromName("UNKNOWN_TAB"))
+    }
+
+    @Test
+    fun pluralFormatsRussianCountsAccurately() {
+        assertEquals("томов", plural(0, "том", "тома", "томов"))
+        assertEquals("том", plural(1, "том", "тома", "томов"))
+        assertEquals("тома", plural(2, "том", "тома", "томов"))
+        assertEquals("тома", plural(4, "том", "тома", "томов"))
+        assertEquals("томов", plural(5, "том", "тома", "томов"))
+        assertEquals("томов", plural(11, "том", "тома", "томов"))
+        assertEquals("томов", plural(14, "том", "тома", "томов"))
+        assertEquals("том", plural(21, "том", "тома", "томов"))
+        assertEquals("тома", plural(22, "том", "тома", "томов"))
+        assertEquals("томов", plural(25, "том", "тома", "томов"))
+        assertEquals("глава", plural(101, "глава", "главы", "глав"))
+        assertEquals("глав", plural(111, "глава", "главы", "глав"))
     }
 }

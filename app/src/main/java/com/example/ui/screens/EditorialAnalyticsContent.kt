@@ -21,15 +21,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.CollectionsBookmark
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,7 +39,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -69,7 +65,6 @@ import com.example.ui.components.fmtNum
 import com.example.ui.theme.LocalAppDesign
 import com.example.ui.theme.editorialMonoStyle
 import com.example.ui.theme.editorialNumberStyle
-import kotlin.math.roundToInt
 
 private data class EditorialFormatEntry(
     val label: String,
@@ -104,12 +99,10 @@ fun EditorialAnalyticsContent(
     ) {
         EditorialHeroWordsBlock(
             metrics = metrics,
-            settings = settings,
         )
 
         EditorialSummaryStrip(
             metrics = metrics,
-            settings = settings,
             isCompact = isCompact,
             showWebStats = showWebStats,
             showVolumeStats = showVolumeStats,
@@ -157,30 +150,15 @@ fun EditorialAnalyticsContent(
             title = dialogTitle,
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+                    EditorialLabeledField(
+                        label = "",
+                        showLabel = false,
                         value = text,
                         onValueChange = { raw -> text = raw.filter { it.isDigit() } },
-                        singleLine = true,
-                        textStyle = editorialNumberStyle().copy(
-                            fontFamily = design.font,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Normal,
-                            letterSpacing = 0.sp,
-                        ),
-                        shape = RoundedCornerShape(design.cardRadius),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = design.backgroundColor,
-                            unfocusedContainerColor = design.backgroundColor,
-                            focusedBorderColor = design.accent,
-                            unfocusedBorderColor = design.dividerColor,
-                            focusedTextColor = design.foregroundColor,
-                            unfocusedTextColor = design.foregroundColor,
-                            cursorColor = design.accent,
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .focusRequester(focusRequester),
+                        placeholder = "0",
+                        keyboardType = KeyboardType.Number,
+                        isNumber = true,
+                        focusRequester = focusRequester,
                     )
                     Text(
                         text = "0, чтобы убрать цель",
@@ -226,96 +204,54 @@ fun EditorialAnalyticsContent(
 @Composable
 private fun EditorialHeroWordsBlock(
     metrics: AnalyticsMetrics,
-    settings: AppSettings,
 ) {
     val design = LocalAppDesign.current
-    val wordsTarget = settings.goals[GoalKey.WORDS]?.takeIf { it > 0 }
 
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(modifier = Modifier.fillMaxWidth()) {
-            Text(
-                text = fmtNum(metrics.totalWords),
-                style = editorialNumberStyle().copy(
-                    fontFamily = design.font,
-                    fontSize = 32.sp,
-                    lineHeight = 38.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.sp,
-                ),
-                color = design.foregroundColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.alignByBaseline(),
-            )
-            Text(
-                text = " слов",
-                style = TextStyle(
-                    fontFamily = design.font,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Normal,
-                    letterSpacing = 0.sp,
-                ),
-                color = design.mutedTextColor,
-                maxLines = 1,
-                modifier = Modifier.alignByBaseline(),
-            )
-        }
-
-        if (wordsTarget != null) {
-            val pct = ((metrics.totalWords.toFloat() * 100f) / wordsTarget.toFloat()).roundToInt()
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "$pct% от цели ${fmtNum(wordsTarget)}",
-                style = editorialMonoStyle().copy(
-                    fontFamily = design.font,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Normal,
-                    letterSpacing = 0.sp,
-                ),
-                color = design.mutedTextColor,
-            )
-        }
+    Row(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = fmtNum(metrics.totalWords),
+            style = editorialNumberStyle().copy(
+                fontFamily = design.font,
+                fontSize = 32.sp,
+                lineHeight = 38.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.sp,
+            ),
+            color = design.foregroundColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.alignByBaseline(),
+        )
+        Text(
+            text = " слов",
+            style = TextStyle(
+                fontFamily = design.font,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Normal,
+                letterSpacing = 0.sp,
+            ),
+            color = design.mutedTextColor,
+            maxLines = 1,
+            modifier = Modifier.alignByBaseline(),
+        )
     }
 }
 
 @Composable
 private fun EditorialSummaryStrip(
     metrics: AnalyticsMetrics,
-    settings: AppSettings,
     isCompact: Boolean,
     showWebStats: Boolean,
     showVolumeStats: Boolean,
 ) {
     val design = LocalAppDesign.current
-    val printNames = settings.formatCompactPrintNames
-    val mergePrint = settings.formatCompactMergePrint || printNames
 
     val rows = remember(
         metrics,
-        printNames,
-        mergePrint,
         showWebStats,
         showVolumeStats,
     ) {
         buildList {
-            if (mergePrint) {
-                metrics.mergedPrintBreakdown?.takeIf { it.totalWords > 0 }?.let {
-                    val label = if (printNames) "Печатное" else "Серии/Одиночные тома"
-                    add(Triple(label, fmtNum(it.totalWords), "summary_row_print_words"))
-                }
-            } else {
-                metrics.seriesBreakdown?.takeIf { it.totalWords > 0 }?.let {
-                    add(Triple("Серии", fmtNum(it.totalWords), "summary_row_series_words"))
-                }
-            }
-            metrics.webBreakdown?.takeIf { it.totalWords > 0 }?.let {
-                add(Triple("Веб", fmtNum(it.totalWords), "summary_row_web_words"))
-            }
-            if (!mergePrint) {
-                metrics.singleBreakdown?.takeIf { it.totalWords > 0 }?.let {
-                    add(Triple("Одиночные тома", fmtNum(it.totalWords), "summary_row_single_words"))
-                }
-            }
             add(Triple("Завершено серий", fmtNum(metrics.completedSeries), "summary_row_series"))
             if (showWebStats) {
                 add(Triple("Завершено веб", fmtNum(metrics.completedWeb), "summary_row_web"))
@@ -710,45 +646,50 @@ private fun EditorialFormatDetailSection(
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
+                    val activeStatuses = statusOrder.filter { (byStatus[it] ?: 0) > 0 }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(3.dp)
                             .background(design.trackColor),
                     ) {
-                        statusOrder.forEach { st ->
-                            val cnt = byStatus[st] ?: 0
-                            if (cnt > 0) {
+                        activeStatuses.forEachIndexed { idx, st ->
+                            if (idx > 0) {
                                 Box(
                                     modifier = Modifier
-                                        .weight(cnt.toFloat())
+                                        .width(2.dp)
                                         .fillMaxHeight()
-                                        .background(design.statusColor(st)),
+                                        .background(design.backgroundColor),
                                 )
                             }
+                            val cnt = byStatus[st] ?: 0
+                            Box(
+                                modifier = Modifier
+                                    .weight(cnt.toFloat())
+                                    .fillMaxHeight()
+                                    .background(design.statusColor(st)),
+                            )
                         }
                     }
 
-                    if (!isCompact) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            statusOrder.forEach { st ->
-                                val cnt = byStatus[st] ?: 0
-                                if (cnt > 0) {
-                                    Text(
-                                        text = "$cnt ${st.label.lowercase()}",
-                                        style = editorialMonoStyle().copy(
-                                            fontFamily = design.font,
-                                            fontSize = 12.5.sp,
-                                            fontWeight = FontWeight.Normal,
-                                            letterSpacing = 0.sp,
-                                        ),
-                                        color = design.statusColor(st),
-                                    )
-                                }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        statusOrder.forEach { st ->
+                            val cnt = byStatus[st] ?: 0
+                            if (cnt > 0) {
+                                Text(
+                                    text = "$cnt ${st.label.lowercase()}",
+                                    style = editorialMonoStyle().copy(
+                                        fontFamily = design.font,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Normal,
+                                        letterSpacing = 0.sp,
+                                    ),
+                                    color = design.statusColor(st),
+                                )
                             }
                         }
                     }

@@ -46,6 +46,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
@@ -67,6 +69,7 @@ import com.example.ui.components.EditorialProgressBar
 import com.example.ui.components.EditorialSectionLabel
 import com.example.ui.components.EditorialSwitch
 import com.example.ui.components.fmtNum
+import com.example.ui.components.plural
 import com.example.ui.components.springPressScale
 import com.example.ui.theme.LocalAppDesign
 import com.example.ui.theme.LocalSmoothPhysics
@@ -346,6 +349,7 @@ private fun EditorialStep1TitleAndStatus(
                 onValueChange = onTitleChange,
                 placeholder = "Например: Re:Zero, Повелитель тайн",
                 capitalization = KeyboardCapitalization.Sentences,
+                isError = titleError,
                 testTag = "input_book_title",
             )
             if (titleError) {
@@ -376,6 +380,7 @@ private fun EditorialStep1TitleAndStatus(
                         modifier = Modifier
                             .testTag("status_chip_${s.name.lowercase()}")
                             .semantics { selected = isSelected }
+                            .heightIn(min = 48.dp)
                             .clip(chipShape)
                             .border(
                                 width = 1.dp,
@@ -386,7 +391,7 @@ private fun EditorialStep1TitleAndStatus(
                                 role = Role.RadioButton,
                                 onClick = { onStatusChange(s) },
                             )
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
                     ) {
                         Text(
                             text = s.label,
@@ -559,7 +564,7 @@ private fun EditorialStep3Data(
                     EditorialHairlineDivider()
                     EditorialSwitchRow(
                         title = "Расчёт по томам",
-                        subtitle = "Укажите слова по каждому тому, сумма посчитается сама",
+                        subtitle = "Слова по каждому тому",
                         checked = useDetailedVolumes,
                         onCheckedChange = onToggleDetailedVolumes,
                         testTag = "switch_detailed_volumes",
@@ -622,7 +627,7 @@ private fun EditorialStep3Data(
                 if (useDetailedVolumes) {
                     if (volumeRows.isEmpty()) {
                         Text(
-                            text = "Томов пока нет. Укажите слова по каждому тому, сумма посчитается сама.",
+                            text = "Томов пока нет",
                             style = TextStyle(
                                 fontFamily = design.font,
                                 fontWeight = FontWeight.Normal,
@@ -708,7 +713,7 @@ private fun EditorialStep3Data(
                             label = "Прочитано томов",
                             value = manualVolumesText,
                             onValueChange = { raw -> onManualVolumesChange(raw.filter { it.isDigit() }) },
-                            placeholder = "14",
+                            placeholder = "13",
                             keyboardType = KeyboardType.Number,
                             isNumber = true,
                             testTag = "input_manual_volumes",
@@ -731,7 +736,7 @@ private fun EditorialStep3Data(
                             label = "Всего томов (необязательно)",
                             value = totalVolumesText,
                             onValueChange = { raw -> onTotalVolumesChange(raw.filter { it.isDigit() }) },
-                            placeholder = "12",
+                            placeholder = "11",
                             keyboardType = KeyboardType.Number,
                             isNumber = true,
                             testTag = "input_total_volumes",
@@ -749,8 +754,13 @@ private fun EditorialStep3Data(
                 } else {
                     manualVolumesText.toIntOrNull() ?: 0
                 }
+                val seriesSummaryText = if (countVolumes) {
+                    "Всего ${fmtNum(sumWords)} слов, $sumVols ${plural(sumVols, "том", "тома", "томов")}"
+                } else {
+                    "Всего ${fmtNum(sumWords)} слов"
+                }
                 Text(
-                    text = "Всего ${fmtNum(sumWords)} слов, $sumVols томов",
+                    text = seriesSummaryText,
                     style = editorialNumberStyle().copy(
                         fontFamily = design.font,
                         fontWeight = FontWeight.Normal,
@@ -766,7 +776,7 @@ private fun EditorialStep3Data(
                     EditorialHairlineDivider()
                     EditorialSwitchRow(
                         title = "Расчёт по главам и диапазонам",
-                        subtitle = "Добавляйте диапазоны, например 1–100",
+                        subtitle = "Диапазоны глав",
                         checked = useDetailedChapters,
                         onCheckedChange = onToggleDetailedChapters,
                         testTag = "switch_detailed_chapters",
@@ -833,7 +843,7 @@ private fun EditorialStep3Data(
                 if (useDetailedChapters) {
                     if (chapterRows.isEmpty()) {
                         Text(
-                            text = "Добавляйте диапазоны глав, например 1–100.",
+                            text = "Диапазонов пока нет",
                             style = TextStyle(
                                 fontFamily = design.font,
                                 fontWeight = FontWeight.Normal,
@@ -845,7 +855,7 @@ private fun EditorialStep3Data(
                     }
 
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.Bottom,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -863,23 +873,22 @@ private fun EditorialStep3Data(
                             label = "По главу",
                             value = rangeToText,
                             onValueChange = { raw -> onRangeToChange(raw.filter { it.isDigit() }) },
-                            placeholder = "100",
+                            placeholder = "87",
                             keyboardType = KeyboardType.Number,
                             isNumber = true,
                             modifier = Modifier.weight(1f),
                             testTag = "input_range_to",
                         )
-                        EditorialLabeledField(
-                            label = "Слов",
-                            value = rangeWordsText,
-                            onValueChange = { raw -> onRangeWordsChange(raw.filter { it.isDigit() }) },
-                            placeholder = "203971",
-                            keyboardType = KeyboardType.Number,
-                            isNumber = true,
-                            modifier = Modifier.weight(1.3f),
-                            testTag = "input_range_words",
-                        )
                     }
+                    EditorialLabeledField(
+                        label = "Слов",
+                        value = rangeWordsText,
+                        onValueChange = { raw -> onRangeWordsChange(raw.filter { it.isDigit() }) },
+                        placeholder = "203971",
+                        keyboardType = KeyboardType.Number,
+                        isNumber = true,
+                        testTag = "input_range_words",
+                    )
 
                     if (addRangeError != null) {
                         Text(
@@ -991,7 +1000,7 @@ private fun EditorialStep3Data(
                         label = "Прочитано глав",
                         value = manualWebChaptersText,
                         onValueChange = { raw -> onManualWebChaptersChange(raw.filter { it.isDigit() }) },
-                        placeholder = "300",
+                        placeholder = "296",
                         keyboardType = KeyboardType.Number,
                         isNumber = true,
                         testTag = "input_manual_web_chapters",
@@ -1032,7 +1041,7 @@ private fun EditorialStep3Data(
                     manualWebChaptersText.toIntOrNull() ?: 0
                 }
                 Text(
-                    text = "Всего ${fmtNum(totalChWords)} слов, $uniqueChaps глав",
+                    text = "Всего ${fmtNum(totalChWords)} слов, $uniqueChaps ${plural(uniqueChaps, "глава", "главы", "глав")}",
                     style = editorialNumberStyle().copy(
                         fontFamily = design.font,
                         fontWeight = FontWeight.Normal,
@@ -1104,6 +1113,9 @@ internal fun EditorialLabeledField(
     capitalization: KeyboardCapitalization = KeyboardCapitalization.None,
     keyboardType: KeyboardType = KeyboardType.Text,
     isNumber: Boolean = false,
+    isError: Boolean = false,
+    showLabel: Boolean = true,
+    focusRequester: FocusRequester? = null,
     testTag: String? = null,
 ) {
     val design = LocalAppDesign.current
@@ -1111,7 +1123,9 @@ internal fun EditorialLabeledField(
     var focused by remember { mutableStateOf(false) }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        EditorialSectionLabel(text = label, bottomPadding = 6.dp)
+        if (showLabel && label.isNotEmpty()) {
+            EditorialSectionLabel(text = label, bottomPadding = 6.dp)
+        }
         Box(
             contentAlignment = Alignment.CenterStart,
             modifier = Modifier
@@ -1120,7 +1134,11 @@ internal fun EditorialLabeledField(
                 .background(design.cardColor)
                 .border(
                     width = 1.dp,
-                    color = if (focused) design.accent else design.dividerColor,
+                    color = when {
+                        isError -> design.droppedColor
+                        focused -> design.accent
+                        else -> design.dividerColor
+                    },
                     shape = shape,
                 )
                 .padding(horizontal = 12.dp, vertical = 11.dp),
@@ -1134,7 +1152,7 @@ internal fun EditorialLabeledField(
                         fontSize = 15.sp,
                         letterSpacing = 0.sp,
                     ),
-                    color = design.mutedTextColor.copy(alpha = 0.7f),
+                    color = design.mutedTextColor,
                     maxLines = 1,
                 )
             }
@@ -1157,6 +1175,7 @@ internal fun EditorialLabeledField(
                 modifier = Modifier
                     .fillMaxWidth()
                     .onFocusChanged { focused = it.isFocused }
+                    .let { if (focusRequester != null) it.focusRequester(focusRequester) else it }
                     .let { if (testTag != null) it.testTag(testTag) else it },
             )
         }

@@ -301,7 +301,7 @@ fun ReadTrackerTheme(
     }
 
     val activeFontFamily = androidx.compose.ui.text.font.FontFamily.Default
-    val activeTypography = AppTypography
+    val activeTypography = if (isNoAi) NoAiTypography else AppTypography
 
     CompositionLocalProvider(
         LocalAppDesign provides designTokens,

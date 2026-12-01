@@ -37,14 +37,8 @@ import com.example.ui.theme.LocalAppDesign
 import com.example.ui.theme.editorialMonoStyle
 import com.example.ui.theme.editorialNumberStyle
 
-private fun BookSummary.editorialFormatText(): String = when (format) {
-    BookFormat.SERIES -> "серия"
-    BookFormat.WEB -> "веб"
-    BookFormat.SINGLE -> "одиночный том"
-}
-
 private fun BookSummary.editorialProgressText(): String = when (format) {
-    BookFormat.SINGLE -> "1 т."
+    BookFormat.SINGLE -> ""
     BookFormat.WEB -> {
         val totalStr = if (isOngoing || totalWebChapters == null || totalWebChapters <= 0) "?" else totalWebChapters.toString()
         "$effectiveWebChapters/$totalStr гл."
@@ -74,6 +68,8 @@ private fun EditorialMetaPartsRow(
     showStatusLabel: Boolean,
     cardScale: Float,
 ) {
+    val showProgress = book.format != BookFormat.SINGLE
+    if (!showProgress && !showStatusLabel) return
     val design = LocalAppDesign.current
     val metaStyle = editorialMonoStyle().copy(
         fontFamily = design.font,
@@ -86,18 +82,14 @@ private fun EditorialMetaPartsRow(
         horizontalArrangement = Arrangement.spacedBy((14f * cardScale).dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Text(
-            text = book.editorialFormatText(),
-            style = metaStyle,
-            color = design.mutedTextColor,
-            maxLines = 1,
-        )
-        Text(
-            text = book.editorialProgressText(),
-            style = metaStyle,
-            color = design.mutedTextColor,
-            maxLines = 1,
-        )
+        if (showProgress) {
+            Text(
+                text = book.editorialProgressText(),
+                style = metaStyle,
+                color = design.mutedTextColor,
+                maxLines = 1,
+            )
+        }
         if (showStatusLabel) {
             Text(
                 text = book.status.label,
@@ -201,12 +193,15 @@ fun EditorialBookRowCompact(
                     )
                 }
             }
-            Spacer(modifier = Modifier.height((2f * cardScale).dp))
-            EditorialMetaPartsRow(
-                book = book,
-                showStatusLabel = showStatusLabel,
-                cardScale = cardScale,
-            )
+            val hasMeta = book.format != BookFormat.SINGLE || showStatusLabel
+            if (hasMeta) {
+                Spacer(modifier = Modifier.height((2f * cardScale).dp))
+                EditorialMetaPartsRow(
+                    book = book,
+                    showStatusLabel = showStatusLabel,
+                    cardScale = cardScale,
+                )
+            }
             if (showBar) {
                 Spacer(modifier = Modifier.height((10f * cardScale).dp))
                 EditorialProportionalBar(
@@ -309,12 +304,15 @@ fun EditorialBookRowMinimal(
                     )
                 }
             }
-            Spacer(modifier = Modifier.height((2f * cardScale).dp))
-            EditorialMetaPartsRow(
-                book = book,
-                showStatusLabel = showStatusLabel,
-                cardScale = cardScale,
-            )
+            val hasMeta = book.format != BookFormat.SINGLE || showStatusLabel
+            if (hasMeta) {
+                Spacer(modifier = Modifier.height((2f * cardScale).dp))
+                EditorialMetaPartsRow(
+                    book = book,
+                    showStatusLabel = showStatusLabel,
+                    cardScale = cardScale,
+                )
+            }
         }
     }
 }
@@ -385,36 +383,20 @@ fun EditorialBookRowNumbers(
                     maxLines = if (singleLineTitle) 1 else 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(modifier = Modifier.height((2f * cardScale).dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy((14f * cardScale).dp),
-                ) {
+                if (showStatusLabel) {
+                    Spacer(modifier = Modifier.height((2f * cardScale).dp))
                     Text(
-                        text = book.editorialFormatText(),
+                        text = book.status.label,
                         style = editorialMonoStyle().copy(
                             fontFamily = design.font,
                             fontSize = (12.5f * cardScale).sp,
                             fontWeight = FontWeight.Normal,
                             letterSpacing = 0.sp,
                         ),
-                        color = design.mutedTextColor,
+                        color = design.statusColor(book.status),
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                    if (showStatusLabel) {
-                        Text(
-                            text = book.status.label,
-                            style = editorialMonoStyle().copy(
-                                fontFamily = design.font,
-                                fontSize = (12.5f * cardScale).sp,
-                                fontWeight = FontWeight.Normal,
-                                letterSpacing = 0.sp,
-                            ),
-                            color = design.statusColor(book.status),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
                 }
             }
             Spacer(modifier = Modifier.width((12f * cardScale).dp))
@@ -430,23 +412,25 @@ fun EditorialBookRowNumbers(
                         fontWeight = if (book.effectiveWords > 0) FontWeight.SemiBold else FontWeight.Normal,
                         letterSpacing = 0.sp,
                     ),
-                    color = if (book.effectiveWords > 0) design.accent else design.mutedTextColor,
+                    color = if (book.effectiveWords > 0) design.foregroundColor else design.mutedTextColor,
                     maxLines = 1,
                     textAlign = TextAlign.End,
                 )
-                Text(
-                    text = progressText,
-                    style = editorialMonoStyle().copy(
-                        fontFamily = design.font,
-                        fontSize = (12.5f * cardScale).sp,
-                        fontWeight = FontWeight.Normal,
-                        letterSpacing = 0.sp,
-                    ),
-                    color = design.mutedTextColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.End,
-                )
+                if (book.format != BookFormat.SINGLE) {
+                    Text(
+                        text = progressText,
+                        style = editorialMonoStyle().copy(
+                            fontFamily = design.font,
+                            fontSize = (12.5f * cardScale).sp,
+                            fontWeight = FontWeight.Normal,
+                            letterSpacing = 0.sp,
+                        ),
+                        color = design.mutedTextColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.End,
+                    )
+                }
             }
             if (showCardArrow) {
                 Spacer(modifier = Modifier.width((4f * cardScale).dp))

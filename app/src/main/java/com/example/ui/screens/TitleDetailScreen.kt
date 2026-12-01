@@ -52,6 +52,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -98,7 +99,7 @@ fun TitleDetailScreen(
         topBar = {
             if (design.isNoAi) {
                 EditorialScreenTopBar(
-                    title = book?.title,
+                    title = null,
                     centered = centeredTitle,
                     leading = {
                         EditorialIconButton(
@@ -177,7 +178,16 @@ fun TitleDetailScreen(
                     ) {
                         Text(
                             text = "Тайтл не найден",
-                            style = MaterialTheme.typography.bodyLarge,
+                            style = if (design.isNoAi) {
+                                TextStyle(
+                                    fontFamily = design.font,
+                                    fontWeight = FontWeight.Normal,
+                                    fontSize = 15.sp,
+                                    letterSpacing = 0.sp,
+                                )
+                            } else {
+                                MaterialTheme.typography.bodyLarge
+                            },
                             color = design.mutedTextColor,
                         )
                     }
@@ -190,7 +200,7 @@ fun TitleDetailScreen(
                         if (book.format == BookFormat.WEB && book.useDetailedChapters && book.chapterEntries.isNotEmpty()) {
                             Triple(
                                 "ПО ГЛАВАМ",
-                                "запись",
+                                "диапазон",
                                 book.chapterEntries.map { ch ->
                                     BreakdownTileEntry(
                                         title = ch.tileTitle(),
@@ -637,9 +647,23 @@ private fun EditorialTitleDetailContent(
             .fillMaxSize()
             .widthIn(max = 640.dp)
             .verticalScroll(rememberScrollState())
-            .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp)
+            .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp)
             .navigationBarsPadding(),
     ) {
+        Text(
+            text = book.title,
+            style = TextStyle(
+                fontFamily = design.font,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 22.sp,
+                lineHeight = 28.sp,
+                letterSpacing = 0.sp,
+            ),
+            color = design.foregroundColor,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(modifier = Modifier.height(14.dp))
         EditorialHairlineDivider()
         EditorialDetailRow(
             label = "Формат",
@@ -668,7 +692,7 @@ private fun EditorialTitleDetailContent(
 
         if (breakdownTiles.isNotEmpty()) {
             val sectionTitle = if (book.format == BookFormat.WEB) "Главы" else "Тома"
-            val perWord = if (book.format == BookFormat.WEB) "запись" else "том"
+            val perWord = if (book.format == BookFormat.WEB) "диапазон" else "том"
             val totalWords = remember(breakdownTiles) { breakdownTiles.sumOf { it.words } }
             val avgWords = remember(breakdownTiles, totalWords) {
                 if (breakdownTiles.isEmpty()) 0 else totalWords / breakdownTiles.size
