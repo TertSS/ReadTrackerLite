@@ -50,7 +50,7 @@ import com.example.data.settings.GoalsState
 import com.example.data.settings.SummaryMetricKey
 import com.example.ui.AnalyticsMetrics
 import com.example.ui.components.AppIcons
-import com.example.ui.components.LibraryLargeTopBar
+import com.example.ui.components.LibraryMediumTopBar
 import com.example.ui.components.LibraryProgressBar
 import com.example.ui.components.LibrarySectionHeader
 import com.example.ui.components.SectionCard
@@ -79,7 +79,7 @@ fun AnalyticsScreen(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
-            LibraryLargeTopBar(
+            LibraryMediumTopBar(
                 title = "Аналитика",
                 scrollBehavior = scrollBehavior,
                 leadingIcon = if (onBack != null) AppIcons.ArrowLeft else null,
@@ -116,15 +116,16 @@ fun AnalyticsScreen(
                     .fillMaxSize()
                     .widthIn(max = 720.dp)
                     .testTag("analytics_list"),
-                contentPadding = PaddingValues(top = 4.dp, bottom = 32.dp),
+                contentPadding = PaddingValues(top = 0.dp, bottom = 32.dp),
             ) {
-                orderedVisibleBlocks.forEach { block ->
+                orderedVisibleBlocks.forEachIndexed { idx, block ->
+                    val headerTopPadding = if (idx == 0) 0.dp else 10.dp
                     when (block) {
                         AnalyticsBlock.SUMMARY -> {
                             item(key = "block_summary") {
                                 LibrarySectionHeader(
                                     title = "Сводка",
-                                    modifier = Modifier.padding(top = 4.dp),
+                                    modifier = Modifier.padding(top = headerTopPadding),
                                 )
                                 SummaryBlockCard(
                                     metrics = metrics,
@@ -137,7 +138,7 @@ fun AnalyticsScreen(
                             item(key = "block_formats") {
                                 LibrarySectionHeader(
                                     title = "По форматам",
-                                    modifier = Modifier.padding(top = 12.dp),
+                                    modifier = Modifier.padding(top = headerTopPadding),
                                 )
                                 FormatsBreakdownSection(metrics = metrics)
                             }
@@ -147,7 +148,7 @@ fun AnalyticsScreen(
                             item(key = "block_statuses") {
                                 LibrarySectionHeader(
                                     title = "По статусам",
-                                    modifier = Modifier.padding(top = 12.dp),
+                                    modifier = Modifier.padding(top = headerTopPadding),
                                 )
                                 StatusDistributionSection(metrics = metrics)
                             }
@@ -158,7 +159,7 @@ fun AnalyticsScreen(
                                 item(key = "block_top_words") {
                                     LibrarySectionHeader(
                                         title = "Топ по словам",
-                                        modifier = Modifier.padding(top = 12.dp),
+                                        modifier = Modifier.padding(top = headerTopPadding),
                                     )
                                     TopWordsSection(
                                         metrics = metrics,
@@ -172,7 +173,7 @@ fun AnalyticsScreen(
                             item(key = "block_goals") {
                                 LibrarySectionHeader(
                                     title = "Цели чтения",
-                                    modifier = Modifier.padding(top = 12.dp),
+                                    modifier = Modifier.padding(top = headerTopPadding),
                                 )
                                 GoalsSection(
                                     metrics = metrics,

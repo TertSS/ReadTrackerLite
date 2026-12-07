@@ -299,8 +299,8 @@ fun LibraryScreen(
                         onSelectTab = onSelectTab,
                         selectedFormat = selectedFormat,
                         onClearFormat = { selectedFormat = null },
-                        topPadding = if (settings.showSearchBar) 4.dp else 0.dp,
-                        bottomPadding = if (settings.showSearchBar) 4.dp else 2.dp,
+                        topPadding = if (settings.showSearchBar) 2.dp else 0.dp,
+                        bottomPadding = 0.dp,
                     )
                 }
             },
@@ -341,7 +341,7 @@ fun LibraryScreen(
                             .fillMaxSize()
                             .widthIn(max = 720.dp)
                             .testTag("library_list"),
-                        contentPadding = PaddingValues(top = 6.dp, bottom = 96.dp),
+                        contentPadding = PaddingValues(top = 0.dp, bottom = 96.dp),
                     ) {
                         items(
                             items = filteredBooks,

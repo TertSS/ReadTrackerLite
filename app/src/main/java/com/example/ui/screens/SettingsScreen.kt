@@ -69,8 +69,8 @@ import com.example.ui.MainViewModel
 import com.example.ui.components.AppIcons
 import com.example.ui.components.BookCard
 import com.example.ui.components.LibraryDialog
-import com.example.ui.components.LibraryLargeTopBar
 import com.example.ui.components.LibraryListActionItem
+import com.example.ui.components.LibraryMediumTopBar
 import com.example.ui.components.LibraryRadioListItem
 import com.example.ui.components.LibrarySectionHeader
 import com.example.ui.components.LibrarySegmentedRow
@@ -195,7 +195,7 @@ fun SettingsScreen(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
-            LibraryLargeTopBar(
+            LibraryMediumTopBar(
                 title = "Настройки",
                 scrollBehavior = scrollBehavior,
                 leadingIcon = if (onBack != null) AppIcons.ArrowLeft else null,
@@ -216,12 +216,11 @@ fun SettingsScreen(
                     .fillMaxSize()
                     .widthIn(max = 720.dp)
                     .testTag("settings_list"),
-                contentPadding = PaddingValues(top = 4.dp, bottom = 32.dp),
+                contentPadding = PaddingValues(top = 0.dp, bottom = 32.dp),
             ) {
                 item {
                     LibrarySectionHeader(
                         title = "Внешний вид",
-                        modifier = Modifier.padding(top = 4.dp),
                     )
                     SectionCard(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),

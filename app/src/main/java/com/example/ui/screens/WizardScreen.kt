@@ -456,7 +456,7 @@ fun WizardScreen(
                             SectionCard {
                                 Column(
                                     modifier = Modifier.padding(16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
                                     LibraryTextField(
                                         value = name,
@@ -471,7 +471,7 @@ fun WizardScreen(
                                         textFieldModifier = Modifier.testTag("wizard_name_input"),
                                     )
 
-                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text(
                                             text = "Статус",
                                             style = MaterialTheme.typography.titleSmall,

@@ -96,7 +96,7 @@ private fun CozyBookCard(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .padding(horizontal = 16.dp, vertical = 3.dp)
             .clip(MaterialTheme.shapes.large)
             .combinedClickable(
                 role = Role.Button,

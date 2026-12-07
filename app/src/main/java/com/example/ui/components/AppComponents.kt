@@ -42,6 +42,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MediumTopAppBar
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
@@ -220,6 +221,63 @@ fun LibraryLargeTopBar(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LibraryMediumTopBar(
+    title: String,
+    scrollBehavior: TopAppBarScrollBehavior,
+    modifier: Modifier = Modifier,
+    leadingIcon: ImageVector? = null,
+    leadingContentDescription: String? = null,
+    onLeadingClick: (() -> Unit)? = null,
+    actions: List<AppBarAction> = emptyList(),
+) {
+    MediumTopAppBar(
+        modifier = modifier,
+        scrollBehavior = scrollBehavior,
+        title = {
+            Text(
+                text = title,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        navigationIcon = {
+            if (leadingIcon != null && onLeadingClick != null) {
+                IconButton(
+                    onClick = onLeadingClick,
+                    modifier = Modifier.testTag("app_bar_back"),
+                ) {
+                    Icon(
+                        imageVector = leadingIcon,
+                        contentDescription = leadingContentDescription ?: "Назад",
+                    )
+                }
+            }
+        },
+        actions = {
+            actions.forEach { action ->
+                IconButton(
+                    onClick = action.onClick,
+                    modifier = Modifier.let { mod ->
+                        if (action.testTag != null) mod.testTag(action.testTag) else mod
+                    },
+                ) {
+                    Icon(
+                        imageVector = action.icon,
+                        contentDescription = action.contentDescription,
+                        tint = action.tint ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
+        colors = TopAppBarDefaults.mediumTopAppBarColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ),
+    )
+}
+
 @Composable
 fun LibrarySectionHeader(
     title: String,
@@ -229,7 +287,7 @@ fun LibrarySectionHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -680,7 +738,7 @@ fun StatusFilterChips(
     FlowRow(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
         BookStatus.entries.forEach { status ->
             val selected = status == selectedStatus
