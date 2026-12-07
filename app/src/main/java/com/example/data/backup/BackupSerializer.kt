@@ -3,372 +3,458 @@ package com.example.data.backup
 import com.example.data.model.BookFormat
 import com.example.data.model.BookItem
 import com.example.data.model.BookStatus
-import com.example.data.model.ChapterEntry
+import com.example.data.model.ChapterRange
 import com.example.data.model.VolumeEntry
-import com.example.data.settings.AnalyticsSectionId
+import com.example.data.settings.AccentPresets
 import com.example.data.settings.AppSettings
 import com.example.data.settings.CardStyle
-import com.example.data.settings.DefaultColors
 import com.example.data.settings.GoalKey
-import com.example.data.settings.StatsMode
-import com.example.data.settings.StatusDividerPosition
+import com.example.data.settings.GoalsState
 import com.example.data.settings.ThemeMode
-import com.example.data.settings.TitleDividerMode
-import com.example.data.settings.WordsCardStyle
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.UUID
+import kotlin.math.roundToInt
+
+class UnsupportedVersionException(message: String) : IllegalArgumentException(message)
+class InvalidBackupFormatException(message: String) : IllegalArgumentException(message)
+
+data class ImportedLibraryData(
+    val titles: List<BookItem>,
+    val goals: GoalsState?,
+)
 
 object BackupSerializer {
 
-    fun exportLibraryJson(books: List<BookItem>): String {
+    fun exportLibraryJson(titles: List<BookItem>, goals: GoalsState): String {
         val root = JSONObject()
-        root.put("version", 2)
-        root.put("app", "ReadTrackerLite")
-        val booksArr = JSONArray()
-        books.forEach { b ->
+        root.put("version", 3)
+        val titlesArr = JSONArray()
+        titles.forEach { t ->
             val obj = JSONObject()
-            obj.put("id", b.id)
-            obj.put("title", b.title)
-            obj.put("status", b.status.flutterIndex)
-            obj.put("isSeries", b.format == BookFormat.SERIES)
-            obj.put("isWeb", b.format == BookFormat.WEB)
-            obj.put("isSingle", b.format == BookFormat.SINGLE)
-            obj.put("countVolumes", b.countVolumes)
-            obj.put("isOngoing", b.isOngoing)
-            obj.put("words", b.manualWords)
-            obj.put("volumes", b.manualVolumes)
-            if (b.totalVolumes != null) obj.put("totalVolumesInSeries", b.totalVolumes)
-            obj.put("webChapters", b.manualWebChapters)
-            if (b.totalWebChapters != null) obj.put("totalWebChapters", b.totalWebChapters)
-            obj.put("useDetailedVolumes", b.useDetailedVolumes)
-            obj.put("useDetailedChapters", b.useDetailedChapters)
-            obj.put("createdAt", b.createdAt)
-            obj.put("updatedAt", b.updatedAt)
-
+            obj.put("id", t.id)
+            obj.put("name", t.name)
+            obj.put("status", t.status.key)
+            obj.put("format", t.format.key)
+            obj.put("countVolumes", t.countVolumes)
+            obj.put("ongoing", t.ongoing)
+            obj.put("totalVolumes", t.totalVolumes ?: JSONObject.NULL)
+            if (t.totalChapters != null) obj.put("totalChapters", t.totalChapters)
+            if (!t.perVolumeMode) {
+                obj.put("perVolume", false)
+                obj.put("manualWords", t.manualWords)
+                obj.put("manualVolumes", t.manualVolumes)
+            }
             val volArr = JSONArray()
-            b.volumeEntries.forEach { v ->
+            t.volumes.forEach { v ->
                 volArr.put(
                     JSONObject().apply {
-                        put("v", v.volumeNumber)
-                        put("w", v.wordCount)
+                        put("number", v.volumeNumber)
+                        put("words", v.wordCount)
                     },
                 )
             }
-            obj.put("volumeEntries", volArr)
+            obj.put("volumes", volArr)
 
-            val chArr = JSONArray()
-            b.chapterEntries.forEach { c ->
-                chArr.put(
+            val rngArr = JSONArray()
+            t.ranges.forEach { r ->
+                rngArr.put(
                     JSONObject().apply {
-                        put("s", c.startChapter)
-                        put("e", c.endChapter)
-                        put("w", c.wordCount)
+                        put("from", r.from)
+                        put("to", r.to)
+                        put("words", r.wordCount)
                     },
                 )
             }
-            obj.put("chapterEntries", chArr)
-
-            booksArr.put(obj)
+            obj.put("ranges", rngArr)
+            obj.put("createdAt", t.createdAt)
+            obj.put("updatedAt", t.updatedAt)
+            titlesArr.put(obj)
         }
-        root.put("books", booksArr)
+        root.put("titles", titlesArr)
+
+        root.put(
+            "goals",
+            JSONObject().apply {
+                put(GoalKey.WORDS.key, goals.words ?: JSONObject.NULL)
+                put(GoalKey.VOLUMES.key, goals.volumes ?: JSONObject.NULL)
+                put(GoalKey.SERIES.key, goals.series ?: JSONObject.NULL)
+                put(GoalKey.WEB.key, goals.web ?: JSONObject.NULL)
+            },
+        )
         return root.toString(2)
     }
 
-    fun parseLibraryJson(rawJson: String): List<BookItem> {
-        val root = JSONObject(rawJson)
-        if (!root.has("books")) {
-            throw IllegalArgumentException("В файле отсутствует список книг (books)")
+    fun parseLibraryJson(rawJson: String): ImportedLibraryData {
+        val root = try {
+            JSONObject(rawJson)
+        } catch (_: Exception) {
+            throw InvalidBackupFormatException("Неверный формат файла")
         }
-        val arr = root.getJSONArray("books")
+
+        val version = (root.opt("version") as? Number)?.toInt()
+            ?: throw InvalidBackupFormatException("Неверный формат файла")
+        if (version !in 1..3) {
+            throw UnsupportedVersionException("Версия файла не поддерживается")
+        }
+
+        return when {
+            root.has("titles") -> parseModernLibrary(root)
+            root.has("books") -> parseV1Library(root)
+            else -> throw InvalidBackupFormatException("Неверный формат файла")
+        }
+    }
+
+    private fun parseModernLibrary(root: JSONObject): ImportedLibraryData {
+        val arr = root.optJSONArray("titles")
+            ?: throw InvalidBackupFormatException("Неверный формат файла")
         val now = System.currentTimeMillis()
-        val result = mutableListOf<BookItem>()
+        val titles = mutableListOf<BookItem>()
         for (i in 0 until arr.length()) {
-            val obj = arr.getJSONObject(i)
-            val id = obj.optString("id").ifBlank { "${now}_$i" }
-            val title = obj.optString("title").trim().ifEmpty { "Без названия" }
-            val statusVal = obj.opt("status")
-            val status = when (statusVal) {
-                is Number -> BookStatus.fromFlutterIndex(statusVal.toInt())
-                is String -> BookStatus.fromNameOrNull(statusVal) ?: BookStatus.PLANNED
+            val obj = arr.optJSONObject(i) ?: throw InvalidBackupFormatException("Неверный формат файла")
+            val id = obj.optString("id").trim().ifEmpty { UUID.randomUUID().toString() }
+            val name = obj.optString("name").trim()
+            if (name.isEmpty() || name.length > 120) {
+                throw InvalidBackupFormatException("Неверный формат файла")
+            }
+            val status = BookStatus.fromKeyOrLegacy(obj.optString("status"))
+                ?: throw InvalidBackupFormatException("Неверный формат файла")
+            val format = BookFormat.fromKeyOrLegacy(obj.optString("format"))
+                ?: throw InvalidBackupFormatException("Неверный формат файла")
+
+            val countVolumes = if (obj.has("countVolumes")) {
+                (obj.opt("countVolumes") as? Boolean) ?: throw InvalidBackupFormatException("Неверный формат файла")
+            } else {
+                format != BookFormat.WEB
+            }
+
+            val ongoing = if (obj.has("ongoing")) {
+                (obj.opt("ongoing") as? Boolean) ?: throw InvalidBackupFormatException("Неверный формат файла")
+            } else {
+                false
+            }
+
+            fun optPositiveOrNull(key: String): Int? {
+                if (!obj.has(key) || obj.isNull(key)) return null
+                val num = obj.opt(key) as? Number ?: throw InvalidBackupFormatException("Неверный формат файла")
+                val v = num.toInt()
+                if (v < 0) throw InvalidBackupFormatException("Неверный формат файла")
+                return v.takeIf { it > 0 }
+            }
+
+            val totalVolumes = optPositiveOrNull("totalVolumes")
+            val totalChapters = optPositiveOrNull("totalChapters")
+            val perVolume = if (obj.has("perVolume")) {
+                (obj.opt("perVolume") as? Boolean) ?: throw InvalidBackupFormatException("Неверный формат файла")
+            } else {
+                true
+            }
+            val manualWords = if (obj.has("manualWords") && !obj.isNull("manualWords")) {
+                val n = obj.opt("manualWords") as? Number ?: throw InvalidBackupFormatException("Неверный формат файла")
+                n.toInt().also { if (it < 0) throw InvalidBackupFormatException("Неверный формат файла") }
+            } else {
+                0
+            }
+            val manualVolumes = if (obj.has("manualVolumes") && !obj.isNull("manualVolumes")) {
+                val n = obj.opt("manualVolumes") as? Number ?: throw InvalidBackupFormatException("Неверный формат файла")
+                n.toInt().also { if (it < 0) throw InvalidBackupFormatException("Неверный формат файла") }
+            } else {
+                0
+            }
+
+            val volumes = mutableListOf<VolumeEntry>()
+            val seenNumbers = mutableSetOf<Int>()
+            val rawVolumes = obj.optJSONArray("volumes")
+            if (rawVolumes != null) {
+                for (j in 0 until rawVolumes.length()) {
+                    val vObj = rawVolumes.optJSONObject(j) ?: throw InvalidBackupFormatException("Неверный формат файла")
+                    val num = (vObj.opt("number") as? Number)?.toInt()
+                        ?: throw InvalidBackupFormatException("Неверный формат файла")
+                    val words = (vObj.opt("words") as? Number)?.toInt()
+                        ?: throw InvalidBackupFormatException("Неверный формат файла")
+                    if (num < 1 || words < 0 || !seenNumbers.add(num)) {
+                        throw InvalidBackupFormatException("Неверный формат файла")
+                    }
+                    volumes.add(VolumeEntry(bookId = id, volumeNumber = num, wordCount = words))
+                }
+            }
+
+            val ranges = mutableListOf<ChapterRange>()
+            val rawRanges = obj.optJSONArray("ranges")
+            if (rawRanges != null) {
+                for (j in 0 until rawRanges.length()) {
+                    val rObj = rawRanges.optJSONObject(j) ?: throw InvalidBackupFormatException("Неверный формат файла")
+                    val from = (rObj.opt("from") as? Number)?.toInt()
+                        ?: throw InvalidBackupFormatException("Неверный формат файла")
+                    val to = (rObj.opt("to") as? Number)?.toInt()
+                        ?: throw InvalidBackupFormatException("Неверный формат файла")
+                    val words = (rObj.opt("words") as? Number)?.toInt()
+                        ?: throw InvalidBackupFormatException("Неверный формат файла")
+                    if (from < 1 || to < from || words < 0) {
+                        throw InvalidBackupFormatException("Неверный формат файла")
+                    }
+                    ranges.add(ChapterRange(bookId = id, from = from, to = to, wordCount = words, sortOrder = j))
+                }
+            }
+            if (BookItem.hasOverlappingRanges(ranges.map { it.from to it.to })) {
+                throw InvalidBackupFormatException("Неверный формат файла")
+            }
+
+            val createdAt = (obj.opt("createdAt") as? Number)?.toLong() ?: now
+            val updatedAt = (obj.opt("updatedAt") as? Number)?.toLong() ?: now
+
+            titles.add(
+                BookItem(
+                    id = id,
+                    name = name,
+                    status = status,
+                    format = format,
+                    countVolumes = countVolumes,
+                    ongoing = ongoing,
+                    totalVolumes = totalVolumes,
+                    totalChapters = totalChapters,
+                    perVolumeMode = perVolume,
+                    manualWords = manualWords,
+                    manualVolumes = manualVolumes,
+                    volumes = if (format == BookFormat.SINGLE && volumes.isEmpty()) {
+                        listOf(VolumeEntry(bookId = id, volumeNumber = 1, wordCount = manualWords))
+                    } else {
+                        volumes
+                    },
+                    ranges = ranges,
+                    createdAt = createdAt,
+                    updatedAt = updatedAt,
+                ),
+            )
+        }
+
+        val goals = if (root.has("goals") && !root.isNull("goals")) {
+            val gObj = root.optJSONObject("goals") ?: throw InvalidBackupFormatException("Неверный формат файла")
+            fun optGoal(k: String): Int? {
+                if (!gObj.has(k) || gObj.isNull(k)) return null
+                val n = gObj.opt(k) as? Number ?: throw InvalidBackupFormatException("Неверный формат файла")
+                val v = n.toInt()
+                if (v < 0) throw InvalidBackupFormatException("Неверный формат файла")
+                return v.takeIf { it > 0 }
+            }
+            GoalsState(
+                words = optGoal(GoalKey.WORDS.key),
+                volumes = optGoal(GoalKey.VOLUMES.key),
+                series = optGoal(GoalKey.SERIES.key),
+                web = optGoal(GoalKey.WEB.key),
+            )
+        } else {
+            null
+        }
+
+        return ImportedLibraryData(titles = titles, goals = goals)
+    }
+
+    private fun parseV1Library(root: JSONObject): ImportedLibraryData {
+        val arr = root.optJSONArray("books") ?: throw InvalidBackupFormatException("Неверный формат файла")
+        val now = System.currentTimeMillis()
+        val titles = mutableListOf<BookItem>()
+        for (i in 0 until arr.length()) {
+            val obj = arr.optJSONObject(i) ?: throw InvalidBackupFormatException("Неверный формат файла")
+            val id = obj.optString("id").trim().ifEmpty { UUID.randomUUID().toString() }
+            val name = obj.optString("title").trim().ifEmpty { "Без названия" }.take(120)
+            val status = when (val st = obj.opt("status")) {
+                is Number -> BookStatus.fromLegacyIndex(st.toInt())
+                is String -> BookStatus.fromKeyOrLegacy(st) ?: BookStatus.PLANNED
                 else -> BookStatus.PLANNED
             }
             val isWeb = obj.optBoolean("isWeb", false)
             val isSingle = obj.optBoolean("isSingle", false)
-            val isSeries = obj.optBoolean("isSeries", !isWeb && !isSingle)
             val format = when {
                 isWeb -> BookFormat.WEB
                 isSingle -> BookFormat.SINGLE
-                isSeries -> BookFormat.SERIES
                 else -> BookFormat.SERIES
             }
 
             val volList = mutableListOf<VolumeEntry>()
+            val seenNums = mutableSetOf<Int>()
             val rawVols = obj.optJSONArray("volumeEntries")
             if (rawVols != null) {
                 for (j in 0 until rawVols.length()) {
                     val ve = rawVols.optJSONObject(j) ?: continue
-                    val vNum = ve.optDouble("v", (j + 1).toDouble())
+                    var num = ve.optDouble("v", (j + 1).toDouble()).roundToInt().coerceAtLeast(1)
+                    while (!seenNums.add(num)) num++
                     val words = ve.optInt("w", 0).coerceAtLeast(0)
-                    volList.add(VolumeEntry(bookId = id, volumeNumber = vNum, wordCount = words))
+                    volList.add(VolumeEntry(bookId = id, volumeNumber = num, wordCount = words))
                 }
             }
 
-            val chList = mutableListOf<ChapterEntry>()
+            val chList = mutableListOf<ChapterRange>()
             val rawCh = obj.optJSONArray("chapterEntries")
             if (rawCh != null) {
                 for (j in 0 until rawCh.length()) {
                     val ce = rawCh.optJSONObject(j) ?: continue
-                    val start: Int
-                    val end: Int
+                    val from: Int
+                    val to: Int
                     if (ce.has("s") || ce.has("e")) {
-                        val s = ce.optInt("s", 1).coerceAtLeast(1)
-                        val e = ce.optInt("e", s).coerceAtLeast(s)
-                        start = s
-                        end = e
+                        from = ce.optInt("s", 1).coerceAtLeast(1)
+                        to = ce.optInt("e", from).coerceAtLeast(from)
                     } else {
-                        val c = ce.optDouble("c", (j + 1).toDouble()).toInt().coerceAtLeast(1)
-                        start = c
-                        end = c
+                        val c = ce.optDouble("c", (j + 1).toDouble()).roundToInt().coerceAtLeast(1)
+                        from = c
+                        to = c
                     }
                     val words = ce.optInt("w", 0).coerceAtLeast(0)
-                    chList.add(
-                        ChapterEntry(
-                            bookId = id,
-                            startChapter = start,
-                            endChapter = end,
-                            wordCount = words,
-                            sortOrder = j,
-                        ),
-                    )
+                    chList.add(ChapterRange(bookId = id, from = from, to = to, wordCount = words, sortOrder = j))
                 }
+            }
+
+            val manualWords = obj.optInt("words", 0).coerceAtLeast(0)
+            val manualVolumes = obj.optInt("volumes", if (format == BookFormat.SINGLE) 1 else 0).coerceAtLeast(0)
+            val manualChapters = obj.optInt("webChapters", 0).coerceAtLeast(0)
+            val useDetailedVol = obj.optBoolean("useDetailedVolumes", false)
+            val useDetailedCh = obj.optBoolean("useDetailedChapters", false)
+
+            val finalVolumes = when (format) {
+                BookFormat.SINGLE -> if (volList.isNotEmpty()) listOf(volList.first().copy(volumeNumber = 1)) else listOf(VolumeEntry(bookId = id, volumeNumber = 1, wordCount = manualWords))
+                BookFormat.SERIES -> volList
+                BookFormat.WEB -> emptyList()
+            }
+            val finalRanges = when (format) {
+                BookFormat.WEB -> if (chList.isNotEmpty() && useDetailedCh) chList else if (manualChapters > 0 || manualWords > 0) listOf(ChapterRange(bookId = id, from = 1, to = manualChapters.coerceAtLeast(1), wordCount = manualWords)) else emptyList()
+                else -> emptyList()
             }
 
             val totalVols = if (obj.has("totalVolumesInSeries") && !obj.isNull("totalVolumesInSeries")) {
                 obj.optInt("totalVolumesInSeries", 0).takeIf { it > 0 }
-            } else {
-                null
-            }
+            } else null
             val totalChaps = if (obj.has("totalWebChapters") && !obj.isNull("totalWebChapters")) {
                 obj.optInt("totalWebChapters", 0).takeIf { it > 0 }
-            } else {
-                null
-            }
+            } else null
 
-            result.add(
+            titles.add(
                 BookItem(
                     id = id,
-                    title = title,
+                    name = name,
                     status = status,
                     format = format,
                     countVolumes = obj.optBoolean("countVolumes", format != BookFormat.WEB),
-                    isOngoing = obj.optBoolean("isOngoing", false),
-                    manualWords = obj.optInt("words", 0).coerceAtLeast(0),
-                    manualVolumes = obj.optInt("volumes", if (format == BookFormat.SINGLE) 1 else 0).coerceAtLeast(0),
-                    totalVolumes = totalVols,
-                    manualWebChapters = obj.optInt("webChapters", 0).coerceAtLeast(0),
-                    totalWebChapters = totalChaps,
-                    useDetailedVolumes = obj.optBoolean("useDetailedVolumes", false) && format != BookFormat.WEB,
-                    useDetailedChapters = obj.optBoolean("useDetailedChapters", false) && format == BookFormat.WEB,
-                    volumeEntries = volList,
-                    chapterEntries = chList,
+                    ongoing = obj.optBoolean("isOngoing", false),
+                    totalVolumes = if (format == BookFormat.SINGLE) (totalVols ?: 1) else totalVols,
+                    totalChapters = totalChaps,
+                    perVolumeMode = if (format == BookFormat.SERIES) useDetailedVol else true,
+                    manualWords = manualWords,
+                    manualVolumes = manualVolumes,
+                    volumes = finalVolumes,
+                    ranges = finalRanges,
                     createdAt = obj.optLong("createdAt", now),
                     updatedAt = obj.optLong("updatedAt", now),
                 ),
             )
         }
-        return result
+        return ImportedLibraryData(titles = titles, goals = null)
     }
 
     fun exportSettingsJson(s: AppSettings): String {
         val root = JSONObject()
-        root.put("version", 2)
-        root.put("app", "ReadTrackerLite")
-        root.put("themeMode", s.themeMode.code)
-        root.put("statsMode", s.statsMode.code)
-        root.put("wordsCardStyle", s.wordsCardStyle.name)
-        root.put("cardStyle", s.cardStyle.name)
-        root.put("showStatusLabel", s.showStatusLabel)
-        root.put("showCardArrow", s.showCardArrow)
-        root.put("singleLineTitle", s.singleLineTitle)
-        root.put("cardScale", s.cardScale.toDouble())
-        root.put("libraryTitleScale", s.libraryTitleScale.toDouble())
-        root.put("statusDividerPosition", s.statusDividerPosition.name)
-        root.put("titleDividerMode", s.titleDividerMode.name)
-        root.put("centerAppBarTitle", s.centerAppBarTitle)
-        root.put("smoothPhysics", s.smoothPhysics)
-        root.put("noAiMode", s.noAiMode)
-        root.put("libTitleBook", s.customLibraryTitle)
-        root.put(
-            "statsSections",
-            JSONArray().apply {
-                s.analyticsSections.forEach { put(it.key) }
-            },
+        root.put("version", 4)
+        val settingsObj = JSONObject()
+        settingsObj.put("theme", s.theme.key)
+        settingsObj.put("useDynamicColor", s.useDynamicColor)
+        settingsObj.put("accentHex", s.accentHex)
+        settingsObj.put("cardStyle", s.cardStyle.key)
+        settingsObj.put("showSearchBar", s.showSearchBar)
+        settingsObj.put(
+            "analyticsBlockOrder",
+            JSONArray(com.example.data.settings.AnalyticsBlock.normalizeOrder(s.analyticsBlockOrder).map { it.key }),
         )
-        root.put("formatCompactHideIcons", s.formatCompactHideIcons)
-        root.put("formatCompactBoxIcons", s.formatCompactBoxIcons)
-        root.put("formatCompactHideCount", s.formatCompactHideCount)
-        root.put("formatCompactBoxCount", s.formatCompactBoxCount)
-        root.put("formatCompactMergePrint", s.formatCompactMergePrint)
-        root.put("formatCompactPrintNames", s.formatCompactPrintNames)
-        root.put(
-            "goals",
-            JSONObject().apply {
-                s.goals.forEach { (k, v) -> if (v > 0) put(k.key, v) }
-            },
+        settingsObj.put(
+            "enabledAnalyticsBlocks",
+            JSONArray(com.example.data.settings.AnalyticsBlock.entries.filter { it in s.enabledAnalyticsBlocks }.map { it.key }),
         )
-        root.put("accentValue", s.accentColor)
-        root.put("cPlannedValue", s.plannedColor)
-        root.put("cReadingValue", s.readingColor)
-        root.put("cPausedValue", s.pausedColor)
-        root.put("cCompletedValue", s.completedColor)
-        root.put("cDroppedValue", s.droppedColor)
-        root.put("tagSeriesValue", s.tagSeriesColor)
-        root.put("tagWebValue", s.tagWebColor)
-        root.put("tagSingleValue", s.tagSingleColor)
-        root.put("formatSeriesValue", s.formatSeriesColor)
-        root.put("formatWebValue", s.formatWebColor)
-        root.put("formatSingleValue", s.formatSingleColor)
+        settingsObj.put(
+            "summaryMetrics",
+            JSONArray(com.example.data.settings.SummaryMetricKey.entries.filter { it in s.summaryMetrics }.map { it.key }),
+        )
+        root.put("settings", settingsObj)
         return root.toString(2)
     }
 
     fun parseSettingsJson(rawJson: String, current: AppSettings): AppSettings {
-        val obj = JSONObject(rawJson)
-
-        val themeMode = if (obj.has("themeMode")) {
-            val tm = obj.opt("themeMode")
-            if (tm !is Number) throw IllegalArgumentException("Некорректное значение themeMode")
-            ThemeMode.fromCode(tm.toInt())
-        } else {
-            current.themeMode
+        val root = try {
+            JSONObject(rawJson)
+        } catch (_: Exception) {
+            throw InvalidBackupFormatException("Неверный формат файла")
         }
 
-        val statsMode = if (obj.has("statsMode")) {
-            val sm = obj.opt("statsMode")
-            if (sm !is Number) throw IllegalArgumentException("Некорректное значение statsMode")
-            StatsMode.fromCode(sm.toInt())
-        } else {
-            current.statsMode
+        val version = (root.opt("version") as? Number)?.toInt()
+            ?: throw InvalidBackupFormatException("Неверный формат файла")
+        if (version !in 1..4) {
+            throw UnsupportedVersionException("Версия файла не поддерживается")
         }
 
-        val wordsCardStyle = if (obj.has("wordsCardStyle")) {
-            WordsCardStyle.fromName(obj.optString("wordsCardStyle"))
-        } else {
-            current.wordsCardStyle
-        }
-
-        val cardStyle = when {
-            obj.has("cardStyle") -> {
-                val raw = obj.opt("cardStyle")
-                when (raw) {
-                    is String -> CardStyle.fromName(raw)
-                    is Number -> when (raw.toInt()) {
-                        4, 24 -> CardStyle.MINIMAL
-                        8, 15, 16 -> CardStyle.NUMBERS
-                        else -> CardStyle.COMPACT
-                    }
-                    else -> current.cardStyle
-                }
+        val obj = root.optJSONObject("settings") ?: root
+        val theme = when {
+            obj.has("theme") -> {
+                val raw = (obj.opt("theme") as? String) ?: throw InvalidBackupFormatException("Неверный формат файла")
+                ThemeMode.fromKey(raw)
             }
-            else -> current.cardStyle
-        }
-
-        val sections = if (obj.has("statsSections")) {
-            val arr = obj.optJSONArray("statsSections")
-                ?: throw IllegalArgumentException("Некорректный список statsSections")
-            val parsed = mutableListOf<AnalyticsSectionId>()
-            for (i in 0 until arr.length()) {
-                AnalyticsSectionId.fromKey(arr.optString(i))?.let {
-                    if (!parsed.contains(it)) parsed.add(it)
-                }
+            obj.has("themeMode") && obj.opt("themeMode") is Number -> {
+                ThemeMode.fromLegacyCode((obj.opt("themeMode") as Number).toInt())
             }
-            parsed
-        } else {
-            current.analyticsSections
+            else -> current.theme
         }
 
-        val goals = if (obj.has("goals")) {
-            val gObj = obj.optJSONObject("goals")
-                ?: throw IllegalArgumentException("Некорректный формат goals")
-            val map = mutableMapOf<GoalKey, Int>()
-            gObj.keys().forEach { k ->
-                val gk = GoalKey.fromKey(k)
-                val v = gObj.optInt(k, 0)
-                if (gk != null && v > 0) map[gk] = v
+        val useDynamicColor = if (obj.has("useDynamicColor")) {
+            (obj.opt("useDynamicColor") as? Boolean) ?: throw InvalidBackupFormatException("Неверный формат файла")
+        } else {
+            current.useDynamicColor
+        }
+
+        val accentHex = if (obj.has("accentHex")) {
+            val raw = (obj.opt("accentHex") as? String) ?: throw InvalidBackupFormatException("Неверный формат файла")
+            AccentPresets.normalizeHexOrNull(raw) ?: throw InvalidBackupFormatException("Неверный формат файла")
+        } else {
+            current.accentHex
+        }
+
+        val cardStyle = if (obj.has("cardStyle")) {
+            val raw = (obj.opt("cardStyle") as? String) ?: throw InvalidBackupFormatException("Неверный формат файла")
+            CardStyle.fromKey(raw)
+        } else {
+            current.cardStyle
+        }
+
+        val showSearchBar = if (obj.has("showSearchBar")) {
+            (obj.opt("showSearchBar") as? Boolean) ?: current.showSearchBar
+        } else {
+            current.showSearchBar
+        }
+
+        val blockOrder = obj.optJSONArray("analyticsBlockOrder")?.let { arr ->
+            val list = (0 until arr.length()).mapNotNull { idx ->
+                com.example.data.settings.AnalyticsBlock.fromKey(arr.optString(idx))
             }
-            map
-        } else {
-            current.goals
-        }
+            com.example.data.settings.AnalyticsBlock.normalizeOrder(list)
+        } ?: current.analyticsBlockOrder
 
-        fun optColor(key: String, fallback: Long): Long {
-            if (!obj.has(key)) return fallback
-            val v = obj.opt(key) as? Number
-                ?: throw IllegalArgumentException("Некорректное значение цвета $key")
-            return v.toLong()
-        }
+        val enabledBlocks = obj.optJSONArray("enabledAnalyticsBlocks")?.let { arr ->
+            (0 until arr.length()).mapNotNull { idx ->
+                com.example.data.settings.AnalyticsBlock.fromKey(arr.optString(idx))
+            }.toSet()
+        } ?: current.enabledAnalyticsBlocks
 
-        val printNames = obj.optBoolean("formatCompactPrintNames", current.formatCompactPrintNames)
-        val mergePrint = if (printNames) false else obj.optBoolean("formatCompactMergePrint", current.formatCompactMergePrint)
-
-        val cardScale = if (obj.has("cardScale") && obj.opt("cardScale") is Number) {
-            AppSettings.clampCardScale((obj.opt("cardScale") as Number).toFloat())
-        } else {
-            current.cardScale
-        }
-        val libraryTitleScale = if (obj.has("libraryTitleScale") && obj.opt("libraryTitleScale") is Number) {
-            AppSettings.clampLibraryTitleScale((obj.opt("libraryTitleScale") as Number).toFloat())
-        } else {
-            current.libraryTitleScale
-        }
-
-        val statusDividerPosition = if (obj.has("statusDividerPosition")) {
-            StatusDividerPosition.fromName(obj.optString("statusDividerPosition"))
-        } else {
-            current.statusDividerPosition
-        }
-
-        val titleDividerMode = if (obj.has("titleDividerMode")) {
-            TitleDividerMode.fromName(obj.optString("titleDividerMode"))
-        } else {
-            current.titleDividerMode
-        }
+        val summaryMetrics = obj.optJSONArray("summaryMetrics")?.let { arr ->
+            val list = (0 until arr.length()).mapNotNull { idx ->
+                com.example.data.settings.SummaryMetricKey.fromKey(arr.optString(idx))
+            }.distinct()
+            list.ifEmpty { current.summaryMetrics }
+        } ?: current.summaryMetrics
 
         return AppSettings(
-            themeMode = themeMode,
-            statsMode = statsMode,
-            wordsCardStyle = wordsCardStyle,
+            theme = theme,
+            useDynamicColor = useDynamicColor,
+            accentHex = accentHex,
             cardStyle = cardStyle,
-            showStatusLabel = obj.optBoolean("showStatusLabel", current.showStatusLabel),
-            showCardArrow = obj.optBoolean("showCardArrow", current.showCardArrow),
-            singleLineTitle = obj.optBoolean("singleLineTitle", current.singleLineTitle),
-            cardScale = cardScale,
-            libraryTitleScale = libraryTitleScale,
-            statusDividerPosition = statusDividerPosition,
-            titleDividerMode = titleDividerMode,
-            centerAppBarTitle = obj.optBoolean("centerAppBarTitle", current.centerAppBarTitle),
-            smoothPhysics = obj.optBoolean("smoothPhysics", current.smoothPhysics),
-            noAiMode = obj.optBoolean("noAiMode", current.noAiMode),
-            customLibraryTitle = obj.optString("libTitleBook", current.customLibraryTitle).trim(),
-            analyticsSections = sections,
-            formatCompactHideIcons = obj.optBoolean("formatCompactHideIcons", current.formatCompactHideIcons),
-            formatCompactBoxIcons = obj.optBoolean("formatCompactBoxIcons", current.formatCompactBoxIcons),
-            formatCompactHideCount = obj.optBoolean("formatCompactHideCount", current.formatCompactHideCount),
-            formatCompactBoxCount = obj.optBoolean("formatCompactBoxCount", current.formatCompactBoxCount),
-            formatCompactMergePrint = mergePrint,
-            formatCompactPrintNames = printNames,
-            goals = goals,
-            accentColor = optColor("accentValue", DefaultColors.ACCENT),
-            plannedColor = optColor("cPlannedValue", DefaultColors.PLANNED),
-            readingColor = optColor("cReadingValue", DefaultColors.READING),
-            pausedColor = optColor("cPausedValue", DefaultColors.PAUSED),
-            completedColor = optColor("cCompletedValue", DefaultColors.COMPLETED),
-            droppedColor = optColor("cDroppedValue", DefaultColors.DROPPED),
-            tagSeriesColor = optColor("tagSeriesValue", DefaultColors.TAG_SERIES),
-            tagWebColor = optColor("tagWebValue", DefaultColors.TAG_WEB),
-            tagSingleColor = optColor("tagSingleValue", DefaultColors.TAG_SINGLE),
-            formatSeriesColor = optColor("formatSeriesValue", DefaultColors.FORMAT_SERIES),
-            formatWebColor = optColor("formatWebValue", DefaultColors.FORMAT_WEB),
-            formatSingleColor = optColor("formatSingleValue", DefaultColors.FORMAT_SINGLE),
+            showSearchBar = showSearchBar,
+            analyticsBlockOrder = blockOrder,
+            enabledAnalyticsBlocks = enabledBlocks,
+            summaryMetrics = summaryMetrics,
         )
     }
 }

@@ -1,100 +1,100 @@
 package com.example
 
+import com.example.data.backup.BackupSerializer
+import com.example.data.backup.InvalidBackupFormatException
+import com.example.data.backup.UnsupportedVersionException
 import com.example.data.model.BookFormat
 import com.example.data.model.BookItem
 import com.example.data.model.BookStatus
-import com.example.data.model.ChapterEntry
+import com.example.data.model.ChapterRange
 import com.example.data.model.LibraryTab
 import com.example.data.model.VolumeEntry
+import com.example.data.model.pluralRu
+import com.example.data.model.toSummary
+import com.example.data.settings.AccentPresets
 import com.example.data.settings.AppSettings
 import com.example.data.settings.CardStyle
-import com.example.data.settings.DefaultColors
-import com.example.data.settings.StatsMode
-import com.example.data.settings.StatusDividerPosition
-import com.example.data.settings.WordsCardStyle
-import com.example.data.model.BookSummary
-import com.example.data.model.toSummary
-import com.example.data.settings.ColorTarget
-import com.example.ui.components.plural
+import com.example.data.settings.GoalsState
+import com.example.data.settings.ThemeMode
 import com.example.ui.computeAnalyticsMetrics
 import com.example.ui.groupBookSummariesByTab
+import com.example.ui.theme.contrastRatio
+import com.example.ui.theme.resolveLibraryColorScheme
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
 class ReadTrackerLogicTest {
 
     @Test
-    fun webChapterRangeAndSingleChapterCalculation() {
-        val entries = listOf(
-            ChapterEntry(startChapter = 1, endChapter = 100, wordCount = 203_971, sortOrder = 0),
-            ChapterEntry(startChapter = 101, endChapter = 101, wordCount = 2_100, sortOrder = 1),
+    fun libraryTabOrderMatchesSpec() {
+        assertEquals(
+            listOf("Все", "Читаю", "В планах", "На паузе", "Завершено", "Брошено"),
+            LibraryTab.entries.map { it.label },
         )
-        val book = BookItem(
-            id = "web-1",
-            title = "Web Test",
-            status = BookStatus.READING,
-            format = BookFormat.WEB,
-            useDetailedChapters = true,
-            chapterEntries = entries,
-            isOngoing = true,
-        )
-
-        assertEquals(206_071, book.effectiveWords)
-        assertEquals(101, book.effectiveWebChapters)
-        assertEquals("101/? гл.", book.chapterLabel())
-        assertEquals("Гл. 1–100", entries[0].tileTitle())
-        assertEquals("Гл. 101", entries[1].tileTitle())
-        assertNull(book.progressFraction())
     }
 
     @Test
-    fun webOverlappingRangesCountUniqueChapters() {
-        val entries = listOf(
-            ChapterEntry(startChapter = 1, endChapter = 50, wordCount = 100_000),
-            ChapterEntry(startChapter = 40, endChapter = 80, wordCount = 60_000),
-            ChapterEntry(startChapter = 100, endChapter = 100, wordCount = 2_000),
+    fun webChapterRangeAndOverlapDetection() {
+        val ranges = listOf(
+            ChapterRange(from = 1, to = 100, wordCount = 203_971, sortOrder = 0),
+            ChapterRange(from = 101, to = 101, wordCount = 2_100, sortOrder = 1),
         )
-        assertEquals(81, BookItem.countUniqueChapters(entries))
-        assertEquals(
-            81,
-            BookItem.countUniqueChapterRanges(listOf(1 to 50, 40 to 80, 100 to 100)),
+        val book = BookItem(
+            id = "web-1",
+            name = "Web Test",
+            status = BookStatus.READING,
+            format = BookFormat.WEB,
+            ranges = ranges,
+            ongoing = true,
         )
+
+        assertEquals(206_071, book.totalWords)
+        assertEquals(101, book.readChapters)
+        assertEquals("101/? гл.", book.progressLabel())
+        assertNull(book.progressFraction())
+        assertFalse(BookItem.hasOverlappingRanges(listOf(1 to 100, 101 to 101)))
+        assertTrue(BookItem.hasOverlappingRanges(listOf(1 to 50, 50 to 80)))
     }
 
     @Test
     fun seriesVolumeCalculationAndOngoingLabel() {
         val book = BookItem(
             id = "ser-1",
-            title = "Series Test",
+            name = "Series Test",
             status = BookStatus.READING,
             format = BookFormat.SERIES,
             countVolumes = true,
-            isOngoing = true,
-            useDetailedVolumes = true,
-            volumeEntries = listOf(
-                VolumeEntry(volumeNumber = 1.0, wordCount = 52_000),
-                VolumeEntry(volumeNumber = 2.0, wordCount = 48_500),
-                VolumeEntry(volumeNumber = 3.0, wordCount = 51_000),
-                VolumeEntry(volumeNumber = 4.0, wordCount = 49_000),
-                VolumeEntry(volumeNumber = 5.0, wordCount = 53_200),
+            ongoing = true,
+            volumes = listOf(
+                VolumeEntry(volumeNumber = 1, wordCount = 52_000),
+                VolumeEntry(volumeNumber = 2, wordCount = 48_500),
+                VolumeEntry(volumeNumber = 3, wordCount = 51_000),
             ),
         )
 
-        assertEquals(253_700, book.effectiveWords)
-        assertEquals(5, book.effectiveVolumes)
-        assertEquals("5/? т.", book.volumeLabel())
+        assertEquals(151_500, book.totalWords)
+        assertEquals(3, book.readVolumes)
+        assertEquals("3/? т.", book.progressLabel())
     }
 
     @Test
     fun bookProgressFractionCalculatesSeriesAndWebTargets() {
         val series = BookItem(
             id = "ser-p",
-            title = "Series",
+            name = "Series",
             status = BookStatus.READING,
             format = BookFormat.SERIES,
             countVolumes = true,
+            perVolumeMode = false,
             manualVolumes = 3,
             totalVolumes = 6,
         )
@@ -102,56 +102,44 @@ class ReadTrackerLogicTest {
 
         val web = BookItem(
             id = "web-p",
-            title = "Web",
+            name = "Web",
             status = BookStatus.READING,
             format = BookFormat.WEB,
-            manualWebChapters = 150,
-            totalWebChapters = 100,
+            ranges = listOf(ChapterRange(from = 1, to = 150, wordCount = 200_000)),
+            totalChapters = 100,
         )
         assertEquals(1.0f, web.progressFraction() ?: -1f, 0.001f)
     }
 
     @Test
-    fun statsModeCodeMappingMatchesFlutter() {
-        assertEquals(StatsMode.SERIES_VOLUMES, StatsMode.fromCode(0))
-        assertEquals(StatsMode.SERIES_WEB, StatsMode.fromCode(1))
-        assertEquals(StatsMode.ALL, StatsMode.fromCode(2))
-        assertEquals(StatsMode.ALL, StatsMode.fromCode(3))
-    }
-
-    @Test
-    fun tagColorsCardStylesAndDividerDefaults() {
-        val defaults = AppSettings()
-        assertEquals(DefaultColors.TAG_SERIES, defaults.colorForTag(BookFormat.SERIES))
-        assertEquals(DefaultColors.TAG_WEB, defaults.colorForTag(BookFormat.WEB))
-        assertEquals(DefaultColors.TAG_SINGLE, defaults.colorForTag(BookFormat.SINGLE))
-        assertEquals(WordsCardStyle.ORIGINAL, defaults.wordsCardStyle)
-        assertEquals(WordsCardStyle.INLINE, WordsCardStyle.fromName("INLINE"))
-        assertEquals(WordsCardStyle.ORIGINAL, WordsCardStyle.fromName("UNKNOWN"))
-        assertEquals("Крупные карточки", WordsCardStyle.ORIGINAL.label)
-        assertEquals("Компактный список", WordsCardStyle.INLINE.label)
-        assertEquals(false, WordsCardStyle.ORIGINAL.isCompact)
-        assertEquals(true, WordsCardStyle.INLINE.isCompact)
-        assertEquals(CardStyle.COMPACT, defaults.cardStyle)
-        assertEquals(3, CardStyle.entries.size)
-        assertEquals(CardStyle.COMPACT, CardStyle.fromName("RING"))
-        assertEquals(CardStyle.NUMBERS, CardStyle.fromName("NUMBERS"))
-        assertEquals(true, defaults.showCardArrow)
-        assertEquals(true, defaults.smoothPhysics)
-        assertEquals(false, defaults.singleLineTitle)
-        assertEquals(1.0f, defaults.cardScale, 0.001f)
-        assertEquals(1.0f, defaults.libraryTitleScale, 0.001f)
-        assertEquals(StatusDividerPosition.BOTTOM, defaults.statusDividerPosition)
-        assertEquals(StatusDividerPosition.BOTTOM, StatusDividerPosition.fromName("TOP"))
-        assertEquals(StatusDividerPosition.HIDDEN, StatusDividerPosition.fromName("HIDDEN"))
-        assertEquals(StatusDividerPosition.BOTTOM, StatusDividerPosition.fromName("UNKNOWN"))
-        assertEquals(2, StatusDividerPosition.entries.size)
-    }
-
-    @Test
-    fun singleFormatAnalyticsLabelsUseStandaloneVolumesName() {
-        assertEquals("Одиночные тома", BookFormat.SINGLE.analyticsLabel)
-        assertEquals("Формат: Одиночные тома", ColorTarget.FORMAT_SINGLE.label)
+    fun themeContrastMatrixMeetsWcagAA() {
+        for (theme in ThemeMode.entries) {
+            for (sysDark in listOf(false, true)) {
+                for (preset in AccentPresets.all) {
+                    val c = resolveLibraryColorScheme(theme = theme, accentHex = preset.hex, systemIsDark = sysDark)
+                    assertTrue(
+                        "onSurface contrast fail on $theme sysDark=$sysDark",
+                        contrastRatio(c.onSurface, c.surface) >= 4.5,
+                    )
+                    assertTrue(
+                        "onSurfaceVariant contrast fail on $theme sysDark=$sysDark",
+                        contrastRatio(c.onSurfaceVariant, c.surface) >= 4.5,
+                    )
+                    assertTrue(
+                        "primary contrast fail on $theme sysDark=$sysDark hex=${preset.hex}",
+                        contrastRatio(c.primary, c.surface) >= 4.5,
+                    )
+                    assertTrue(
+                        "onPrimary contrast fail on $theme sysDark=$sysDark hex=${preset.hex}",
+                        contrastRatio(c.onPrimary, c.primary) >= 4.5,
+                    )
+                    assertTrue(
+                        "onPrimaryContainer contrast fail on $theme sysDark=$sysDark hex=${preset.hex}",
+                        contrastRatio(c.onPrimaryContainer, c.primaryContainer) >= 4.5,
+                    )
+                }
+            }
+        }
     }
 
     @Test
@@ -159,91 +147,128 @@ class ReadTrackerLogicTest {
         val summaries = listOf(
             BookItem(
                 id = "1",
-                title = "Series A",
-                status = BookStatus.COMPLETED,
+                name = "Series A",
+                status = BookStatus.DONE,
                 format = BookFormat.SERIES,
+                perVolumeMode = false,
                 manualWords = 300_000,
                 manualVolumes = 5,
                 createdAt = 100L,
+                updatedAt = 100L,
             ).toSummary(),
             BookItem(
                 id = "2",
-                title = "Web B",
-                status = BookStatus.COMPLETED,
+                name = "Web B",
+                status = BookStatus.DONE,
                 format = BookFormat.WEB,
-                countVolumes = false,
-                manualWords = 500_000,
-                manualWebChapters = 120,
+                ranges = listOf(ChapterRange(from = 1, to = 120, wordCount = 500_000)),
                 createdAt = 200L,
+                updatedAt = 200L,
             ).toSummary(),
             BookItem(
                 id = "3",
-                title = "Single C",
+                name = "Single C",
                 status = BookStatus.READING,
                 format = BookFormat.SINGLE,
-                manualWords = 80_000,
-                manualVolumes = 1,
+                volumes = listOf(VolumeEntry(volumeNumber = 1, wordCount = 80_000)),
+                totalVolumes = 1,
                 createdAt = 300L,
+                updatedAt = 300L,
             ).toSummary(),
         )
 
         val metrics = computeAnalyticsMetrics(summaries)
         assertEquals(880_000, metrics.totalWords)
-        assertEquals(6, metrics.totalVolumes)
-        assertEquals(true, metrics.anyCountVolumes)
-        assertEquals(1, metrics.completedSeries)
-        assertEquals(1, metrics.completedWeb)
-        assertEquals(3, metrics.totalBooks)
-        assertNotNull(metrics.seriesBreakdown)
-        assertNotNull(metrics.webBreakdown)
-        assertNotNull(metrics.singleBreakdown)
-        assertNotNull(metrics.mergedPrintBreakdown)
-        assertEquals(2, metrics.mergedPrintBreakdown?.count)
-        assertEquals(380_000, metrics.mergedPrintBreakdown?.totalWords)
+        assertEquals(6, metrics.volumesRead)
+        assertEquals(1, metrics.seriesDone)
+        assertEquals(1, metrics.webDone)
+        assertEquals(3, metrics.totalTitles)
+        assertEquals(1, metrics.seriesBreakdown?.count)
+        assertEquals(300_000, metrics.seriesBreakdown?.totalWords)
+        assertEquals(1, metrics.singleBreakdown?.count)
         assertEquals("2", metrics.topByWords.first().id)
 
         val grouped = groupBookSummariesByTab(summaries)
         assertEquals(3, grouped[LibraryTab.ALL]?.size)
-        assertEquals(2, grouped[LibraryTab.COMPLETED]?.size)
+        assertEquals(2, grouped[LibraryTab.DONE]?.size)
         assertEquals(1, grouped[LibraryTab.READING]?.size)
         assertEquals(0, grouped[LibraryTab.PLANNED]?.size)
     }
 
     @Test
-    fun cardAndLibraryTitleScaleClamping() {
-        assertEquals(AppSettings.CARD_SCALE_MIN, AppSettings.clampCardScale(0.2f), 0.001f)
-        assertEquals(AppSettings.CARD_SCALE_MAX, AppSettings.clampCardScale(2.5f), 0.001f)
-        assertEquals(0.85f, AppSettings.clampCardScale(0.84f), 0.001f)
-        assertEquals(1.0f, AppSettings.clampCardScale(Float.NaN), 0.001f)
+    fun backupSerializerRoundTripsV4LibraryAndSettingsAndImportsLegacy() {
+        val titles = listOf(
+            BookItem(
+                id = "t1",
+                name = "Re:Zero",
+                status = BookStatus.READING,
+                format = BookFormat.SERIES,
+                countVolumes = true,
+                ongoing = false,
+                totalVolumes = 11,
+                volumes = listOf(VolumeEntry(volumeNumber = 1, wordCount = 45_000)),
+                createdAt = 10L,
+                updatedAt = 20L,
+            ),
+        )
+        val goals = GoalsState(words = 500_000, volumes = 10, series = null, web = 2)
+        val libJson = BackupSerializer.exportLibraryJson(titles, goals)
+        val parsedLib = BackupSerializer.parseLibraryJson(libJson)
+        assertEquals(1, parsedLib.titles.size)
+        assertEquals("Re:Zero", parsedLib.titles.first().name)
+        assertEquals(500_000, parsedLib.goals?.words)
+        assertNull(parsedLib.goals?.series)
 
-        assertEquals(AppSettings.LIBRARY_TITLE_SCALE_MIN, AppSettings.clampLibraryTitleScale(0.1f), 0.001f)
-        assertEquals(AppSettings.LIBRARY_TITLE_SCALE_MAX, AppSettings.clampLibraryTitleScale(3.0f), 0.001f)
-        assertEquals(1.35f, AppSettings.clampLibraryTitleScale(1.36f), 0.001f)
-        assertEquals(1.0f, AppSettings.clampLibraryTitleScale(Float.POSITIVE_INFINITY), 0.001f)
-    }
+        val settings = AppSettings(
+            theme = ThemeMode.SYSTEM,
+            useDynamicColor = false,
+            accentHex = "#1A73E8",
+            cardStyle = CardStyle.COMPACT,
+            showSearchBar = false,
+            analyticsBlockOrder = listOf(
+                com.example.data.settings.AnalyticsBlock.GOALS,
+                com.example.data.settings.AnalyticsBlock.SUMMARY,
+                com.example.data.settings.AnalyticsBlock.FORMATS,
+                com.example.data.settings.AnalyticsBlock.STATUSES,
+                com.example.data.settings.AnalyticsBlock.TOP_WORDS,
+            ),
+            enabledAnalyticsBlocks = setOf(
+                com.example.data.settings.AnalyticsBlock.SUMMARY,
+                com.example.data.settings.AnalyticsBlock.GOALS,
+            ),
+            summaryMetrics = listOf(
+                com.example.data.settings.SummaryMetricKey.WORDS,
+                com.example.data.settings.SummaryMetricKey.VOLUMES_READ,
+            ),
+        )
+        val setJson = BackupSerializer.exportSettingsJson(settings)
+        val parsedSet = BackupSerializer.parseSettingsJson(setJson, AppSettings())
+        assertEquals(settings, parsedSet)
 
-    @Test
-    fun libraryTabFromNameMapping() {
-        LibraryTab.entries.forEach { tab ->
-            assertEquals(tab, LibraryTab.fromName(tab.name))
+        val legacyV2SettingsJson = """{"version": 2, "settings": {"theme": "light", "accentHex": "#2D9D78", "cardStyle": "numbers"}}"""
+        val migrated = BackupSerializer.parseSettingsJson(legacyV2SettingsJson, AppSettings())
+        assertEquals(ThemeMode.LIGHT, migrated.theme)
+        assertEquals("#2D9D78", migrated.accentHex)
+        assertEquals(CardStyle.COZY, migrated.cardStyle)
+
+        assertThrows(InvalidBackupFormatException::class.java) {
+            BackupSerializer.parseLibraryJson("{not-valid")
         }
-        assertEquals(LibraryTab.ALL, LibraryTab.fromName(null))
-        assertEquals(LibraryTab.ALL, LibraryTab.fromName("UNKNOWN_TAB"))
+        assertThrows(UnsupportedVersionException::class.java) {
+            BackupSerializer.parseLibraryJson("""{"version": 99, "titles": []}""")
+        }
+        assertThrows(UnsupportedVersionException::class.java) {
+            BackupSerializer.parseSettingsJson("""{"version": 99, "settings": {}}""", AppSettings())
+        }
     }
 
     @Test
-    fun pluralFormatsRussianCountsAccurately() {
-        assertEquals("томов", plural(0, "том", "тома", "томов"))
-        assertEquals("том", plural(1, "том", "тома", "томов"))
-        assertEquals("тома", plural(2, "том", "тома", "томов"))
-        assertEquals("тома", plural(4, "том", "тома", "томов"))
-        assertEquals("томов", plural(5, "том", "тома", "томов"))
-        assertEquals("томов", plural(11, "том", "тома", "томов"))
-        assertEquals("томов", plural(14, "том", "тома", "томов"))
-        assertEquals("том", plural(21, "том", "тома", "томов"))
-        assertEquals("тома", plural(22, "том", "тома", "томов"))
-        assertEquals("томов", plural(25, "том", "тома", "томов"))
-        assertEquals("глава", plural(101, "глава", "главы", "глав"))
-        assertEquals("глав", plural(111, "глава", "главы", "глав"))
+    fun russianPluralsWorkProperly() {
+        assertEquals("томов", pluralRu(0, "том", "тома", "томов"))
+        assertEquals("том", pluralRu(1, "том", "тома", "томов"))
+        assertEquals("тома", pluralRu(2, "том", "тома", "томов"))
+        assertEquals("томов", pluralRu(11, "том", "тома", "томов"))
+        assertEquals("глава", pluralRu(101, "глава", "главы", "глав"))
+        assertEquals("глав", pluralRu(111, "глава", "главы", "глав"))
     }
 }

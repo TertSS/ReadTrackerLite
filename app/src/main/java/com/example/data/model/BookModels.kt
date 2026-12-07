@@ -1,25 +1,57 @@
 package com.example.data.model
 
 import androidx.compose.runtime.Immutable
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
+import java.util.Locale
 import kotlin.math.max
 
+private val spaceSymbols = DecimalFormatSymbols(Locale.US).apply {
+    groupingSeparator = ' '
+}
+private val numberFormat = DecimalFormat("#,###", spaceSymbols)
+
+fun formatWordCount(value: Int): String = numberFormat.format(value)
+
+fun pluralRu(count: Int, one: String, few: String, many: String): String {
+    val absCount = kotlin.math.abs(count)
+    val mod100 = absCount % 100
+    val mod10 = absCount % 10
+    return when {
+        mod100 in 11..14 -> many
+        mod10 == 1 -> one
+        mod10 in 2..4 -> few
+        else -> many
+    }
+}
+
 enum class BookStatus(
+    val key: String,
     val label: String,
-    val sortPriority: Int,
-    val flutterIndex: Int,
+    val legacyIndex: Int,
 ) {
-    PLANNED("В планах", 0, 0),
-    READING("Читаю", 1, 1),
-    PAUSED("На паузе", 2, 2),
-    COMPLETED("Завершено", 3, 3),
-    DROPPED("Брошено", 2, 4);
+    PLANNED("planned", "В планах", 0),
+    READING("reading", "Читаю", 1),
+    PAUSED("paused", "На паузе", 2),
+    DONE("done", "Завершено", 3),
+    DROPPED("dropped", "Брошено", 4);
 
     companion object {
-        fun fromFlutterIndex(idx: Int): BookStatus =
-            entries.firstOrNull { it.flutterIndex == idx } ?: PLANNED
+        fun fromKeyOrLegacy(raw: String?): BookStatus? {
+            if (raw.isNullOrBlank()) return null
+            val norm = raw.trim().lowercase()
+            return when (norm) {
+                "planned" -> PLANNED
+                "reading" -> READING
+                "paused" -> PAUSED
+                "done", "completed" -> DONE
+                "dropped" -> DROPPED
+                else -> null
+            }
+        }
 
-        fun fromNameOrNull(name: String): BookStatus? =
-            entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
+        fun fromLegacyIndex(idx: Int): BookStatus =
+            entries.firstOrNull { it.legacyIndex == idx } ?: PLANNED
     }
 }
 
@@ -27,8 +59,8 @@ enum class LibraryTab(val label: String, val status: BookStatus?) {
     ALL("Все", null),
     READING("Читаю", BookStatus.READING),
     PLANNED("В планах", BookStatus.PLANNED),
-    COMPLETED("Завершено", BookStatus.COMPLETED),
     PAUSED("На паузе", BookStatus.PAUSED),
+    DONE("Завершено", BookStatus.DONE),
     DROPPED("Брошено", BookStatus.DROPPED);
 
     companion object {
@@ -38,159 +70,135 @@ enum class LibraryTab(val label: String, val status: BookStatus?) {
 }
 
 enum class BookFormat(
-    val badgeLabel: String,
-    val fullLabel: String,
-    val analyticsLabel: String,
+    val key: String,
+    val label: String,
+    val detailLabel: String,
+    val sectionLabel: String,
 ) {
-    SERIES("Серия", "Серии", "Серии"),
-    WEB("Веб", "Веб", "Веб-новеллы"),
-    SINGLE("Сингл", "Одиночный том", "Одиночные тома");
-
-    fun formatBadgeLabel(noAiUi: Boolean): String = when {
-        !noAiUi -> badgeLabel
-        this == SINGLE -> "Одиночный том"
-        else -> badgeLabel
-    }
-
-    fun formatFullLabel(noAiUi: Boolean): String = when {
-        !noAiUi -> fullLabel
-        this == SERIES -> "Серия"
-        this == WEB -> "Веб-новелла"
-        this == SINGLE -> "Одиночный том"
-        else -> fullLabel
-    }
+    SERIES("series", "Серия", "серия", "Серии"),
+    WEB("web", "Веб", "веб", "Веб"),
+    SINGLE("single", "Одиночный том", "одиночный том", "Одиночные");
 
     companion object {
-        fun fromNameOrNull(name: String): BookFormat? =
-            entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
+        fun fromKeyOrLegacy(raw: String?): BookFormat? {
+            if (raw.isNullOrBlank()) return null
+            return entries.firstOrNull { it.key.equals(raw.trim(), ignoreCase = true) || it.name.equals(raw.trim(), ignoreCase = true) }
+        }
     }
-}
-
-enum class LibrarySortOrder(val label: String) {
-    DEFAULT("По умолчанию"),
-    RECENT("Сначала новые"),
-    WORDS_DESC("Больше слов"),
-    TITLE_ASC("По названию"),
 }
 
 @Immutable
 data class VolumeEntry(
     val id: Long = 0,
     val bookId: String = "",
-    val volumeNumber: Double,
+    val volumeNumber: Int,
     val wordCount: Int,
 )
 
 @Immutable
-data class ChapterEntry(
+data class ChapterRange(
     val id: Long = 0,
     val bookId: String = "",
-    val startChapter: Int,
-    val endChapter: Int,
+    val from: Int,
+    val to: Int,
     val wordCount: Int,
     val sortOrder: Int = 0,
 ) {
-    val isRange: Boolean get() = endChapter > startChapter
+    val chapterCount: Int get() = (to - from + 1).coerceAtLeast(0)
 
-    fun tileTitle(): String = if (isRange) {
-        "Гл. $startChapter–$endChapter"
-    } else {
-        "Гл. $startChapter"
-    }
+    fun title(): String = "$from–$to гл."
 }
 
 @Immutable
 data class BookItem(
     val id: String,
-    val title: String,
-    val status: BookStatus,
-    val format: BookFormat,
+    val name: String,
+    val status: BookStatus = BookStatus.PLANNED,
+    val format: BookFormat = BookFormat.SERIES,
     val countVolumes: Boolean = true,
-    val isOngoing: Boolean = false,
+    val ongoing: Boolean = false,
+    val totalVolumes: Int? = null,
+    val totalChapters: Int? = null,
+    val perVolumeMode: Boolean = true,
     val manualWords: Int = 0,
     val manualVolumes: Int = 0,
-    val totalVolumes: Int? = null,
-    val manualWebChapters: Int = 0,
-    val totalWebChapters: Int? = null,
-    val useDetailedVolumes: Boolean = false,
-    val useDetailedChapters: Boolean = false,
-    val volumeEntries: List<VolumeEntry> = emptyList(),
-    val chapterEntries: List<ChapterEntry> = emptyList(),
+    val volumes: List<VolumeEntry> = emptyList(),
+    val ranges: List<ChapterRange> = emptyList(),
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
 ) {
-    val effectiveWords: Int
-        get() = when {
-            format == BookFormat.WEB && useDetailedChapters -> chapterEntries.sumOf { it.wordCount }
-            format != BookFormat.WEB && useDetailedVolumes -> volumeEntries.sumOf { it.wordCount }
-            else -> manualWords
+    val totalWords: Int
+        get() = when (format) {
+            BookFormat.SERIES -> if (countVolumes && perVolumeMode) {
+                volumes.sumOf { it.wordCount }
+            } else {
+                manualWords
+            }
+            BookFormat.WEB -> ranges.sumOf { it.wordCount }
+            BookFormat.SINGLE -> volumes.sumOf { it.wordCount }.let { if (volumes.isEmpty()) manualWords else it }
         }
 
-    val effectiveVolumes: Int
-        get() = when {
-            format == BookFormat.WEB -> 0
-            !countVolumes -> 0
-            useDetailedVolumes -> volumeEntries.size
-            else -> manualVolumes
+    val readVolumes: Int
+        get() = when (format) {
+            BookFormat.SERIES -> if (!countVolumes) {
+                0
+            } else if (perVolumeMode) {
+                volumes.size
+            } else {
+                manualVolumes
+            }
+            BookFormat.SINGLE -> if (volumes.isNotEmpty()) volumes.size else 1
+            BookFormat.WEB -> 0
         }
 
-    val effectiveWebChapters: Int
-        get() = when {
-            format != BookFormat.WEB -> 0
-            useDetailedChapters -> countUniqueChapters(chapterEntries)
-            else -> manualWebChapters
+    val readChapters: Int
+        get() = when (format) {
+            BookFormat.WEB -> ranges.sumOf { (it.to - it.from + 1).coerceAtLeast(0) }
+            else -> 0
         }
 
-    fun progressFraction(): Float? = when {
-        format == BookFormat.WEB && totalWebChapters != null && totalWebChapters > 0 ->
-            (effectiveWebChapters.toFloat() / totalWebChapters.toFloat()).coerceIn(0f, 1f)
-        format != BookFormat.WEB && countVolumes && totalVolumes != null && totalVolumes > 0 ->
-            (effectiveVolumes.toFloat() / totalVolumes.toFloat()).coerceIn(0f, 1f)
-        else -> null
+    fun progressLabel(): String = when (format) {
+        BookFormat.SERIES -> if (!countVolumes) {
+            ""
+        } else {
+            val denom = if (ongoing || totalVolumes == null || totalVolumes <= 0) "?" else totalVolumes.toString()
+            "$readVolumes/$denom т."
+        }
+        BookFormat.SINGLE -> {
+            val denom = totalVolumes?.takeIf { it > 0 }?.toString() ?: "1"
+            "$readVolumes/$denom т."
+        }
+        BookFormat.WEB -> {
+            val denom = if (ongoing || totalChapters == null || totalChapters <= 0) "?" else totalChapters.toString()
+            "$readChapters/$denom гл."
+        }
     }
 
-    fun volumeLabel(): String {
-        if (format == BookFormat.WEB || !countVolumes) return ""
-        val v = effectiveVolumes
-        return when {
-            isOngoing -> "$v/? т."
-            totalVolumes != null && totalVolumes > 0 -> "$v/$totalVolumes т."
-            else -> "$v т."
+    fun progressFraction(): Float? = when (format) {
+        BookFormat.SERIES -> if (!countVolumes || ongoing || totalVolumes == null || totalVolumes <= 0) {
+            null
+        } else {
+            (readVolumes.toFloat() / totalVolumes.toFloat()).coerceIn(0f, 1f)
         }
-    }
-
-    fun chapterLabel(): String {
-        if (format != BookFormat.WEB) return ""
-        val c = effectiveWebChapters
-        return when {
-            isOngoing -> "$c/? гл."
-            totalWebChapters != null && totalWebChapters > 0 -> "$c/$totalWebChapters гл."
-            else -> "$c гл."
+        BookFormat.SINGLE -> {
+            val denom = totalVolumes?.takeIf { it > 0 } ?: 1
+            (readVolumes.toFloat() / denom.toFloat()).coerceIn(0f, 1f)
+        }
+        BookFormat.WEB -> if (ongoing || totalChapters == null || totalChapters <= 0) {
+            null
+        } else {
+            (readChapters.toFloat() / totalChapters.toFloat()).coerceIn(0f, 1f)
         }
     }
 
     companion object {
-        fun countUniqueChapters(entries: List<ChapterEntry>): Int {
-            if (entries.isEmpty()) return 0
-            val sorted = entries
-                .filter { it.startChapter > 0 && it.endChapter >= it.startChapter }
-                .sortedWith(compareBy<ChapterEntry> { it.startChapter }.thenBy { it.endChapter })
-            if (sorted.isEmpty()) return 0
-            var total = 0
-            var curStart = sorted.first().startChapter
-            var curEnd = sorted.first().endChapter
+        fun hasOverlappingRanges(ranges: List<Pair<Int, Int>>): Boolean {
+            if (ranges.size < 2) return false
+            val sorted = ranges.sortedWith(compareBy<Pair<Int, Int>> { it.first }.thenBy { it.second })
             for (i in 1 until sorted.size) {
-                val e = sorted[i]
-                if (e.startChapter <= curEnd + 1) {
-                    curEnd = max(curEnd, e.endChapter)
-                } else {
-                    total += curEnd - curStart + 1
-                    curStart = e.startChapter
-                    curEnd = e.endChapter
-                }
+                if (sorted[i].first <= sorted[i - 1].second) return true
             }
-            total += curEnd - curStart + 1
-            return total
+            return false
         }
 
         fun countUniqueChapterRanges(ranges: List<Pair<Int, Int>>): Int {
@@ -221,56 +229,37 @@ data class BookItem(
 @Immutable
 data class BookSummary(
     val id: String,
-    val title: String,
+    val name: String,
     val status: BookStatus,
     val format: BookFormat,
     val countVolumes: Boolean = true,
-    val isOngoing: Boolean = false,
+    val ongoing: Boolean = false,
     val totalVolumes: Int? = null,
-    val totalWebChapters: Int? = null,
-    val effectiveWords: Int = 0,
-    val effectiveVolumes: Int = 0,
-    val effectiveWebChapters: Int = 0,
+    val totalChapters: Int? = null,
+    val totalWords: Int = 0,
+    val readVolumes: Int = 0,
+    val readChapters: Int = 0,
     val createdAt: Long = 0L,
     val updatedAt: Long = 0L,
     val formattedWords: String = "",
-    val volumeLabel: String = "",
-    val chapterLabel: String = "",
-    val metricsLine: String = "",
-    val secondaryStat: String = "",
+    val progressLabel: String = "",
 )
 
-fun BookItem.toSummary(formattedWordsStr: String = effectiveWords.toString()): BookSummary {
-    val vLabel = volumeLabel()
-    val cLabel = chapterLabel()
-    val mLine = buildList {
-        add("$formattedWordsStr сл.")
-        if (vLabel.isNotEmpty()) add(vLabel)
-        if (format == BookFormat.WEB && cLabel.isNotEmpty()) add(cLabel)
-    }.joinToString("  ·  ")
-    val secStat = when {
-        format == BookFormat.WEB -> cLabel
-        countVolumes -> vLabel
-        else -> ""
-    }
-    return BookSummary(
+fun BookItem.toSummary(formattedWordsStr: String = formatWordCount(totalWords)): BookSummary =
+    BookSummary(
         id = id,
-        title = title,
+        name = name,
         status = status,
         format = format,
         countVolumes = countVolumes,
-        isOngoing = isOngoing,
+        ongoing = ongoing,
         totalVolumes = totalVolumes,
-        totalWebChapters = totalWebChapters,
-        effectiveWords = effectiveWords,
-        effectiveVolumes = effectiveVolumes,
-        effectiveWebChapters = effectiveWebChapters,
+        totalChapters = totalChapters,
+        totalWords = totalWords,
+        readVolumes = readVolumes,
+        readChapters = readChapters,
         createdAt = createdAt,
         updatedAt = updatedAt,
         formattedWords = formattedWordsStr,
-        volumeLabel = vLabel,
-        chapterLabel = cLabel,
-        metricsLine = mLine,
-        secondaryStat = secStat,
+        progressLabel = progressLabel(),
     )
-}

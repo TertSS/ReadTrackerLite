@@ -21,9 +21,11 @@ import com.example.data.model.BookFormat
 import com.example.data.model.BookItem
 import com.example.data.model.BookStatus
 import com.example.data.model.BookSummary
-import com.example.data.model.ChapterEntry
+import com.example.data.model.ChapterRange
 import com.example.data.model.VolumeEntry
+import com.example.data.model.formatWordCount
 import kotlinx.coroutines.flow.Flow
+import kotlin.math.roundToInt
 
 @Entity(
     tableName = "books",
@@ -104,44 +106,103 @@ data class BookWithEntries(
     val chapters: List<ChapterEntryEntity>,
 )
 
-fun BookWithEntries.toDomain(): BookItem = BookItem(
-    id = book.id,
-    title = book.title,
-    status = BookStatus.fromNameOrNull(book.status) ?: BookStatus.PLANNED,
-    format = BookFormat.fromNameOrNull(book.format) ?: BookFormat.SERIES,
-    countVolumes = book.countVolumes,
-    isOngoing = book.isOngoing,
-    manualWords = book.manualWords,
-    manualVolumes = book.manualVolumes,
-    totalVolumes = book.totalVolumes,
-    manualWebChapters = book.manualWebChapters,
-    totalWebChapters = book.totalWebChapters,
-    useDetailedVolumes = book.useDetailedVolumes,
-    useDetailedChapters = book.useDetailedChapters,
-    volumeEntries = volumes
+fun BookWithEntries.toDomain(): BookItem {
+    val parsedFormat = BookFormat.fromKeyOrLegacy(book.format) ?: BookFormat.SERIES
+    val parsedStatus = BookStatus.fromKeyOrLegacy(book.status) ?: BookStatus.PLANNED
+    val mappedVolumes = volumes
         .sortedBy { it.volumeNumber }
-        .map { VolumeEntry(it.id, it.bookId, it.volumeNumber, it.wordCount) },
-    chapterEntries = chapters
+        .map {
+            VolumeEntry(
+                id = it.id,
+                bookId = it.bookId,
+                volumeNumber = it.volumeNumber.roundToInt().coerceAtLeast(1),
+                wordCount = it.wordCount.coerceAtLeast(0),
+            )
+        }
+    val mappedRanges = chapters
         .sortedWith(compareBy<ChapterEntryEntity> { it.startChapter }.thenBy { it.endChapter }.thenBy { it.sortOrder })
-        .map { ChapterEntry(it.id, it.bookId, it.startChapter, it.endChapter, it.wordCount, it.sortOrder) },
-    createdAt = book.createdAt,
-    updatedAt = book.updatedAt,
-)
+        .map {
+            val from = it.startChapter.coerceAtLeast(1)
+            val to = it.endChapter.coerceAtLeast(from)
+            ChapterRange(
+                id = it.id,
+                bookId = it.bookId,
+                from = from,
+                to = to,
+                wordCount = it.wordCount.coerceAtLeast(0),
+                sortOrder = it.sortOrder,
+            )
+        }
+
+    // Automatic v1 -> v2 normalization so legacy manual entries work seamlessly in v2
+    val normalizedVolumes = when (parsedFormat) {
+        BookFormat.SINGLE -> if (mappedVolumes.isNotEmpty()) {
+            listOf(mappedVolumes.first().copy(volumeNumber = 1))
+        } else {
+            listOf(VolumeEntry(bookId = book.id, volumeNumber = 1, wordCount = book.manualWords.coerceAtLeast(0)))
+        }
+        BookFormat.SERIES -> mappedVolumes
+        BookFormat.WEB -> emptyList()
+    }
+
+    val normalizedRanges = when (parsedFormat) {
+        BookFormat.WEB -> if (mappedRanges.isNotEmpty()) {
+            mappedRanges
+        } else if (book.manualWebChapters > 0 || book.manualWords > 0) {
+            listOf(
+                ChapterRange(
+                    bookId = book.id,
+                    from = 1,
+                    to = book.manualWebChapters.coerceAtLeast(1),
+                    wordCount = book.manualWords.coerceAtLeast(0),
+                    sortOrder = 0,
+                ),
+            )
+        } else {
+            emptyList()
+        }
+        else -> emptyList()
+    }
+
+    val perVolumeMode = if (parsedFormat == BookFormat.SERIES) {
+        book.useDetailedVolumes || (normalizedVolumes.isNotEmpty() && book.manualWords == 0 && book.manualVolumes == 0)
+    } else {
+        true
+    }
+
+    return BookItem(
+        id = book.id,
+        name = book.title,
+        status = parsedStatus,
+        format = parsedFormat,
+        countVolumes = if (parsedFormat == BookFormat.SERIES) book.countVolumes else parsedFormat == BookFormat.SINGLE,
+        ongoing = if (parsedFormat == BookFormat.SINGLE) false else book.isOngoing,
+        totalVolumes = if (parsedFormat == BookFormat.SINGLE) (book.totalVolumes ?: 1) else book.totalVolumes,
+        totalChapters = book.totalWebChapters,
+        perVolumeMode = perVolumeMode,
+        manualWords = book.manualWords.coerceAtLeast(0),
+        manualVolumes = book.manualVolumes.coerceAtLeast(0),
+        volumes = normalizedVolumes,
+        ranges = normalizedRanges,
+        createdAt = book.createdAt,
+        updatedAt = book.updatedAt,
+    )
+}
 
 fun BookItem.toEntity(): BookEntity = BookEntity(
     id = id,
-    title = title,
-    status = status.name,
-    format = format.name,
+    title = name,
+    status = status.key,
+    format = format.key,
     countVolumes = countVolumes,
-    isOngoing = isOngoing,
+    isOngoing = ongoing,
     manualWords = manualWords,
     manualVolumes = manualVolumes,
     totalVolumes = totalVolumes,
-    manualWebChapters = manualWebChapters,
-    totalWebChapters = totalWebChapters,
-    useDetailedVolumes = useDetailedVolumes,
-    useDetailedChapters = useDetailedChapters,
+    manualWebChapters = readChapters,
+    totalWebChapters = totalChapters,
+    useDetailedVolumes = perVolumeMode,
+    useDetailedChapters = true,
     createdAt = createdAt,
     updatedAt = updatedAt,
 )
@@ -175,74 +236,72 @@ data class ChapterRangeRow(
 
 fun BookSummaryRow.toSummary(
     chapterRanges: List<Pair<Int, Int>>,
-    formatNumber: (Int) -> String,
+    formatNumber: (Int) -> String = ::formatWordCount,
 ): BookSummary {
-    val parsedStatus = BookStatus.fromNameOrNull(status) ?: BookStatus.PLANNED
-    val parsedFormat = BookFormat.fromNameOrNull(format) ?: BookFormat.SERIES
-    val effWords = when {
-        parsedFormat == BookFormat.WEB && useDetailedChapters -> detailedChapterWords
-        parsedFormat != BookFormat.WEB && useDetailedVolumes -> detailedVolumeWords
-        else -> manualWords
-    }
-    val effVolumes = when {
-        parsedFormat == BookFormat.WEB -> 0
-        !countVolumes -> 0
-        useDetailedVolumes -> detailedVolumeCount
-        else -> manualVolumes
-    }
-    val effChapters = when {
-        parsedFormat != BookFormat.WEB -> 0
-        useDetailedChapters -> BookItem.countUniqueChapterRanges(chapterRanges)
-        else -> manualWebChapters
-    }
-    val vLabel = if (parsedFormat == BookFormat.WEB || !countVolumes) {
-        ""
-    } else {
-        when {
-            isOngoing -> "$effVolumes/? т."
-            totalVolumes != null && totalVolumes > 0 -> "$effVolumes/$totalVolumes т."
-            else -> "$effVolumes т."
+    val parsedStatus = BookStatus.fromKeyOrLegacy(status) ?: BookStatus.PLANNED
+    val parsedFormat = BookFormat.fromKeyOrLegacy(format) ?: BookFormat.SERIES
+    val hasDetailedRanges = chapterRanges.isNotEmpty()
+    val effWords = when (parsedFormat) {
+        BookFormat.WEB -> if (hasDetailedRanges || useDetailedChapters) detailedChapterWords else manualWords
+        BookFormat.SINGLE -> if (detailedVolumeCount > 0) detailedVolumeWords else manualWords
+        BookFormat.SERIES -> if (countVolumes && (useDetailedVolumes || (detailedVolumeCount > 0 && manualWords == 0 && manualVolumes == 0))) {
+            detailedVolumeWords
+        } else {
+            manualWords
         }
     }
-    val cLabel = if (parsedFormat != BookFormat.WEB) {
-        ""
-    } else {
-        when {
-            isOngoing -> "$effChapters/? гл."
-            totalWebChapters != null && totalWebChapters > 0 -> "$effChapters/$totalWebChapters гл."
-            else -> "$effChapters гл."
+    val effVolumes = when (parsedFormat) {
+        BookFormat.WEB -> 0
+        BookFormat.SINGLE -> if (detailedVolumeCount > 0) detailedVolumeCount else 1
+        BookFormat.SERIES -> if (!countVolumes) {
+            0
+        } else if (useDetailedVolumes || (detailedVolumeCount > 0 && manualWords == 0 && manualVolumes == 0)) {
+            detailedVolumeCount
+        } else {
+            manualVolumes
         }
     }
-    val formattedWords = formatNumber(effWords)
-    val mLine = buildList {
-        add("$formattedWords сл.")
-        if (vLabel.isNotEmpty()) add(vLabel)
-        if (parsedFormat == BookFormat.WEB && cLabel.isNotEmpty()) add(cLabel)
-    }.joinToString("  ·  ")
-    val secStat = when {
-        parsedFormat == BookFormat.WEB -> cLabel
-        countVolumes -> vLabel
-        else -> ""
+    val effChapters = when (parsedFormat) {
+        BookFormat.WEB -> if (hasDetailedRanges) {
+            chapterRanges.sumOf { (it.second - it.first + 1).coerceAtLeast(0) }
+        } else {
+            manualWebChapters
+        }
+        else -> 0
+    }
+    val effTotalVolumes = if (parsedFormat == BookFormat.SINGLE) (totalVolumes ?: 1) else totalVolumes
+    val pLabel = when (parsedFormat) {
+        BookFormat.SERIES -> if (!countVolumes) {
+            ""
+        } else {
+            val denom = if (isOngoing || effTotalVolumes == null || effTotalVolumes <= 0) "?" else effTotalVolumes.toString()
+            "$effVolumes/$denom т."
+        }
+        BookFormat.SINGLE -> {
+            val denom = effTotalVolumes?.takeIf { it > 0 }?.toString() ?: "1"
+            "$effVolumes/$denom т."
+        }
+        BookFormat.WEB -> {
+            val denom = if (isOngoing || totalWebChapters == null || totalWebChapters <= 0) "?" else totalWebChapters.toString()
+            "$effChapters/$denom гл."
+        }
     }
     return BookSummary(
         id = id,
-        title = title,
+        name = title,
         status = parsedStatus,
         format = parsedFormat,
-        countVolumes = countVolumes,
-        isOngoing = isOngoing,
-        totalVolumes = totalVolumes,
-        totalWebChapters = totalWebChapters,
-        effectiveWords = effWords,
-        effectiveVolumes = effVolumes,
-        effectiveWebChapters = effChapters,
+        countVolumes = if (parsedFormat == BookFormat.SERIES) countVolumes else parsedFormat == BookFormat.SINGLE,
+        ongoing = if (parsedFormat == BookFormat.SINGLE) false else isOngoing,
+        totalVolumes = effTotalVolumes,
+        totalChapters = totalWebChapters,
+        totalWords = effWords.coerceAtLeast(0),
+        readVolumes = effVolumes.coerceAtLeast(0),
+        readChapters = effChapters.coerceAtLeast(0),
         createdAt = createdAt,
         updatedAt = updatedAt,
-        formattedWords = formattedWords,
-        volumeLabel = vLabel,
-        chapterLabel = cLabel,
-        metricsLine = mLine,
-        secondaryStat = secStat,
+        formattedWords = formatNumber(effWords.coerceAtLeast(0)),
+        progressLabel = pLabel,
     )
 }
 
@@ -276,7 +335,7 @@ interface BookDao {
         SELECT c.bookId, c.startChapter, c.endChapter
         FROM chapter_entries c
         INNER JOIN books b ON b.id = c.bookId
-        WHERE b.format = 'WEB' AND b.useDetailedChapters = 1
+        WHERE UPPER(b.format) = 'WEB'
         ORDER BY c.bookId, c.startChapter, c.endChapter
         """,
     )
@@ -323,24 +382,24 @@ interface BookDao {
         insertBook(item.toEntity())
         deleteVolumesByBookId(item.id)
         deleteChaptersByBookId(item.id)
-        if (item.volumeEntries.isNotEmpty()) {
+        if (item.volumes.isNotEmpty()) {
             insertVolumes(
-                item.volumeEntries.map {
+                item.volumes.map {
                     VolumeEntryEntity(
                         bookId = item.id,
-                        volumeNumber = it.volumeNumber,
+                        volumeNumber = it.volumeNumber.toDouble(),
                         wordCount = it.wordCount,
                     )
                 },
             )
         }
-        if (item.chapterEntries.isNotEmpty()) {
+        if (item.ranges.isNotEmpty()) {
             insertChapters(
-                item.chapterEntries.mapIndexed { idx, it ->
+                item.ranges.mapIndexed { idx, it ->
                     ChapterEntryEntity(
                         bookId = item.id,
-                        startChapter = it.startChapter,
-                        endChapter = it.endChapter,
+                        startChapter = it.from,
+                        endChapter = it.to,
                         wordCount = it.wordCount,
                         sortOrder = idx,
                     )
@@ -352,11 +411,6 @@ interface BookDao {
     @Transaction
     suspend fun replaceAll(items: List<BookItem>) {
         deleteAllBooks()
-        items.forEach { upsertBookWithEntries(it) }
-    }
-
-    @Transaction
-    suspend fun mergeAll(items: List<BookItem>) {
         items.forEach { upsertBookWithEntries(it) }
     }
 }

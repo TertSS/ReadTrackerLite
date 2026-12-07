@@ -1,321 +1,101 @@
 package com.example.ui.theme
 
 import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.os.Build
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
-import com.example.data.model.BookFormat
-import com.example.data.model.BookStatus
 import com.example.data.settings.AppSettings
-import com.example.data.settings.DefaultColors
 import com.example.data.settings.ThemeMode
 
-@Immutable
-data class AppDesignTokens(
-    val isDark: Boolean,
-    val isAmoled: Boolean,
-    val isNoAi: Boolean = false,
-    val font: androidx.compose.ui.text.font.FontFamily = androidx.compose.ui.text.font.FontFamily.Default,
-    val backgroundColor: Color,
-    val cardColor: Color,
-    val boxButtonColor: Color,
-    val dividerColor: Color,
-    val trackColor: Color = dividerColor,
-    val mutedTextColor: Color,
-    val foregroundColor: Color,
-    val accent: Color,
-    val plannedColor: Color,
-    val readingColor: Color,
-    val pausedColor: Color,
-    val completedColor: Color,
-    val droppedColor: Color,
-    val tagSeriesColor: Color,
-    val tagWebColor: Color,
-    val tagSingleColor: Color,
-    val formatSeriesColor: Color,
-    val formatWebColor: Color,
-    val formatSingleColor: Color,
-    val cardRadius: Dp,
-    val smallRadius: Dp,
-    val borderWidth: Dp,
-    val sectionGap: Dp,
-) {
-    fun statusColor(status: BookStatus): Color = when (status) {
-        BookStatus.PLANNED -> plannedColor
-        BookStatus.READING -> readingColor
-        BookStatus.PAUSED -> pausedColor
-        BookStatus.COMPLETED -> completedColor
-        BookStatus.DROPPED -> droppedColor
-    }
+val EaseOutStandard = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)
 
-    fun tagColor(format: BookFormat): Color = when (format) {
-        BookFormat.SERIES -> tagSeriesColor
-        BookFormat.WEB -> tagWebColor
-        BookFormat.SINGLE -> tagSingleColor
-    }
-
-    fun formatColor(format: BookFormat): Color = when (format) {
-        BookFormat.SERIES -> formatSeriesColor
-        BookFormat.WEB -> formatWebColor
-        BookFormat.SINGLE -> formatSingleColor
-    }
-}
-
-val LocalAppDesign = compositionLocalOf {
-    AppDesignTokens(
-        isDark = true,
-        isAmoled = false,
-        isNoAi = false,
-        backgroundColor = DarkBg,
-        cardColor = DarkCard,
-        boxButtonColor = Color.White.copy(alpha = 0.06f),
-        dividerColor = Color.White.copy(alpha = 0.10f),
-        trackColor = Color.White.copy(alpha = 0.10f),
-        mutedTextColor = Color(0xFF9E9E9E),
-        foregroundColor = Color.White,
-        accent = RtAccent,
-        plannedColor = RtPlanned,
-        readingColor = RtReading,
-        pausedColor = RtPaused,
-        completedColor = RtCompleted,
-        droppedColor = RtDropped,
-        tagSeriesColor = RtTagSeries,
-        tagWebColor = RtTagWeb,
-        tagSingleColor = RtTagSingle,
-        formatSeriesColor = RtFormatSeries,
-        formatWebColor = RtFormatWeb,
-        formatSingleColor = RtFormatSingle,
-        cardRadius = 12.dp,
-        smallRadius = 8.dp,
-        borderWidth = 0.dp,
-        sectionGap = 20.dp,
-    )
-}
-
-val LocalSmoothPhysics = compositionLocalOf { true }
+val LibraryShapes = Shapes(
+    extraSmall = RoundedCornerShape(4.dp),
+    small = RoundedCornerShape(8.dp),
+    medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(16.dp),
+    extraLarge = RoundedCornerShape(28.dp),
+)
 
 @Composable
-fun ReadTrackerTheme(
+fun LibraryAppTheme(
     settings: AppSettings,
     content: @Composable () -> Unit,
 ) {
-    val isDark = settings.themeMode != ThemeMode.LIGHT
-    val isAmoled = settings.themeMode == ThemeMode.AMOLED
-    val isNoAi = settings.noAiMode
+    val systemDark = isSystemInDarkTheme()
+    val isDark = when (settings.theme) {
+        ThemeMode.SYSTEM -> systemDark
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK, ThemeMode.AMOLED -> true
+    }
+    val isAmoled = settings.theme == ThemeMode.AMOLED
+    val context = LocalContext.current
+    val dynamicAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
-    val designTokens = remember(
-        settings.themeMode,
-        settings.noAiMode,
-        settings.accentColor,
-        settings.plannedColor,
-        settings.readingColor,
-        settings.pausedColor,
-        settings.completedColor,
-        settings.droppedColor,
-        settings.tagSeriesColor,
-        settings.tagWebColor,
-        settings.tagSingleColor,
-        settings.formatSeriesColor,
-        settings.formatWebColor,
-        settings.formatSingleColor,
-    ) {
-        fun resolveNoAiColor(stored: Long, defaultClassic: Long, darkEditorial: Color, lightEditorial: Color): Color {
-            return if (stored == defaultClassic) {
-                if (isDark) darkEditorial else lightEditorial
-            } else {
-                Color(stored)
-            }
+    val colorScheme: ColorScheme = if (settings.useDynamicColor && dynamicAvailable) {
+        val dynamic = if (isDark) {
+            dynamicDarkColorScheme(context)
+        } else {
+            dynamicLightColorScheme(context)
         }
-
-        if (isNoAi) {
-            val bg = when (settings.themeMode) {
-                ThemeMode.AMOLED -> NoAiAmoledBg
-                ThemeMode.DARK -> NoAiDarkBg
-                ThemeMode.LIGHT -> NoAiLightBg
-            }
-            val card = when (settings.themeMode) {
-                ThemeMode.AMOLED -> NoAiAmoledCard
-                ThemeMode.DARK -> NoAiDarkCard
-                ThemeMode.LIGHT -> NoAiLightCard
-            }
-            val divider = when (settings.themeMode) {
-                ThemeMode.AMOLED -> NoAiAmoledDivider
-                ThemeMode.DARK -> NoAiDarkDivider
-                ThemeMode.LIGHT -> NoAiLightDivider
-            }
-            val track = when (settings.themeMode) {
-                ThemeMode.AMOLED -> NoAiAmoledTrack
-                ThemeMode.DARK -> NoAiDarkTrack
-                ThemeMode.LIGHT -> NoAiLightTrack
-            }
-            val fg = if (isDark) NoAiDarkFg else NoAiLightFg
-            val muted = if (isDark) NoAiDarkMuted else NoAiLightMuted
-            val boxFill = if (isDark) Color(0xFF212325) else Color(0xFFE2E2DD)
-
-            AppDesignTokens(
-                isDark = isDark,
-                isAmoled = isAmoled,
-                isNoAi = true,
-                font = androidx.compose.ui.text.font.FontFamily.Default,
-                backgroundColor = bg,
-                cardColor = card,
-                boxButtonColor = boxFill,
-                dividerColor = divider,
-                trackColor = track,
-                mutedTextColor = muted,
-                foregroundColor = fg,
-                accent = resolveNoAiColor(settings.accentColor, DefaultColors.ACCENT, NoAiAccent, NoAiAccentLight),
-                plannedColor = resolveNoAiColor(settings.plannedColor, DefaultColors.PLANNED, NoAiPlanned, NoAiPlannedLight),
-                readingColor = resolveNoAiColor(settings.readingColor, DefaultColors.READING, NoAiReading, NoAiReadingLight),
-                pausedColor = resolveNoAiColor(settings.pausedColor, DefaultColors.PAUSED, NoAiPaused, NoAiPausedLight),
-                completedColor = resolveNoAiColor(settings.completedColor, DefaultColors.COMPLETED, NoAiCompleted, NoAiCompletedLight),
-                droppedColor = resolveNoAiColor(settings.droppedColor, DefaultColors.DROPPED, NoAiDropped, NoAiDroppedLight),
-                tagSeriesColor = resolveNoAiColor(settings.tagSeriesColor, DefaultColors.TAG_SERIES, NoAiDarkMuted, NoAiLightMuted),
-                tagWebColor = resolveNoAiColor(settings.tagWebColor, DefaultColors.TAG_WEB, NoAiDarkMuted, NoAiLightMuted),
-                tagSingleColor = resolveNoAiColor(settings.tagSingleColor, DefaultColors.TAG_SINGLE, NoAiDarkMuted, NoAiLightMuted),
-                formatSeriesColor = resolveNoAiColor(settings.formatSeriesColor, DefaultColors.FORMAT_SERIES, NoAiDarkMuted, NoAiLightMuted),
-                formatWebColor = resolveNoAiColor(settings.formatWebColor, DefaultColors.FORMAT_WEB, NoAiDarkMuted, NoAiLightMuted),
-                formatSingleColor = resolveNoAiColor(settings.formatSingleColor, DefaultColors.FORMAT_SINGLE, NoAiDarkMuted, NoAiLightMuted),
-                cardRadius = 6.dp,
-                smallRadius = 6.dp,
-                borderWidth = 1.dp,
-                sectionGap = 24.dp,
+        if (isAmoled) {
+            dynamic.copy(
+                background = Color.Black,
+                surface = Color.Black,
+                surfaceDim = Color.Black,
+                surfaceContainerLowest = Color.Black,
+                surfaceContainerLow = Color(0xFF0E0F12),
+                surfaceContainer = Color(0xFF14161A),
+                surfaceContainerHigh = Color(0xFF1B1D22),
+                surfaceContainerHighest = Color(0xFF23262C),
             )
         } else {
-            val bg = when (settings.themeMode) {
-                ThemeMode.AMOLED -> AmoledBg
-                ThemeMode.DARK -> DarkBg
-                ThemeMode.LIGHT -> LightBg
-            }
-
-            val card = when (settings.themeMode) {
-                ThemeMode.AMOLED -> AmoledCard
-                ThemeMode.DARK -> DarkCard
-                ThemeMode.LIGHT -> LightCard
-            }
-
-            val fg = if (isDark) Color.White else Color.Black
-            val muted = if (isDark) Color(0xFF9E9E9E) else Color(0xFF757575)
-            val divider = if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.10f)
-            val boxFill = if (isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.04f)
-            val accent = Color(settings.accentColor)
-
-            AppDesignTokens(
-                isDark = isDark,
-                isAmoled = isAmoled,
-                isNoAi = false,
-                backgroundColor = bg,
-                cardColor = card,
-                boxButtonColor = boxFill,
-                dividerColor = divider,
-                trackColor = divider,
-                mutedTextColor = muted,
-                foregroundColor = fg,
-                accent = accent,
-                plannedColor = Color(settings.plannedColor),
-                readingColor = Color(settings.readingColor),
-                pausedColor = Color(settings.pausedColor),
-                completedColor = Color(settings.completedColor),
-                droppedColor = Color(settings.droppedColor),
-                tagSeriesColor = Color(settings.tagSeriesColor),
-                tagWebColor = Color(settings.tagWebColor),
-                tagSingleColor = Color(settings.tagSingleColor),
-                formatSeriesColor = Color(settings.formatSeriesColor),
-                formatWebColor = Color(settings.formatWebColor),
-                formatSingleColor = Color(settings.formatSingleColor),
-                cardRadius = 12.dp,
-                smallRadius = 8.dp,
-                borderWidth = if (isAmoled) 0.7.dp else 0.dp,
-                sectionGap = 20.dp,
-            )
+            dynamic
         }
-    }
-
-    val colorScheme = remember(designTokens) {
-        if (designTokens.isDark) {
-            darkColorScheme(
-                primary = designTokens.accent,
-                onPrimary = if (designTokens.isNoAi) designTokens.backgroundColor else Color.Black,
-                background = designTokens.backgroundColor,
-                onBackground = designTokens.foregroundColor,
-                surface = designTokens.cardColor,
-                onSurface = designTokens.foregroundColor,
-                surfaceVariant = when {
-                    designTokens.isNoAi -> designTokens.boxButtonColor
-                    designTokens.isAmoled -> Color(0xFF1D1D1F)
-                    else -> Color(0xFF262629)
-                },
-                onSurfaceVariant = designTokens.mutedTextColor,
-                outline = designTokens.dividerColor,
-                outlineVariant = designTokens.dividerColor,
-                error = designTokens.droppedColor,
-            )
-        } else {
-            lightColorScheme(
-                primary = designTokens.accent,
-                onPrimary = Color.White,
-                background = designTokens.backgroundColor,
-                onBackground = designTokens.foregroundColor,
-                surface = designTokens.cardColor,
-                onSurface = designTokens.foregroundColor,
-                surfaceVariant = if (designTokens.isNoAi) designTokens.boxButtonColor else Color(0xFFE9EAEF),
-                onSurfaceVariant = designTokens.mutedTextColor,
-                outline = designTokens.dividerColor,
-                outlineVariant = designTokens.dividerColor,
-                error = designTokens.droppedColor,
-            )
-        }
-    }
-
-    val shapes = remember(designTokens.smallRadius, designTokens.cardRadius) {
-        Shapes(
-            small = RoundedCornerShape(designTokens.smallRadius),
-            medium = RoundedCornerShape(designTokens.cardRadius),
-            large = RoundedCornerShape(designTokens.cardRadius + 4.dp),
+    } else {
+        resolveLibraryColorScheme(
+            theme = settings.theme,
+            accentHex = settings.accentHex,
+            systemIsDark = systemDark,
         )
     }
 
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
-            val window = (view.context as? Activity)?.window
-            if (window != null) {
-                val controller = WindowCompat.getInsetsController(window, view)
-                controller.isAppearanceLightStatusBars = !isDark
-                controller.isAppearanceLightNavigationBars = !isDark
+            val window = view.context.findActivity()?.window ?: return@SideEffect
+            WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = !isDark
+                isAppearanceLightNavigationBars = !isDark
             }
         }
     }
 
-    val activeFontFamily = androidx.compose.ui.text.font.FontFamily.Default
-    val activeTypography = if (isNoAi) NoAiTypography else AppTypography
+    MaterialTheme(
+        colorScheme = colorScheme,
+        typography = LibraryTypography,
+        shapes = LibraryShapes,
+        content = content,
+    )
+}
 
-    CompositionLocalProvider(
-        LocalAppDesign provides designTokens,
-        LocalSmoothPhysics provides settings.smoothPhysics,
-    ) {
-        MaterialTheme(
-            colorScheme = colorScheme,
-            typography = activeTypography,
-            shapes = shapes,
-        ) {
-            CompositionLocalProvider(
-                androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.copy(fontFamily = activeFontFamily),
-                content = content,
-            )
-        }
-    }
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

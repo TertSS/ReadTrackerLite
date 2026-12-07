@@ -7,7 +7,7 @@ import com.example.data.model.BookFormat
 import com.example.data.model.BookItem
 import com.example.data.model.BookStatus
 import com.example.data.model.BookSummary
-import com.example.ui.components.fmtNum
+import com.example.data.model.formatWordCount
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
@@ -16,15 +16,15 @@ import kotlinx.coroutines.flow.map
 class LibraryRepository(private val bookDao: BookDao) {
     val bookSummariesFlow: Flow<List<BookSummary>> = bookDao.observeBookSummaries()
         .map { rows ->
-            val hasDetailedWeb = rows.any { it.format == BookFormat.WEB.name && it.useDetailedChapters }
-            val rangesByBook = if (hasDetailedWeb) {
+            val hasWeb = rows.any { BookFormat.fromKeyOrLegacy(it.format) == BookFormat.WEB }
+            val rangesByBook = if (hasWeb) {
                 bookDao.getDetailedChapterRangesSnapshot()
                     .groupBy({ it.bookId }, { it.startChapter to it.endChapter })
             } else {
                 emptyMap()
             }
             rows.map { row ->
-                row.toSummary(rangesByBook[row.id].orEmpty(), ::fmtNum)
+                row.toSummary(rangesByBook[row.id].orEmpty(), ::formatWordCount)
             }
         }
         .flowOn(Dispatchers.Default)
@@ -46,18 +46,14 @@ class LibraryRepository(private val bookDao: BookDao) {
     }
 
     suspend fun updateBookStatus(id: String, status: BookStatus) {
-        bookDao.updateBookStatus(id, status.name, System.currentTimeMillis())
+        bookDao.updateBookStatus(id, status.key, System.currentTimeMillis())
     }
 
     suspend fun deleteBook(id: String) {
         bookDao.deleteBookById(id)
     }
 
-    suspend fun importBooks(books: List<BookItem>, merge: Boolean) {
-        if (merge) {
-            bookDao.mergeAll(books)
-        } else {
-            bookDao.replaceAll(books)
-        }
+    suspend fun replaceAllBooks(books: List<BookItem>) {
+        bookDao.replaceAll(books)
     }
 }

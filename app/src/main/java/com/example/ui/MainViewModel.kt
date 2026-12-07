@@ -5,6 +5,8 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.backup.BackupSerializer
+import com.example.data.backup.ImportedLibraryData
+import com.example.data.backup.UnsupportedVersionException
 import com.example.data.local.ReadTrackerDatabase
 import com.example.data.model.BookFormat
 import com.example.data.model.BookItem
@@ -12,17 +14,15 @@ import com.example.data.model.BookStatus
 import com.example.data.model.BookSummary
 import com.example.data.model.LibraryTab
 import com.example.data.repository.LibraryRepository
-import com.example.data.settings.AnalyticsSectionId
+import com.example.data.settings.AnalyticsBlock
 import com.example.data.settings.AppSettings
 import com.example.data.settings.CardStyle
-import com.example.data.settings.ColorTarget
 import com.example.data.settings.GoalKey
+import com.example.data.settings.GoalsState
 import com.example.data.settings.SettingsRepository
-import com.example.data.settings.StatsMode
-import com.example.data.settings.StatusDividerPosition
+import com.example.data.settings.SummaryMetricKey
 import com.example.data.settings.ThemeMode
-import com.example.data.settings.TitleDividerMode
-import com.example.data.settings.WordsCardStyle
+import com.example.ui.components.SnackbarMessage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -47,30 +47,30 @@ data class FormatBreakdownStats(
 @Immutable
 data class TopWordBook(
     val id: String,
-    val title: String,
-    val effectiveWords: Int,
+    val name: String,
+    val format: BookFormat,
+    val status: BookStatus,
+    val totalWords: Int,
 )
 
 @Immutable
 data class AnalyticsMetrics(
     val totalWords: Int = 0,
-    val totalVolumes: Int = 0,
-    val anyCountVolumes: Boolean = false,
-    val completedSeries: Int = 0,
-    val completedWeb: Int = 0,
-    val totalBooks: Int = 0,
+    val volumesRead: Int = 0,
+    val seriesDone: Int = 0,
+    val webDone: Int = 0,
+    val totalTitles: Int = 0,
     val countByStatus: Map<BookStatus, Int> = emptyMap(),
     val topByWords: List<TopWordBook> = emptyList(),
     val seriesBreakdown: FormatBreakdownStats? = null,
     val webBreakdown: FormatBreakdownStats? = null,
     val singleBreakdown: FormatBreakdownStats? = null,
-    val mergedPrintBreakdown: FormatBreakdownStats? = null,
 ) {
     fun goalCurrent(key: GoalKey): Int = when (key) {
         GoalKey.WORDS -> totalWords
-        GoalKey.VOLUMES -> totalVolumes
-        GoalKey.SERIES -> completedSeries
-        GoalKey.WEB -> completedWeb
+        GoalKey.VOLUMES -> volumesRead
+        GoalKey.SERIES -> seriesDone
+        GoalKey.WEB -> webDone
     }
 }
 
@@ -88,10 +88,9 @@ internal fun computeAnalyticsMetrics(list: List<BookSummary>): AnalyticsMetrics 
     val singleCounts = IntArray(BookStatus.entries.size)
 
     var totalWords = 0
-    var totalVolumes = 0
-    var anyCountVolumes = false
-    var completedSeries = 0
-    var completedWeb = 0
+    var volumesRead = 0
+    var seriesDone = 0
+    var webDone = 0
 
     var seriesTotal = 0
     var seriesWords = 0
@@ -104,11 +103,10 @@ internal fun computeAnalyticsMetrics(list: List<BookSummary>): AnalyticsMetrics 
         val stIdx = item.status.ordinal
         statusCounts[stIdx]++
 
-        val words = item.effectiveWords
+        val words = item.totalWords
         totalWords += words
-        totalVolumes += item.effectiveVolumes
-        if (item.format != BookFormat.WEB && item.countVolumes) {
-            anyCountVolumes = true
+        if (item.format == BookFormat.SERIES || item.format == BookFormat.SINGLE) {
+            volumesRead += item.readVolumes
         }
 
         when (item.format) {
@@ -116,13 +114,13 @@ internal fun computeAnalyticsMetrics(list: List<BookSummary>): AnalyticsMetrics 
                 seriesTotal++
                 seriesWords += words
                 seriesCounts[stIdx]++
-                if (item.status == BookStatus.COMPLETED) completedSeries++
+                if (item.status == BookStatus.DONE) seriesDone++
             }
             BookFormat.WEB -> {
                 webTotal++
                 webWords += words
                 webCounts[stIdx]++
-                if (item.status == BookStatus.COMPLETED) completedWeb++
+                if (item.status == BookStatus.DONE) webDone++
             }
             BookFormat.SINGLE -> {
                 singleTotal++
@@ -136,84 +134,55 @@ internal fun computeAnalyticsMetrics(list: List<BookSummary>): AnalyticsMetrics 
         BookStatus.entries.associateWith { this[it.ordinal] }
 
     val seriesBreakdown = if (seriesTotal > 0) {
-        FormatBreakdownStats(
-            count = seriesTotal,
-            totalWords = seriesWords,
-            countByStatus = seriesCounts.toStatusMap(),
-        )
+        FormatBreakdownStats(seriesTotal, seriesWords, seriesCounts.toStatusMap())
     } else null
 
     val webBreakdown = if (webTotal > 0) {
-        FormatBreakdownStats(
-            count = webTotal,
-            totalWords = webWords,
-            countByStatus = webCounts.toStatusMap(),
-        )
+        FormatBreakdownStats(webTotal, webWords, webCounts.toStatusMap())
     } else null
 
     val singleBreakdown = if (singleTotal > 0) {
-        FormatBreakdownStats(
-            count = singleTotal,
-            totalWords = singleWords,
-            countByStatus = singleCounts.toStatusMap(),
-        )
-    } else null
-
-    val mergedCount = seriesTotal + singleTotal
-    val mergedPrintBreakdown = if (mergedCount > 0) {
-        val mergedStatusMap = BookStatus.entries.associateWith {
-            seriesCounts[it.ordinal] + singleCounts[it.ordinal]
-        }
-        FormatBreakdownStats(
-            count = mergedCount,
-            totalWords = seriesWords + singleWords,
-            countByStatus = mergedStatusMap,
-        )
+        FormatBreakdownStats(singleTotal, singleWords, singleCounts.toStatusMap())
     } else null
 
     val topByWords = list
         .asSequence()
-        .filter { it.effectiveWords > 0 }
-        .sortedByDescending { it.effectiveWords }
+        .sortedWith(compareByDescending<BookSummary> { it.totalWords }.thenBy { it.name.lowercase() })
         .take(5)
-        .map { TopWordBook(id = it.id, title = it.title, effectiveWords = it.effectiveWords) }
+        .map {
+            TopWordBook(
+                id = it.id,
+                name = it.name,
+                format = it.format,
+                status = it.status,
+                totalWords = it.totalWords,
+            )
+        }
         .toList()
 
     return AnalyticsMetrics(
         totalWords = totalWords,
-        totalVolumes = totalVolumes,
-        anyCountVolumes = anyCountVolumes,
-        completedSeries = completedSeries,
-        completedWeb = completedWeb,
-        totalBooks = list.size,
+        volumesRead = volumesRead,
+        seriesDone = seriesDone,
+        webDone = webDone,
+        totalTitles = list.size,
         countByStatus = statusCounts.toStatusMap(),
         topByWords = topByWords,
         seriesBreakdown = seriesBreakdown,
         webBreakdown = webBreakdown,
         singleBreakdown = singleBreakdown,
-        mergedPrintBreakdown = mergedPrintBreakdown,
     )
 }
 
 internal fun groupBookSummariesByTab(list: List<BookSummary>): Map<LibraryTab, List<BookSummary>> {
-    val sortedAll = list.sortedWith(
-        compareBy<BookSummary> { it.status.sortPriority }
+    val sorted = list.sortedWith(
+        compareByDescending<BookSummary> { it.updatedAt }
             .thenByDescending { it.createdAt }
             .thenBy { it.id },
     )
-    val byStatus = list
-        .sortedWith(
-            compareByDescending<BookSummary> { it.createdAt }
-                .thenBy { it.id },
-        )
-        .groupBy { it.status }
-
+    val byStatus = sorted.groupBy { it.status }
     return LibraryTab.entries.associateWith { tab ->
-        if (tab == LibraryTab.ALL) {
-            sortedAll
-        } else {
-            byStatus[tab.status].orEmpty()
-        }
+        if (tab == LibraryTab.ALL) sorted else byStatus[tab.status].orEmpty()
     }
 }
 
@@ -231,16 +200,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val settingsRepository = SettingsRepository(application)
 
     private val initialCachedThemeMode: ThemeMode = settingsRepository.getCachedThemeMode()
-    private val initialCachedNoAiMode: Boolean = settingsRepository.getCachedNoAiMode()
 
     val settings: StateFlow<AppSettings> = settingsRepository.settingsFlow
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.Eagerly,
-            initialValue = AppSettings(
-                themeMode = initialCachedThemeMode,
-                noAiMode = initialCachedNoAiMode,
-            ),
+            initialValue = AppSettings(theme = initialCachedThemeMode),
+        )
+
+    val goals: StateFlow<GoalsState> = settingsRepository.goalsFlow
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = GoalsState(),
         )
 
     private val processedLibrary: StateFlow<ProcessedLibraryState> = libraryRepository.bookSummariesFlow
@@ -294,6 +266,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _isReady = MutableStateFlow(false)
     val isReady: StateFlow<Boolean> = _isReady.asStateFlow()
 
+    private val _snackbar = MutableStateFlow<SnackbarMessage?>(null)
+    val snackbar: StateFlow<SnackbarMessage?> = _snackbar.asStateFlow()
+
+    private var lastDeletedBook: BookItem? = null
     private var userChangedTabEarly = false
 
     init {
@@ -316,10 +292,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun getCachedThemeMode(): ThemeMode = initialCachedThemeMode
 
-    fun getCachedNoAiMode(): Boolean = initialCachedNoAiMode
-
     fun observeBookState(id: String): Flow<BookDetailState> =
         libraryRepository.observeBook(id).map { BookDetailState.Loaded(it) }
+
+    fun showSnackbar(
+        text: String,
+        actionLabel: String? = null,
+        onAction: (() -> Unit)? = null,
+        isError: Boolean = false,
+    ) {
+        _snackbar.value = SnackbarMessage(
+            text = text,
+            actionLabel = actionLabel,
+            onAction = onAction,
+            isError = isError,
+        )
+    }
+
+    fun dismissSnackbar() {
+        _snackbar.value = null
+    }
 
     fun selectTab(tab: LibraryTab) {
         userChangedTabEarly = true
@@ -330,174 +322,123 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun saveBook(book: BookItem) {
+    fun saveBook(book: BookItem, isEdit: Boolean) {
         viewModelScope.launch {
             libraryRepository.saveBook(book)
+            showSnackbar(if (isEdit) "Изменения сохранены" else "Тайтл сохранён")
         }
     }
 
-    fun deleteBook(id: String) {
+    fun updateBookStatus(id: String, status: BookStatus) {
         viewModelScope.launch {
-            libraryRepository.deleteBook(id)
+            libraryRepository.updateBookStatus(id, status)
+            showSnackbar("Статус обновлён")
         }
     }
 
-    fun setThemeMode(mode: ThemeMode) {
-        viewModelScope.launch { settingsRepository.updateThemeMode(mode) }
+    fun deleteBookWithUndo(id: String) {
+        viewModelScope.launch {
+            val snapshot = libraryRepository.observeBook(id).first()
+            if (snapshot != null) {
+                lastDeletedBook = snapshot
+            }
+            libraryRepository.deleteBook(id)
+            showSnackbar(
+                text = "Тайтл удалён",
+                actionLabel = if (snapshot != null) "Отмена" else null,
+                onAction = if (snapshot != null) {
+                    {
+                        val toRestore = lastDeletedBook
+                        if (toRestore != null) {
+                            lastDeletedBook = null
+                            viewModelScope.launch {
+                                libraryRepository.saveBook(toRestore)
+                            }
+                        }
+                    }
+                } else null,
+            )
+        }
     }
 
-    fun setStatsMode(mode: StatsMode) {
-        viewModelScope.launch { settingsRepository.updateStatsMode(mode) }
+    fun setTheme(mode: ThemeMode) {
+        viewModelScope.launch { settingsRepository.updateTheme(mode) }
     }
 
-    fun setWordsCardStyle(style: WordsCardStyle) {
-        viewModelScope.launch { settingsRepository.updateWordsCardStyle(style) }
+    fun setUseDynamicColor(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.updateUseDynamicColor(enabled) }
+    }
+
+    fun setAccentHex(hex: String) {
+        viewModelScope.launch { settingsRepository.updateAccentHex(hex) }
     }
 
     fun setCardStyle(style: CardStyle) {
         viewModelScope.launch { settingsRepository.updateCardStyle(style) }
     }
 
-    fun setShowStatusLabel(show: Boolean) {
-        viewModelScope.launch { settingsRepository.updateShowStatusLabel(show) }
+    fun setShowSearchBar(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.updateShowSearchBar(enabled) }
     }
 
-    fun setShowCardArrow(show: Boolean) {
-        viewModelScope.launch { settingsRepository.updateShowCardArrow(show) }
+    fun toggleAnalyticsBlock(block: AnalyticsBlock, enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.toggleAnalyticsBlock(block, enabled) }
     }
 
-    fun setSingleLineTitle(singleLine: Boolean) {
-        viewModelScope.launch { settingsRepository.updateSingleLineTitle(singleLine) }
+    fun moveAnalyticsBlock(block: AnalyticsBlock, delta: Int) {
+        viewModelScope.launch { settingsRepository.moveAnalyticsBlock(block, delta) }
     }
 
-    fun setCardScale(scale: Float) {
-        viewModelScope.launch { settingsRepository.updateCardScale(scale) }
+    fun toggleSummaryMetric(metric: SummaryMetricKey, enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.toggleSummaryMetric(metric, enabled) }
     }
 
-    fun setLibraryTitleScale(scale: Float) {
-        viewModelScope.launch { settingsRepository.updateLibraryTitleScale(scale) }
-    }
-
-    fun setStatusDividerPosition(position: StatusDividerPosition) {
-        viewModelScope.launch { settingsRepository.updateStatusDividerPosition(position) }
-    }
-
-    fun setTitleDividerMode(mode: TitleDividerMode) {
-        viewModelScope.launch { settingsRepository.updateTitleDividerMode(mode) }
-    }
-
-    fun setCenterAppBarTitle(center: Boolean) {
-        viewModelScope.launch { settingsRepository.updateCenterAppBarTitle(center) }
-    }
-
-    fun setSmoothPhysics(enabled: Boolean) {
-        viewModelScope.launch { settingsRepository.updateSmoothPhysics(enabled) }
-    }
-
-    fun setNoAiMode(enabled: Boolean) {
-        viewModelScope.launch { settingsRepository.updateNoAiMode(enabled) }
-    }
-
-    fun setCustomLibraryTitle(title: String) {
-        viewModelScope.launch { settingsRepository.updateCustomLibraryTitle(title) }
-    }
-
-    fun toggleAnalyticsSection(section: AnalyticsSectionId, enabled: Boolean) {
-        viewModelScope.launch {
-            val current = settings.value.analyticsSections.toMutableList()
-            if (enabled) {
-                if (!current.contains(section)) current.add(section)
-            } else {
-                current.remove(section)
-            }
-            settingsRepository.updateAnalyticsSections(current)
-        }
-    }
-
-    fun moveAnalyticsSection(index: Int, delta: Int) {
-        viewModelScope.launch {
-            val current = settings.value.analyticsSections.toMutableList()
-            val target = index + delta
-            if (index in current.indices && target in current.indices) {
-                val moved = current.removeAt(index)
-                current.add(target, moved)
-                settingsRepository.updateAnalyticsSections(current)
-            }
-        }
-    }
-
-    fun reorderAnalyticsSection(fromIndex: Int, toIndex: Int) {
-        viewModelScope.launch {
-            val current = settings.value.analyticsSections.toMutableList()
-            if (fromIndex in current.indices && toIndex in current.indices && fromIndex != toIndex) {
-                val moved = current.removeAt(fromIndex)
-                current.add(toIndex, moved)
-                settingsRepository.updateAnalyticsSections(current)
-            }
-        }
-    }
-
-    fun setFormatCompactHideIcons(v: Boolean) {
-        viewModelScope.launch { settingsRepository.updateFormatCompactHideIcons(v) }
-    }
-
-    fun setFormatCompactBoxIcons(v: Boolean) {
-        viewModelScope.launch { settingsRepository.updateFormatCompactBoxIcons(v) }
-    }
-
-    fun setFormatCompactHideCount(v: Boolean) {
-        viewModelScope.launch { settingsRepository.updateFormatCompactHideCount(v) }
-    }
-
-    fun setFormatCompactBoxCount(v: Boolean) {
-        viewModelScope.launch { settingsRepository.updateFormatCompactBoxCount(v) }
-    }
-
-    fun setFormatCompactMergePrint(v: Boolean) {
-        viewModelScope.launch { settingsRepository.updateFormatCompactMergePrint(v) }
-    }
-
-    fun setFormatCompactPrintNames(v: Boolean) {
-        viewModelScope.launch { settingsRepository.updateFormatCompactPrintNames(v) }
-    }
-
-    fun setGoal(goal: GoalKey, target: Int) {
+    fun setGoal(goal: GoalKey, target: Int?) {
         viewModelScope.launch { settingsRepository.updateGoal(goal, target) }
     }
 
-    fun setColor(target: ColorTarget, argb: Long) {
-        viewModelScope.launch { settingsRepository.updateColor(target, argb) }
-    }
-
-    fun resetColors() {
-        viewModelScope.launch { settingsRepository.resetColors() }
-    }
-
     fun resetAllSettings() {
-        viewModelScope.launch { settingsRepository.resetAllSettings() }
+        viewModelScope.launch {
+            settingsRepository.resetAllSettings()
+            showSnackbar("Настройки сброшены")
+        }
     }
 
     suspend fun buildLibraryExportJson(): String {
         val snapshot = libraryRepository.getAllSnapshot()
-        return BackupSerializer.exportLibraryJson(snapshot)
+        val goalsSnapshot = settingsRepository.getGoalsSnapshot()
+        return BackupSerializer.exportLibraryJson(snapshot, goalsSnapshot)
     }
 
-    fun parseLibraryImport(rawJson: String): Result<List<BookItem>> = runCatching {
+    fun parseLibraryImport(rawJson: String): Result<ImportedLibraryData> = runCatching {
         BackupSerializer.parseLibraryJson(rawJson)
     }
 
-    suspend fun applyLibraryImport(books: List<BookItem>, merge: Boolean) {
-        libraryRepository.importBooks(books, merge = merge)
+    suspend fun applyLibraryImport(data: ImportedLibraryData) {
+        libraryRepository.replaceAllBooks(data.titles)
+        if (data.goals != null) {
+            settingsRepository.applyGoals(data.goals)
+        }
+        showSnackbar("Импортировано: ${data.titles.size} тайтлов")
     }
 
     suspend fun buildSettingsExportJson(): String {
-        val snapshot = settingsRepository.getSnapshot()
+        val snapshot = settingsRepository.getSettingsSnapshot()
         return BackupSerializer.exportSettingsJson(snapshot)
     }
 
-    suspend fun importSettingsFromJson(rawJson: String): Result<Unit> = runCatching {
-        val current = settingsRepository.getSnapshot()
-        val parsed = BackupSerializer.parseSettingsJson(rawJson, current)
-        settingsRepository.applySettings(parsed)
+    suspend fun parseSettingsImport(rawJson: String): Result<AppSettings> = runCatching {
+        val current = settingsRepository.getSettingsSnapshot()
+        BackupSerializer.parseSettingsJson(rawJson, current)
+    }
+
+    suspend fun applySettingsImport(imported: AppSettings) {
+        settingsRepository.applySettings(imported)
+        showSnackbar("Настройки применены")
+    }
+
+    fun mapImportErrorMessage(error: Throwable): String = when (error) {
+        is UnsupportedVersionException -> "Версия файла не поддерживается"
+        else -> "Неверный формат файла"
     }
 }
