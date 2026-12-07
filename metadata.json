@@ -1,5 +1,5 @@
 {
-  "name": "Библиотека",
+  "name": "ReadTracker",
   "description": "Локальный трекер чтения: книги-серии, веб-новеллы и одиночные тома с учётом слов, целей и аналитики.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

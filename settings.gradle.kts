@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Библиотека"
+rootProject.name = "ReadTracker"
 
 include(":app")
