@@ -91,6 +91,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.BookFormat
 import com.example.data.model.BookStatus
+import com.example.ui.theme.LocalShowBlockBorders
 import com.example.ui.theme.contrastRatio
 import com.example.ui.theme.relativeLuminance
 import com.example.ui.theme.rememberFormatSpineColor
@@ -124,7 +125,10 @@ fun TelegramGroupCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val isDark = relativeLuminance(MaterialTheme.colorScheme.surface) < 0.35
-    val border = if (isDark) {
+    val showBorders = LocalShowBlockBorders.current
+    val border = if (!showBorders) {
+        null
+    } else if (isDark) {
         BorderStroke(0.5.dp, Color.White.copy(alpha = 0.06f))
     } else {
         BorderStroke(0.5.dp, Color.Black.copy(alpha = 0.04f))
@@ -190,7 +194,10 @@ fun TelegramCircleIconButton(
     } else {
         MaterialTheme.colorScheme.surfaceContainerLowest
     }
-    val circleBorder = if (isDark) {
+    val showBorders = LocalShowBlockBorders.current
+    val circleBorder = if (!showBorders) {
+        null
+    } else if (isDark) {
         BorderStroke(0.5.dp, Color.White.copy(alpha = 0.09f))
     } else {
         BorderStroke(0.5.dp, Color.Black.copy(alpha = 0.07f))
@@ -248,11 +255,14 @@ fun TelegramActionTile(
     testTag: String? = null,
 ) {
     val isDark = relativeLuminance(MaterialTheme.colorScheme.surface) < 0.35
+    val showBorders = LocalShowBlockBorders.current
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = if (isDark) {
+        border = if (!showBorders) {
+            null
+        } else if (isDark) {
             BorderStroke(0.5.dp, Color.White.copy(alpha = 0.06f))
         } else {
             BorderStroke(0.5.dp, Color.Black.copy(alpha = 0.05f))
@@ -700,6 +710,7 @@ fun LibrarySwitchListItem(
     supporting: String? = null,
     enabled: Boolean = true,
     leadingIcon: ImageVector? = null,
+    leadingTint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     leadingBadgeColor: Color? = null,
     containerColor: Color = Color.Transparent,
 ) {
@@ -746,7 +757,7 @@ fun LibrarySwitchListItem(
                     Icon(
                         imageVector = leadingIcon,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = leadingTint,
                         modifier = Modifier.size(22.dp),
                     )
                 }
@@ -784,17 +795,24 @@ fun LibrarySegmentedRow(
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLowest,
 ) {
     val outerShape = RoundedCornerShape(50)
+    val showBorders = LocalShowBlockBorders.current
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(44.dp)
             .clip(outerShape)
             .background(containerColor)
-            .border(
-                width = 0.75.dp,
-                color = MaterialTheme.colorScheme.outlineVariant,
-                shape = outerShape,
-            )
+            .let { mod ->
+                if (showBorders) {
+                    mod.border(
+                        width = 0.75.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                        shape = outerShape,
+                    )
+                } else {
+                    mod
+                }
+            }
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {

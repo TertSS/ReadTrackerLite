@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Book
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
@@ -97,4 +98,5 @@ object AppIcons {
     val BadgeBackup: ImageVector get() = Icons.Rounded.Save
     val BadgeLayers: ImageVector get() = Icons.Rounded.Layers
     val Font: ImageVector get() = Icons.Rounded.TextFields
+    val Border: ImageVector get() = Icons.Rounded.CheckBoxOutlineBlank
 }

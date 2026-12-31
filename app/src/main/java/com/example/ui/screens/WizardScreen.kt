@@ -70,6 +70,7 @@ import com.example.ui.components.SectionDivider
 import com.example.ui.components.StatusFilterChips
 import com.example.ui.components.TelegramGroupCard
 import com.example.ui.components.TonalButton
+import com.example.ui.theme.LocalShowBlockBorders
 import com.example.ui.theme.tabular
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -995,11 +996,17 @@ private fun FormatPickerTile(
         MaterialTheme.colorScheme.onSurface
     }
 
+    val showBorders = LocalShowBlockBorders.current
+
     Surface(
         onClick = onClick,
         shape = shape,
         color = bg,
-        border = BorderStroke(width = if (selected) 1.5.dp else 0.75.dp, color = borderColor),
+        border = if (showBorders) {
+            BorderStroke(width = if (selected) 1.5.dp else 0.75.dp, color = borderColor)
+        } else {
+            null
+        },
         modifier = modifier.testTag(testTag),
     ) {
         Column(

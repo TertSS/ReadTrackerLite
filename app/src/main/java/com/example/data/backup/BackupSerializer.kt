@@ -394,6 +394,7 @@ object BackupSerializer {
         settingsObj.put("statusTabStyle", s.statusTabStyle.key)
         settingsObj.put("showSearchBar", s.showSearchBar)
         settingsObj.put("showAnalyticsBlockTitles", s.showAnalyticsBlockTitles)
+        settingsObj.put("showBlockBorders", s.showBlockBorders)
         settingsObj.put(
             "analyticsBlockOrder",
             JSONArray(com.example.data.settings.AnalyticsBlock.normalizeOrder(s.analyticsBlockOrder).map { it.key }),
@@ -496,6 +497,12 @@ object BackupSerializer {
             current.showAnalyticsBlockTitles
         }
 
+        val showBlockBorders = if (obj.has("showBlockBorders")) {
+            (obj.opt("showBlockBorders") as? Boolean) ?: current.showBlockBorders
+        } else {
+            current.showBlockBorders
+        }
+
         val blockOrder = obj.optJSONArray("analyticsBlockOrder")?.let { arr ->
             val list = (0 until arr.length()).mapNotNull { idx ->
                 com.example.data.settings.AnalyticsBlock.fromKey(arr.optString(idx))
@@ -528,6 +535,7 @@ object BackupSerializer {
             statusTabStyle = statusTabStyle,
             showSearchBar = showSearchBar,
             showAnalyticsBlockTitles = showAnalyticsBlockTitles,
+            showBlockBorders = showBlockBorders,
             analyticsBlockOrder = blockOrder,
             enabledAnalyticsBlocks = enabledBlocks,
             summaryMetrics = summaryMetrics,

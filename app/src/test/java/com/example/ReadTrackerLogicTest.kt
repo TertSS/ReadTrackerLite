@@ -279,6 +279,7 @@ class ReadTrackerLogicTest {
             accentHex = "#1A73E8",
             cardStyle = CardStyle.COMPACT,
             showSearchBar = false,
+            showBlockBorders = false,
             analyticsBlockOrder = listOf(
                 com.example.data.settings.AnalyticsBlock.GOALS,
                 com.example.data.settings.AnalyticsBlock.SUMMARY,

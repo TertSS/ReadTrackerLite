@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -23,6 +24,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.example.data.settings.AppSettings
 import com.example.data.settings.ThemeMode
+
+val LocalShowBlockBorders = staticCompositionLocalOf { true }
 
 val EaseOutStandard = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)
 
@@ -102,7 +105,10 @@ fun LibraryAppTheme(
         if (fontFamily === GolosTextFontFamily) LibraryTypography else buildLibraryTypography(fontFamily)
     }
 
-    CompositionLocalProvider(LocalCustomColors provides settings.customColors) {
+    CompositionLocalProvider(
+        LocalCustomColors provides settings.customColors,
+        LocalShowBlockBorders provides settings.showBlockBorders,
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = typography,

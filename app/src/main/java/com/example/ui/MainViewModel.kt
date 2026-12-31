@@ -421,6 +421,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsRepository.updateShowAnalyticsBlockTitles(enabled) }
     }
 
+    fun setShowBlockBorders(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.updateShowBlockBorders(enabled) }
+    }
+
     fun toggleAnalyticsBlock(block: AnalyticsBlock, enabled: Boolean) {
         viewModelScope.launch { settingsRepository.toggleAnalyticsBlock(block, enabled) }
     }

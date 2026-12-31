@@ -78,6 +78,7 @@ import com.example.ui.screens.TitleDetailScreen
 import com.example.ui.screens.WizardScreen
 import com.example.ui.theme.EaseOutStandard
 import com.example.ui.theme.LibraryAppTheme
+import com.example.ui.theme.LocalShowBlockBorders
 import com.example.ui.theme.TelegramPalette
 import com.example.ui.theme.relativeLuminance
 
@@ -406,7 +407,10 @@ private fun TelegramFloatingBottomBar(
     } else {
         scheme.surfaceContainerLowest.copy(alpha = 0.96f)
     }
-    val border = if (isDark) {
+    val showBorders = LocalShowBlockBorders.current
+    val border = if (!showBorders) {
+        null
+    } else if (isDark) {
         BorderStroke(0.75.dp, Color.White.copy(alpha = 0.11f))
     } else {
         BorderStroke(0.75.dp, Color.Black.copy(alpha = 0.06f))

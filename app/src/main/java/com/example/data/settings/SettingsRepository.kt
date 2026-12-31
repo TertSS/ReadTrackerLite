@@ -334,6 +334,7 @@ data class AppSettings(
     val statusTabStyle: StatusTabStyle = StatusTabStyle.CHIPS,
     val showSearchBar: Boolean = true,
     val showAnalyticsBlockTitles: Boolean = true,
+    val showBlockBorders: Boolean = true,
     val analyticsBlockOrder: List<AnalyticsBlock> = AnalyticsBlock.DEFAULT_ORDER,
     val enabledAnalyticsBlocks: Set<AnalyticsBlock> = AnalyticsBlock.DEFAULT_ENABLED,
     val summaryMetrics: List<SummaryMetricKey> = SummaryMetricKey.DEFAULT_ENABLED,
@@ -380,6 +381,7 @@ class SettingsRepository(private val context: Context) {
         val STATUS_TAB_STYLE = stringPreferencesKey("v4_status_tab_style")
         val SHOW_SEARCH_BAR = booleanPreferencesKey("v4_show_search_bar")
         val SHOW_ANALYTICS_TITLES = booleanPreferencesKey("v4_show_analytics_titles")
+        val SHOW_BLOCK_BORDERS = booleanPreferencesKey("v4_show_block_borders")
         val ANALYTICS_ORDER = stringPreferencesKey("v4_analytics_order")
         val ANALYTICS_ENABLED = stringPreferencesKey("v4_analytics_enabled")
         val SUMMARY_METRICS = stringPreferencesKey("v4_summary_metrics")
@@ -456,6 +458,7 @@ class SettingsRepository(private val context: Context) {
         val statusTabStyle = StatusTabStyle.fromKey(prefs[Keys.STATUS_TAB_STYLE])
         val showSearchBar = prefs[Keys.SHOW_SEARCH_BAR] ?: true
         val showAnalyticsBlockTitles = prefs[Keys.SHOW_ANALYTICS_TITLES] ?: true
+        val showBlockBorders = prefs[Keys.SHOW_BLOCK_BORDERS] ?: true
         val order = AnalyticsBlock.parseOrder(prefs[Keys.ANALYTICS_ORDER])
         val enabled = AnalyticsBlock.parseEnabled(prefs[Keys.ANALYTICS_ENABLED])
         val summaryMetrics = SummaryMetricKey.parseList(prefs[Keys.SUMMARY_METRICS])
@@ -471,6 +474,7 @@ class SettingsRepository(private val context: Context) {
             statusTabStyle = statusTabStyle,
             showSearchBar = showSearchBar,
             showAnalyticsBlockTitles = showAnalyticsBlockTitles,
+            showBlockBorders = showBlockBorders,
             analyticsBlockOrder = order,
             enabledAnalyticsBlocks = enabled,
             summaryMetrics = summaryMetrics,
@@ -619,6 +623,13 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
+    suspend fun updateShowBlockBorders(enabled: Boolean) {
+        context.settingsDataStore.edit {
+            it[Keys.SCHEMA_VERSION] = CURRENT_SCHEMA_VERSION
+            it[Keys.SHOW_BLOCK_BORDERS] = enabled
+        }
+    }
+
     suspend fun toggleAnalyticsBlock(block: AnalyticsBlock, enabled: Boolean) {
         context.settingsDataStore.edit { prefs ->
             prefs[Keys.SCHEMA_VERSION] = CURRENT_SCHEMA_VERSION
@@ -692,6 +703,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.STATUS_TAB_STYLE] = settings.statusTabStyle.key
             prefs[Keys.SHOW_SEARCH_BAR] = settings.showSearchBar
             prefs[Keys.SHOW_ANALYTICS_TITLES] = settings.showAnalyticsBlockTitles
+            prefs[Keys.SHOW_BLOCK_BORDERS] = settings.showBlockBorders
             prefs[Keys.ANALYTICS_ORDER] = AnalyticsBlock.serializeOrder(settings.analyticsBlockOrder)
             prefs[Keys.ANALYTICS_ENABLED] = AnalyticsBlock.serializeEnabled(settings.enabledAnalyticsBlocks)
             prefs[Keys.SUMMARY_METRICS] = SummaryMetricKey.serializeList(settings.summaryMetrics)

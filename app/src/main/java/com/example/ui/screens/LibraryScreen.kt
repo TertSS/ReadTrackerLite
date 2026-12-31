@@ -84,6 +84,7 @@ import com.example.ui.components.SecondaryButton
 import com.example.ui.components.SectionDivider
 import com.example.ui.components.TelegramCircleBadge
 import com.example.ui.components.TelegramCircleIconButton
+import com.example.ui.theme.LocalShowBlockBorders
 import com.example.ui.theme.relativeLuminance
 import com.example.ui.theme.tabular
 
@@ -389,13 +390,14 @@ private fun TelegramSearchBar(
 ) {
     val scheme = MaterialTheme.colorScheme
     val isDark = relativeLuminance(scheme.surface) < 0.35
+    val showBorders = LocalShowBlockBorders.current
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .height(40.dp),
         shape = RoundedCornerShape(50),
         color = scheme.surfaceContainerLowest,
-        border = if (isDark) {
+        border = if (showBorders && isDark) {
             BorderStroke(0.5.dp, Color.White.copy(alpha = 0.06f))
         } else {
             null

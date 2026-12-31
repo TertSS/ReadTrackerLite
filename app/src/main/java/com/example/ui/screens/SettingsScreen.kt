@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -417,171 +418,187 @@ fun SettingsScreen(
     // Bottom sheet: Appearance & Theme
     if (activeSheet == SettingsSheet.APPEARANCE) {
         LibraryBottomSheet(onDismissRequest = { activeSheet = null }) {
-            Text(
-                text = "Внешний вид и тема",
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
-            )
-            val themes = ThemeMode.entries
-            Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                LibrarySegmentedRow(
-                    options = themes.map { it.label },
-                    selectedIndex = themes.indexOf(settings.theme).coerceAtLeast(0),
-                    onSelect = { idx -> viewModel.setTheme(themes[idx]) },
-                    modifier = Modifier.testTag("theme_segmented"),
-                )
-            }
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = "Цвет акцента",
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-            )
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    .verticalScroll(rememberScrollState()),
             ) {
-                AccentPresets.all.forEach { preset ->
-                    val presetColor = parseHexColorOrNull(preset.hex) ?: MaterialTheme.colorScheme.primary
-                    val isSelected = !settings.useDynamicColor &&
-                        settings.accentHex.equals(preset.hex, ignoreCase = true)
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier
-                            .testTag("accent_inline_${preset.name}")
-                            .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable(role = Role.RadioButton) {
-                                viewModel.setAccentHex(preset.hex)
-                            }
-                            .padding(horizontal = 4.dp, vertical = 4.dp),
-                    ) {
-                        Box(
+                Text(
+                    text = "Внешний вид и тема",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                )
+                val themes = ThemeMode.entries
+                Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    LibrarySegmentedRow(
+                        options = themes.map { it.label },
+                        selectedIndex = themes.indexOf(settings.theme).coerceAtLeast(0),
+                        onSelect = { idx -> viewModel.setTheme(themes[idx]) },
+                        modifier = Modifier.testTag("theme_segmented"),
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "Цвет акцента",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    AccentPresets.all.forEach { preset ->
+                        val presetColor = parseHexColorOrNull(preset.hex) ?: MaterialTheme.colorScheme.primary
+                        val isSelected = !settings.useDynamicColor &&
+                            settings.accentHex.equals(preset.hex, ignoreCase = true)
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
                             modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(presetColor)
-                                .border(
-                                    width = if (isSelected) 2.5.dp else 1.dp,
-                                    color = if (isSelected) {
-                                        MaterialTheme.colorScheme.onSurface
-                                    } else {
-                                        Color.Transparent
-                                    },
-                                    shape = CircleShape,
-                                ),
-                            contentAlignment = Alignment.Center,
+                                .testTag("accent_inline_${preset.name}")
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable(role = Role.RadioButton) {
+                                    viewModel.setAccentHex(preset.hex)
+                                }
+                                .padding(horizontal = 4.dp, vertical = 4.dp),
                         ) {
-                            if (isSelected) {
-                                Icon(
-                                    imageVector = AppIcons.Check,
-                                    contentDescription = null,
-                                    tint = if (relativeLuminance(presetColor) > 0.4) Color(0xFF0A1620) else Color.White,
-                                    modifier = Modifier.size(18.dp),
-                                )
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(presetColor)
+                                    .border(
+                                        width = if (isSelected) 2.5.dp else 1.dp,
+                                        color = if (isSelected) {
+                                            MaterialTheme.colorScheme.onSurface
+                                        } else {
+                                            Color.Transparent
+                                        },
+                                        shape = CircleShape,
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (isSelected) {
+                                    Icon(
+                                        imageVector = AppIcons.Check,
+                                        contentDescription = null,
+                                        tint = if (relativeLuminance(presetColor) > 0.4) Color(0xFF0A1620) else Color.White,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
                             }
+                            Text(
+                                text = preset.name,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                ),
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                maxLines = 1,
+                            )
                         }
-                        Text(
-                            text = preset.name,
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                            ),
-                            color = if (isSelected) {
-                                MaterialTheme.colorScheme.onSurface
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            maxLines = 1,
-                        )
                     }
                 }
-            }
-            SectionDivider(insetStart = 20.dp, insetEnd = 20.dp)
-            LibraryListActionItem(
-                headline = "Настроить все цвета",
-                supporting = if (customOverridesCount > 0) {
-                    "Изменено цветов: $customOverridesCount"
-                } else {
-                    "Фон, карточки, тексты, статусы и обложки"
-                },
-                leadingIcon = AppIcons.Palette,
-                leadingTint = MaterialTheme.colorScheme.primary,
-                onClick = { showAllColorsSheet = true },
-                modifier = Modifier.testTag("all_colors_setting_row"),
-                trailing = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(14.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.background)
-                                .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size(14.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-                                .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size(14.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary),
-                        )
+                SectionDivider(insetStart = 20.dp, insetEnd = 20.dp)
+                LibraryListActionItem(
+                    headline = "Настроить все цвета",
+                    supporting = if (customOverridesCount > 0) {
+                        "Изменено цветов: $customOverridesCount"
+                    } else {
+                        "Фон, карточки, тексты, статусы и обложки"
+                    },
+                    leadingIcon = AppIcons.Palette,
+                    leadingTint = MaterialTheme.colorScheme.primary,
+                    onClick = { showAllColorsSheet = true },
+                    modifier = Modifier.testTag("all_colors_setting_row"),
+                    trailing = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(14.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.background)
+                                    .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(14.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                                    .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(14.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary),
+                            )
+                            Icon(
+                                imageVector = AppIcons.ChevronRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    },
+                )
+                SectionDivider(insetStart = 56.dp, insetEnd = 20.dp)
+                LibraryListActionItem(
+                    headline = "Шрифт",
+                    supporting = if (settings.fontOption == AppFontOption.CUSTOM) {
+                        settings.customFontName ?: "Свой файл"
+                    } else {
+                        settings.fontOption.label
+                    },
+                    leadingIcon = AppIcons.Font,
+                    leadingTint = MaterialTheme.colorScheme.primary,
+                    onClick = { showFontSheet = true },
+                    modifier = Modifier.testTag("font_setting_row"),
+                    trailing = {
                         Icon(
                             imageVector = AppIcons.ChevronRight,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp),
                         )
-                    }
-                },
-            )
-            SectionDivider(insetStart = 56.dp, insetEnd = 20.dp)
-            LibraryListActionItem(
-                headline = "Шрифт",
-                supporting = if (settings.fontOption == AppFontOption.CUSTOM) {
-                    settings.customFontName ?: "Свой файл"
-                } else {
-                    settings.fontOption.label
-                },
-                leadingIcon = AppIcons.Font,
-                leadingTint = MaterialTheme.colorScheme.primary,
-                onClick = { showFontSheet = true },
-                modifier = Modifier.testTag("font_setting_row"),
-                trailing = {
-                    Icon(
-                        imageVector = AppIcons.ChevronRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
-                    )
-                },
-            )
-            SectionDivider(insetStart = 56.dp, insetEnd = 20.dp)
-            LibrarySwitchListItem(
-                headline = "Material You (обои)",
-                supporting = if (dynamicAvailable) {
-                    "Брать палитру из обоев Android"
-                } else {
-                    "Доступно с Android 12"
-                },
-                checked = settings.useDynamicColor && dynamicAvailable,
-                enabled = dynamicAvailable,
-                onCheckedChange = { enabled -> viewModel.setUseDynamicColor(enabled) },
-                modifier = Modifier.testTag("dynamic_color_switch"),
-            )
+                    },
+                )
+                SectionDivider(insetStart = 56.dp, insetEnd = 20.dp)
+                LibrarySwitchListItem(
+                    headline = "Рамки блоков",
+                    supporting = "Тонкие контуры у карточек и панелей",
+                    leadingIcon = AppIcons.Border,
+                    leadingTint = MaterialTheme.colorScheme.primary,
+                    checked = settings.showBlockBorders,
+                    onCheckedChange = { enabled -> viewModel.setShowBlockBorders(enabled) },
+                    modifier = Modifier.testTag("block_borders_switch"),
+                )
+                SectionDivider(insetStart = 56.dp, insetEnd = 20.dp)
+                LibrarySwitchListItem(
+                    headline = "Material You (обои)",
+                    supporting = if (dynamicAvailable) {
+                        "Брать палитру из обоев Android"
+                    } else {
+                        "Доступно с Android 12"
+                    },
+                    checked = settings.useDynamicColor && dynamicAvailable,
+                    enabled = dynamicAvailable,
+                    onCheckedChange = { enabled -> viewModel.setUseDynamicColor(enabled) },
+                    modifier = Modifier.testTag("dynamic_color_switch"),
+                )
+            }
         }
     }
 
