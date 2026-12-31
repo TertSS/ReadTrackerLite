@@ -55,6 +55,7 @@ import com.example.data.settings.AccentPresets
 import com.example.data.settings.AppSettings
 import com.example.data.settings.ColorRole
 import com.example.data.settings.ColorRoleGroup
+import com.example.data.settings.ColorThemePreset
 import com.example.ui.components.AppIcons
 import com.example.ui.components.BookCoverPlate
 import com.example.ui.components.LibraryBottomSheet
@@ -84,6 +85,9 @@ fun AllColorsSheet(
     onDismiss: () -> Unit,
     onPickRole: (ColorRole) -> Unit,
     onResetAllColors: () -> Unit,
+    onApplyPreset: (ColorThemePreset) -> Unit,
+    onRequestSaveCurrentTheme: () -> Unit,
+    onRequestDeleteSavedTheme: (ColorThemePreset) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     val custom = LocalCustomColors.current
@@ -177,11 +181,18 @@ fun AllColorsSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 420.dp)
+                .heightIn(max = 460.dp)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            ColorThemePresetsSection(
+                settings = settings,
+                onApplyPreset = onApplyPreset,
+                onRequestSaveCurrentTheme = onRequestSaveCurrentTheme,
+                onRequestDeleteSavedTheme = onRequestDeleteSavedTheme,
+            )
+
             ColorRoleGroup.entries.forEach { group ->
                 val roles = ColorRole.entries.filter { it.group == group }
                 Text(

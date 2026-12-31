@@ -15,15 +15,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -55,7 +52,6 @@ import com.example.ui.AnalyticsMetrics
 import com.example.ui.components.AppIcons
 import com.example.ui.components.EditorialSectionHeader
 import com.example.ui.components.LibraryProgressBar
-import com.example.ui.components.SectionDivider
 import com.example.ui.components.TelegramCircleBadge
 import com.example.ui.components.TelegramGroupCard
 import com.example.ui.theme.TelegramPalette
@@ -253,83 +249,124 @@ private fun EmptyAnalyticsMessage(
     }
 }
 
+private data class SummaryStatItem(
+    val label: String,
+    val value: String,
+)
+
 @Composable
 private fun TelegramSummaryCard(
     metrics: AnalyticsMetrics,
     enabledMetrics: List<SummaryMetricKey>,
 ) {
+    val scheme = MaterialTheme.colorScheme
     val active = SummaryMetricKey.entries.filter { it in enabledMetrics }
         .ifEmpty { SummaryMetricKey.DEFAULT_ENABLED }
     val showWordsHero = SummaryMetricKey.WORDS in active
-    val secondaryMetrics = active.filter { it != SummaryMetricKey.WORDS }
-
-    fun metricPair(key: SummaryMetricKey): Pair<String, String> = when (key) {
-        SummaryMetricKey.WORDS -> "Прочитано слов" to formatWordCount(metrics.totalWords)
-        SummaryMetricKey.SERIES_DONE -> "Серий завершено" to "${metrics.seriesDone}"
-        SummaryMetricKey.VOLUMES_READ -> "Прочитано томов" to formatMetricNumber(metrics.volumesRead)
-        SummaryMetricKey.WEB_DONE -> "Веб завершено" to "${metrics.webDone}"
-        SummaryMetricKey.TOTAL_TITLES -> "Всего тайтлов" to "${metrics.totalTitles}"
+    val secondaryMetrics = active.filter { it != SummaryMetricKey.WORDS }.map { key ->
+        when (key) {
+            SummaryMetricKey.WORDS -> SummaryStatItem(
+                label = "Прочитано слов",
+                value = formatWordCount(metrics.totalWords),
+            )
+            SummaryMetricKey.SERIES_DONE -> SummaryStatItem(
+                label = "Серий завершено",
+                value = "${metrics.seriesDone}",
+            )
+            SummaryMetricKey.VOLUMES_READ -> SummaryStatItem(
+                label = "Прочитано томов",
+                value = formatMetricNumber(metrics.volumesRead),
+            )
+            SummaryMetricKey.WEB_DONE -> SummaryStatItem(
+                label = "Веб завершено",
+                value = "${metrics.webDone}",
+            )
+            SummaryMetricKey.TOTAL_TITLES -> SummaryStatItem(
+                label = "Всего тайтлов",
+                value = "${metrics.totalTitles}",
+            )
+        }
     }
 
-    TelegramGroupCard(
+    Column(
         modifier = Modifier
-            .padding(top = 4.dp)
+            .fillMaxWidth()
             .testTag("analytics_summary_block"),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (showWordsHero) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                    .padding(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 12.dp,
+                        bottom = if (secondaryMetrics.isNotEmpty()) 14.dp else 10.dp,
+                    ),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
-                    text = "Прочитано слов",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
+                    text = formatWordCount(metrics.totalWords),
+                    style = MaterialTheme.typography.displayLarge.tabular().copy(
+                        fontSize = 40.sp,
+                        lineHeight = 46.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-1).sp,
+                    ),
+                    color = scheme.onSurface,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = formatWordCount(metrics.totalWords),
-                    style = MaterialTheme.typography.displayLarge.tabular(),
-                    color = MaterialTheme.colorScheme.onSurface,
+                    text = "Прочитано слов",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
 
         if (secondaryMetrics.isNotEmpty()) {
-            if (showWordsHero) {
-                SectionDivider(insetStart = 20.dp, insetEnd = 20.dp)
-            }
-            secondaryMetrics.forEachIndexed { idx, key ->
-                val (label, value) = metricPair(key)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 13.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            TelegramGroupCard(
+                modifier = if (showWordsHero) Modifier else Modifier.padding(top = 4.dp),
+            ) {
+                secondaryMetrics.forEachIndexed { idx, item ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp, vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(
-                            text = value,
-                            style = MaterialTheme.typography.labelLarge.tabular().copy(
+                            text = item.label,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = scheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = item.value,
+                            style = MaterialTheme.typography.titleMedium.tabular().copy(
                                 fontWeight = FontWeight.SemiBold,
                             ),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                            color = scheme.onSurface,
+                            maxLines = 1,
                         )
                     }
-                }
-                if (idx < secondaryMetrics.lastIndex) {
-                    SectionDivider(insetStart = 20.dp, insetEnd = 20.dp)
+                    if (idx < secondaryMetrics.lastIndex) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 18.dp),
+                            thickness = 0.5.dp,
+                            color = scheme.outlineVariant,
+                        )
+                    }
                 }
             }
         }
@@ -392,7 +429,9 @@ private fun FormatsStackedCard(metrics: AnalyticsMetrics) {
                     ),
                     color = scheme.onSurface,
                     textAlign = TextAlign.End,
-                    modifier = Modifier.width(38.dp),
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.widthIn(min = 38.dp),
                 )
             }
             if (idx < rows.lastIndex) {
@@ -460,7 +499,9 @@ private fun StatusDistributionCard(metrics: AnalyticsMetrics) {
                     style = MaterialTheme.typography.labelMedium.tabular(),
                     color = scheme.onSurfaceVariant,
                     textAlign = TextAlign.End,
-                    modifier = Modifier.width(38.dp),
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.widthIn(min = 38.dp),
                 )
             }
             if (idx < BookStatus.entries.lastIndex) {
@@ -667,15 +708,13 @@ private fun GoalsCard(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 text = goalKey.label,
                                 style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
                                 color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                             Text(
                                 text = "${formatMetricNumber(current)} / ${formatWordCount(target)} · $pct%",
@@ -684,6 +723,8 @@ private fun GoalsCard(
                                     fontSize = 11.5.sp,
                                 ),
                                 color = barColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                         LibraryProgressBar(

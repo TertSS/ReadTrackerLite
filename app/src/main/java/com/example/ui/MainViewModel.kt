@@ -19,6 +19,7 @@ import com.example.data.settings.AppFontOption
 import com.example.data.settings.AppSettings
 import com.example.data.settings.CardStyle
 import com.example.data.settings.ColorRole
+import com.example.data.settings.ColorThemePreset
 import com.example.data.settings.GoalKey
 import com.example.data.settings.GoalsState
 import com.example.data.settings.SettingsRepository
@@ -384,6 +385,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             settingsRepository.resetCustomColors()
             showSnackbar("Цвета сброшены")
+        }
+    }
+
+    fun applyColorThemePreset(preset: ColorThemePreset) {
+        viewModelScope.launch {
+            settingsRepository.applyColorThemePreset(preset)
+            showSnackbar("Тема «${preset.name}» применена")
+        }
+    }
+
+    fun saveCurrentColorTheme(name: String) {
+        val current = settings.value
+        viewModelScope.launch {
+            val saved = settingsRepository.saveCustomColorTheme(
+                name = name,
+                themeMode = current.theme,
+                accentHex = current.accentHex,
+                customColors = current.customColors,
+            )
+            showSnackbar("Тема «${saved.name}» сохранена")
+        }
+    }
+
+    fun deleteSavedColorTheme(preset: ColorThemePreset) {
+        viewModelScope.launch {
+            settingsRepository.deleteSavedColorTheme(preset.id)
+            showSnackbar("Тема «${preset.name}» удалена")
         }
     }
 

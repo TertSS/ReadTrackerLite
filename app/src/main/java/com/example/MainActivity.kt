@@ -344,7 +344,7 @@ fun BibliotekaApp(
                                             onCancel = safePopBackStack,
                                             onSave = { updated, isEdit ->
                                                 viewModel.saveBook(updated, isEdit = isEdit)
-                                                navController.popBackStack(Routes.LIBRARY, inclusive = false)
+                                                safePopBackStack()
                                             },
                                         )
                                     }

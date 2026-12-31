@@ -67,6 +67,8 @@ import com.example.data.settings.AppFontOption
 import com.example.data.settings.AppSettings
 import com.example.data.settings.CardStyle
 import com.example.data.settings.ColorRole
+import com.example.data.settings.ColorThemePreset
+import com.example.data.settings.DarkThemePresets
 import com.example.data.settings.GoalKey
 import com.example.data.settings.GoalsState
 import com.example.data.settings.StatusTabStyle
@@ -135,6 +137,8 @@ fun SettingsScreen(
 
     var activeSheet by remember { mutableStateOf<SettingsSheet?>(null) }
     var showAllColorsSheet by remember { mutableStateOf(false) }
+    var showSaveThemeSheet by remember { mutableStateOf(false) }
+    var deletingSavedTheme by remember { mutableStateOf<ColorThemePreset?>(null) }
     var showFontSheet by remember { mutableStateOf(false) }
     var editingColorRole by remember { mutableStateOf<ColorRole?>(null) }
     var editingGoal by remember { mutableStateOf<GoalKey?>(null) }
@@ -224,10 +228,15 @@ fun SettingsScreen(
             it.hex.equals(settings.accentHex, ignoreCase = true)
         }?.name ?: settings.accentHex
     }
-    val appearanceSubtitle = if (customOverridesCount > 0) {
-        "${settings.theme.label} · Своя палитра ($customOverridesCount)"
-    } else {
-        "${settings.theme.label} · $accentName"
+    val activeColorPresetName = remember(settings) {
+        (settings.savedColorThemes + DarkThemePresets.all)
+            .firstOrNull { it.matches(settings) }
+            ?.name
+    }
+    val appearanceSubtitle = when {
+        activeColorPresetName != null -> "${settings.theme.label} · $activeColorPresetName"
+        customOverridesCount > 0 -> "${settings.theme.label} · Своя палитра ($customOverridesCount)"
+        else -> "${settings.theme.label} · $accentName"
     }
     val activeGoalsCount = GoalKey.entries.count { (goals.valueFor(it) ?: 0) > 0 }
     val enabledBlocksCount = settings.enabledAnalyticsBlocks.size
@@ -934,6 +943,35 @@ fun SettingsScreen(
             onDismiss = { showAllColorsSheet = false },
             onPickRole = { role -> editingColorRole = role },
             onResetAllColors = { viewModel.resetCustomColors() },
+            onApplyPreset = { preset -> viewModel.applyColorThemePreset(preset) },
+            onRequestSaveCurrentTheme = { showSaveThemeSheet = true },
+            onRequestDeleteSavedTheme = { preset -> deletingSavedTheme = preset },
+        )
+    }
+
+    if (showSaveThemeSheet) {
+        SaveColorThemeSheet(
+            settings = settings,
+            onDismiss = { showSaveThemeSheet = false },
+            onSave = { name ->
+                viewModel.saveCurrentColorTheme(name)
+                showSaveThemeSheet = false
+            },
+        )
+    }
+
+    val pendingDeleteTheme = deletingSavedTheme
+    if (pendingDeleteTheme != null) {
+        LibraryDialog(
+            title = "Удалить тему «${pendingDeleteTheme.name}»?",
+            body = "Сохранённая тема будет удалена из списка. Текущие цвета приложения не изменятся.",
+            confirmText = "Удалить",
+            isDestructive = true,
+            onConfirm = {
+                viewModel.deleteSavedColorTheme(pendingDeleteTheme)
+                deletingSavedTheme = null
+            },
+            onDismissRequest = { deletingSavedTheme = null },
         )
     }
 

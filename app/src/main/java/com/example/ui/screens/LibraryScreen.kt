@@ -163,8 +163,8 @@ fun LibraryScreen(
                         .padding(
                             start = 18.dp,
                             end = 18.dp,
-                            top = 8.dp,
-                            bottom = if (settings.showSearchBar) 4.dp else 0.dp,
+                            top = 12.dp,
+                            bottom = if (settings.showSearchBar) 10.dp else 8.dp,
                         ),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Start,
@@ -186,7 +186,12 @@ fun LibraryScreen(
                             focusManager.clearFocus()
                         },
                         onSearchSubmit = { focusManager.clearFocus() },
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 2.dp),
+                        modifier = Modifier.padding(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = 0.dp,
+                            bottom = if (settings.statusTabStyle == StatusTabStyle.CHIPS) 9.dp else 6.dp,
+                        ),
                     )
                 }
 
@@ -196,7 +201,7 @@ fun LibraryScreen(
                     countsByTab = countsByTab,
                     style = settings.statusTabStyle,
                     onSelectTab = onSelectTab,
-                    modifier = Modifier.padding(top = 0.dp, bottom = 0.dp),
+                    modifier = Modifier.padding(top = 0.dp, bottom = 4.dp),
                 )
 
                 // Active format filter chip strip

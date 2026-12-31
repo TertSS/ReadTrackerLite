@@ -13,7 +13,9 @@ import com.example.data.model.LibraryTab
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import org.json.JSONArray
 import org.json.JSONObject
+import java.util.UUID
 
 private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "readtracker_lite_settings")
 
@@ -322,11 +324,173 @@ data class CustomColors(
 }
 
 @Immutable
+data class ColorThemePreset(
+    val id: String,
+    val name: String,
+    val themeMode: ThemeMode = ThemeMode.DARK,
+    val accentHex: String = AccentPresets.DEFAULT_HEX,
+    val customColors: CustomColors = CustomColors(),
+    val isBuiltIn: Boolean = false,
+) {
+    fun matches(settings: AppSettings): Boolean {
+        if (settings.useDynamicColor) return false
+        if (settings.theme != themeMode) return false
+        if (!settings.accentHex.equals(accentHex, ignoreCase = true)) return false
+        if (id == DarkThemePresets.NIGHT_BLUE_ID && settings.customColors == CustomColors()) {
+            return true
+        }
+        return settings.customColors == customColors
+    }
+
+    fun toJsonObject(): JSONObject = JSONObject().apply {
+        put("id", id)
+        put("name", name)
+        put("theme", themeMode.key)
+        put("accentHex", AccentPresets.normalizeHexOrNull(accentHex) ?: AccentPresets.DEFAULT_HEX)
+        put("customColors", customColors.toJsonObject())
+    }
+
+    companion object {
+        const val MAX_NAME_LENGTH = 24
+
+        fun fromJsonObject(obj: JSONObject?): ColorThemePreset? {
+            if (obj == null) return null
+            val id = obj.optString("id").trim().takeIf { it.isNotEmpty() } ?: return null
+            val name = obj.optString("name").trim().take(MAX_NAME_LENGTH).takeIf { it.isNotEmpty() } ?: return null
+            val themeMode = ThemeMode.fromKey(obj.optString("theme", ThemeMode.DARK.key))
+            val accentHex = AccentPresets.normalizeHexOrNull(obj.optString("accentHex"))
+                ?: AccentPresets.DEFAULT_HEX
+            val customColors = CustomColors.fromJsonObject(obj.optJSONObject("customColors"))
+            return ColorThemePreset(
+                id = id,
+                name = name,
+                themeMode = themeMode,
+                accentHex = accentHex,
+                customColors = customColors,
+                isBuiltIn = false,
+            )
+        }
+
+        fun parseList(raw: String?): List<ColorThemePreset> {
+            if (raw.isNullOrBlank()) return emptyList()
+            return try {
+                val arr = JSONArray(raw)
+                buildList {
+                    for (i in 0 until arr.length()) {
+                        fromJsonObject(arr.optJSONObject(i))?.let(::add)
+                    }
+                }
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
+
+        fun serializeList(list: List<ColorThemePreset>): String = JSONArray().apply {
+            list.forEach { put(it.toJsonObject()) }
+        }.toString()
+    }
+}
+
+object DarkThemePresets {
+    const val NIGHT_BLUE_ID = "dark_night_blue"
+    const val GRAPHITE_ID = "dark_graphite"
+    const val MIDNIGHT_OLED_ID = "dark_midnight_oled"
+    const val ESPRESSO_ID = "dark_espresso"
+
+    val all: List<ColorThemePreset> = listOf(
+        ColorThemePreset(
+            id = NIGHT_BLUE_ID,
+            name = "Ночной синий",
+            themeMode = ThemeMode.DARK,
+            accentHex = "#2AABEE",
+            customColors = CustomColors(
+                onAccentHex = "#081722",
+                backgroundHex = "#131A21",
+                cardHex = "#1D2733",
+                pillHex = "#2A3B4C",
+                textHex = "#F2F6FA",
+                mutedTextHex = "#8FA1B2",
+                dividerHex = "#344556",
+                errorHex = "#FF6B63",
+            ),
+            isBuiltIn = true,
+        ),
+        ColorThemePreset(
+            id = GRAPHITE_ID,
+            name = "Графит",
+            themeMode = ThemeMode.DARK,
+            accentHex = "#7C9BFF",
+            customColors = CustomColors(
+                onAccentHex = "#0B1228",
+                backgroundHex = "#16171A",
+                cardHex = "#212327",
+                pillHex = "#2E3137",
+                textHex = "#F3F4F6",
+                mutedTextHex = "#9BA1AB",
+                dividerHex = "#33373E",
+                errorHex = "#FF6B6B",
+                statusDoneHex = "#4AD295",
+                statusPausedHex = "#F0B24C",
+                statusPlannedHex = "#9BA5B4",
+                statusDroppedHex = "#FF6B6B",
+            ),
+            isBuiltIn = true,
+        ),
+        ColorThemePreset(
+            id = MIDNIGHT_OLED_ID,
+            name = "Полночь OLED",
+            themeMode = ThemeMode.AMOLED,
+            accentHex = "#2DD4BF",
+            customColors = CustomColors(
+                onAccentHex = "#041B18",
+                backgroundHex = "#000000",
+                cardHex = "#121417",
+                pillHex = "#1E2228",
+                textHex = "#F5F7FA",
+                mutedTextHex = "#8A94A3",
+                dividerHex = "#242931",
+                errorHex = "#FF6369",
+                statusDoneHex = "#34D399",
+                statusPausedHex = "#FBBF24",
+                statusPlannedHex = "#94A3B8",
+                statusDroppedHex = "#FF6369",
+            ),
+            isBuiltIn = true,
+        ),
+        ColorThemePreset(
+            id = ESPRESSO_ID,
+            name = "Эспрессо",
+            themeMode = ThemeMode.DARK,
+            accentHex = "#F0A854",
+            customColors = CustomColors(
+                onAccentHex = "#211304",
+                backgroundHex = "#1B1613",
+                cardHex = "#261F1B",
+                pillHex = "#362B25",
+                textHex = "#F7EFE7",
+                mutedTextHex = "#A89587",
+                dividerHex = "#3F332C",
+                errorHex = "#F07167",
+                statusDoneHex = "#81C784",
+                statusPausedHex = "#F4B942",
+                statusPlannedHex = "#B09E90",
+                statusDroppedHex = "#F07167",
+                formatSeriesHex = "#E6A55C",
+                formatWebHex = "#C49BFF",
+                formatSingleHex = "#5EC2B7",
+            ),
+            isBuiltIn = true,
+        ),
+    )
+}
+
+@Immutable
 data class AppSettings(
     val theme: ThemeMode = ThemeMode.DARK,
     val useDynamicColor: Boolean = false,
     val accentHex: String = AccentPresets.DEFAULT_HEX,
     val customColors: CustomColors = CustomColors(),
+    val savedColorThemes: List<ColorThemePreset> = emptyList(),
     val fontOption: AppFontOption = AppFontOption.DEFAULT,
     val customFontName: String? = null,
     val customFontPath: String? = null,
@@ -374,6 +538,7 @@ class SettingsRepository(private val context: Context) {
         val USE_DYNAMIC_COLOR = booleanPreferencesKey("v4_dynamic_color")
         val ACCENT_HEX = stringPreferencesKey("v4_accent_hex")
         val CUSTOM_COLORS = stringPreferencesKey("v4_custom_colors_json")
+        val SAVED_COLOR_THEMES = stringPreferencesKey("v4_saved_color_themes_json")
         val FONT_OPTION = stringPreferencesKey("v4_font_option")
         val CUSTOM_FONT_NAME = stringPreferencesKey("v4_custom_font_name")
         val CUSTOM_FONT_PATH = stringPreferencesKey("v4_custom_font_path")
@@ -442,6 +607,7 @@ class SettingsRepository(private val context: Context) {
         val accentHex = AccentPresets.normalizeHexOrNull(prefs[Keys.ACCENT_HEX] ?: "")
             ?: AccentPresets.DEFAULT_HEX
         val customColors = CustomColors.fromJsonString(prefs[Keys.CUSTOM_COLORS])
+        val savedColorThemes = ColorThemePreset.parseList(prefs[Keys.SAVED_COLOR_THEMES])
         val customFontName = prefs[Keys.CUSTOM_FONT_NAME]?.takeIf { it.isNotBlank() }
         val customFontPath = prefs[Keys.CUSTOM_FONT_PATH]?.takeIf { it.isNotBlank() }
         val rawFontOption = AppFontOption.fromKey(prefs[Keys.FONT_OPTION])
@@ -467,6 +633,7 @@ class SettingsRepository(private val context: Context) {
             useDynamicColor = useDynamicColor,
             accentHex = accentHex,
             customColors = customColors,
+            savedColorThemes = savedColorThemes,
             fontOption = fontOption,
             customFontName = customFontName,
             customFontPath = customFontPath,
@@ -556,6 +723,49 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.SCHEMA_VERSION] = CURRENT_SCHEMA_VERSION
             prefs[Keys.ACCENT_HEX] = AccentPresets.DEFAULT_HEX
             prefs[Keys.CUSTOM_COLORS] = CustomColors().toJsonString()
+        }
+    }
+
+    suspend fun applyColorThemePreset(preset: ColorThemePreset) {
+        cacheTheme(preset.themeMode)
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.SCHEMA_VERSION] = CURRENT_SCHEMA_VERSION
+            prefs[Keys.THEME] = preset.themeMode.key
+            prefs[Keys.USE_DYNAMIC_COLOR] = false
+            prefs[Keys.ACCENT_HEX] = AccentPresets.normalizeHexOrNull(preset.accentHex)
+                ?: AccentPresets.DEFAULT_HEX
+            prefs[Keys.CUSTOM_COLORS] = preset.customColors.toJsonString()
+        }
+    }
+
+    suspend fun saveCustomColorTheme(
+        name: String,
+        themeMode: ThemeMode,
+        accentHex: String,
+        customColors: CustomColors,
+    ): ColorThemePreset {
+        val cleanName = name.trim().take(ColorThemePreset.MAX_NAME_LENGTH).ifEmpty { "Моя тема" }
+        val preset = ColorThemePreset(
+            id = "custom_${UUID.randomUUID()}",
+            name = cleanName,
+            themeMode = themeMode,
+            accentHex = AccentPresets.normalizeHexOrNull(accentHex) ?: AccentPresets.DEFAULT_HEX,
+            customColors = customColors,
+            isBuiltIn = false,
+        )
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.SCHEMA_VERSION] = CURRENT_SCHEMA_VERSION
+            val current = ColorThemePreset.parseList(prefs[Keys.SAVED_COLOR_THEMES])
+            prefs[Keys.SAVED_COLOR_THEMES] = ColorThemePreset.serializeList(listOf(preset) + current)
+        }
+        return preset
+    }
+
+    suspend fun deleteSavedColorTheme(id: String) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.SCHEMA_VERSION] = CURRENT_SCHEMA_VERSION
+            val next = ColorThemePreset.parseList(prefs[Keys.SAVED_COLOR_THEMES]).filterNot { it.id == id }
+            prefs[Keys.SAVED_COLOR_THEMES] = ColorThemePreset.serializeList(next)
         }
     }
 
@@ -688,6 +898,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.USE_DYNAMIC_COLOR] = settings.useDynamicColor
             prefs[Keys.ACCENT_HEX] = AccentPresets.normalizeHexOrNull(settings.accentHex) ?: AccentPresets.DEFAULT_HEX
             prefs[Keys.CUSTOM_COLORS] = settings.customColors.toJsonString()
+            prefs[Keys.SAVED_COLOR_THEMES] = ColorThemePreset.serializeList(settings.savedColorThemes)
             prefs[Keys.FONT_OPTION] = settings.fontOption.key
             if (!settings.customFontName.isNullOrBlank()) {
                 prefs[Keys.CUSTOM_FONT_NAME] = settings.customFontName

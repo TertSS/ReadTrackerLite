@@ -8,9 +8,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -75,7 +78,10 @@ fun TitleDetailScreen(
     var showStatusSheet by remember { mutableStateOf(false) }
     var detailTab by remember(book?.id) { mutableIntStateOf(0) }
 
+    val navBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             Row(
@@ -102,33 +108,11 @@ fun TitleDetailScreen(
                 }
             }
         },
-        bottomBar = {
-            if (book != null) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
-                        .navigationBarsPadding()
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    PrimaryButton(
-                        text = "Редактировать книгу",
-                        icon = AppIcons.PencilFilled,
-                        onClick = { onEdit(book.id) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .widthIn(max = 520.dp)
-                            .testTag("detail_edit_cta"),
-                    )
-                }
-            }
-        },
     ) { innerPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .padding(top = innerPadding.calculateTopPadding()),
             contentAlignment = Alignment.TopCenter,
         ) {
             if (book == null) {
@@ -164,7 +148,12 @@ fun TitleDetailScreen(
                     .fillMaxSize()
                     .widthIn(max = 760.dp)
                     .testTag("detail_list"),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 24.dp),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = 0.dp,
+                    bottom = navBarBottomPadding + 88.dp,
+                ),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 // Centered Telegram Profile hero: large book cover, bold title, colored status line
@@ -456,6 +445,25 @@ fun TitleDetailScreen(
                         }
                     }
                 }
+            }
+
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                PrimaryButton(
+                    text = "Редактировать книгу",
+                    icon = AppIcons.PencilFilled,
+                    onClick = { onEdit(book.id) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 520.dp)
+                        .testTag("detail_edit_cta"),
+                )
             }
         }
     }

@@ -9,6 +9,7 @@ import com.example.data.model.formatCountNumber
 import com.example.data.settings.AccentPresets
 import com.example.data.settings.AppSettings
 import com.example.data.settings.CardStyle
+import com.example.data.settings.ColorThemePreset
 import com.example.data.settings.CustomColors
 import com.example.data.settings.GoalKey
 import com.example.data.settings.GoalsState
@@ -389,6 +390,10 @@ object BackupSerializer {
         settingsObj.put("useDynamicColor", s.useDynamicColor)
         settingsObj.put("accentHex", s.accentHex)
         settingsObj.put("customColors", s.customColors.toJsonObject())
+        settingsObj.put(
+            "savedColorThemes",
+            JSONArray(s.savedColorThemes.map { it.toJsonObject() }),
+        )
         settingsObj.put("fontOption", s.fontOption.key)
         settingsObj.put("cardStyle", s.cardStyle.key)
         settingsObj.put("statusTabStyle", s.statusTabStyle.key)
@@ -453,6 +458,21 @@ object BackupSerializer {
             CustomColors.fromJsonObject(obj.optJSONObject("customColors"))
         } else {
             current.customColors
+        }
+
+        val savedColorThemes = if (obj.has("savedColorThemes") && !obj.isNull("savedColorThemes")) {
+            val arr = obj.optJSONArray("savedColorThemes")
+            if (arr != null) {
+                buildList {
+                    for (i in 0 until arr.length()) {
+                        ColorThemePreset.fromJsonObject(arr.optJSONObject(i))?.let(::add)
+                    }
+                }
+            } else {
+                current.savedColorThemes
+            }
+        } else {
+            current.savedColorThemes
         }
 
         val fontOption = if (obj.has("fontOption")) {
@@ -528,6 +548,7 @@ object BackupSerializer {
             useDynamicColor = useDynamicColor,
             accentHex = accentHex,
             customColors = customColors,
+            savedColorThemes = savedColorThemes,
             fontOption = fontOption,
             customFontName = current.customFontName,
             customFontPath = current.customFontPath,
