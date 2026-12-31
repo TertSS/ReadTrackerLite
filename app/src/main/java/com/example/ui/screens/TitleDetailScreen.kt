@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.BookFormat
@@ -73,6 +74,8 @@ fun TitleDetailScreen(
     onEdit: (String) -> Unit,
     onDelete: (String) -> Unit,
     onChangeStatus: ((BookStatus) -> Unit)? = null,
+    showBottomEditCta: Boolean = true,
+    showBackButton: Boolean = true,
 ) {
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showStatusSheet by remember { mutableStateOf(false) }
@@ -84,28 +87,30 @@ fun TitleDetailScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surface)
-                    .statusBarsPadding()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TelegramCircleIconButton(
-                    icon = AppIcons.ArrowLeft,
-                    contentDescription = "Назад",
-                    onClick = onBack,
-                    modifier = Modifier.testTag("app_bar_back"),
-                )
-                if (book != null) {
+            if (showBackButton) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surface)
+                        .statusBarsPadding()
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.Start,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     TelegramCircleIconButton(
-                        icon = AppIcons.MoreVert,
-                        contentDescription = "Действия",
-                        onClick = { if (onChangeStatus != null) showStatusSheet = true else onEdit(book.id) },
+                        icon = AppIcons.ArrowLeft,
+                        contentDescription = "Назад",
+                        onClick = onBack,
+                        modifier = Modifier.testTag("app_bar_back"),
                     )
                 }
+            } else {
+                Spacer(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .height(14.dp),
+                )
             }
         },
     ) { innerPadding ->
@@ -238,14 +243,6 @@ fun TitleDetailScreen(
                                 iconTint = statusVisual.accent,
                                 onClick = { showStatusSheet = true },
                                 testTag = "detail_status_action",
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        if (hasBreakdown) {
-                            TelegramActionTile(
-                                icon = AppIcons.BadgeLayers,
-                                label = "Состав",
-                                onClick = { detailTab = 0 },
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -447,23 +444,25 @@ fun TitleDetailScreen(
                 }
             }
 
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                PrimaryButton(
-                    text = "Редактировать книгу",
-                    icon = AppIcons.PencilFilled,
-                    onClick = { onEdit(book.id) },
+            if (showBottomEditCta) {
+                Box(
                     modifier = Modifier
+                        .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .widthIn(max = 520.dp)
-                        .testTag("detail_edit_cta"),
-                )
+                        .navigationBarsPadding()
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    PrimaryButton(
+                        text = "Редактировать книгу",
+                        icon = AppIcons.PencilFilled,
+                        onClick = { onEdit(book.id) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 520.dp)
+                            .testTag("detail_edit_cta"),
+                    )
+                }
             }
         }
     }
@@ -577,6 +576,9 @@ private fun BreakdownCardRow(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 10.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -586,12 +588,17 @@ private fun BreakdownCardRow(
                                 fontWeight = FontWeight.Medium,
                             ),
                             color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
                         )
                         if (!subtitle.isNullOrBlank()) {
                             Text(
                                 text = subtitle,
                                 style = MaterialTheme.typography.bodySmall.tabular(),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                softWrap = false,
                             )
                         }
                     }
@@ -601,6 +608,8 @@ private fun BreakdownCardRow(
                             fontWeight = FontWeight.SemiBold,
                         ),
                         color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        softWrap = false,
                     )
                 }
                 LibraryProgressBar(

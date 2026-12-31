@@ -422,6 +422,7 @@ object BackupSerializer {
             "statusSortOrder",
             JSONArray(BookStatusOrder.normalizeOrder(s.statusSortOrder).map { it.key }),
         )
+        settingsObj.put("libraryTitle", s.libraryTitle)
         root.put("settings", settingsObj)
         return root.toString(2)
     }
@@ -564,6 +565,16 @@ object BackupSerializer {
             BookStatusOrder.normalizeOrder(list)
         } ?: current.statusSortOrder
 
+        val libraryTitle = if (obj.has("libraryTitle") && !obj.isNull("libraryTitle")) {
+            val raw = obj.opt("libraryTitle") as? String
+            raw?.trim()
+                ?.take(AppSettings.MAX_LIBRARY_TITLE_LENGTH)
+                ?.ifEmpty { AppSettings.DEFAULT_LIBRARY_TITLE }
+                ?: current.libraryTitle
+        } else {
+            current.libraryTitle
+        }
+
         return AppSettings(
             theme = theme,
             useDynamicColor = useDynamicColor,
@@ -582,6 +593,7 @@ object BackupSerializer {
             enabledAnalyticsBlocks = enabledBlocks,
             summaryMetrics = summaryMetrics,
             statusSortOrder = statusSortOrder,
+            libraryTitle = libraryTitle,
         )
     }
 }

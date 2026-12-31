@@ -303,6 +303,7 @@ class ReadTrackerLogicTest {
                 BookStatus.PLANNED,
                 BookStatus.DROPPED,
             ),
+            libraryTitle = "Моя полка",
         )
         val setJson = BackupSerializer.exportSettingsJson(settings)
         val parsedSet = BackupSerializer.parseSettingsJson(setJson, AppSettings())

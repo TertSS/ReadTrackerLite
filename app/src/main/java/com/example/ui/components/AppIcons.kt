@@ -46,6 +46,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.ui.graphics.vector.ImageVector
 
 object AppIcons {
@@ -99,4 +100,5 @@ object AppIcons {
     val BadgeLayers: ImageVector get() = Icons.Rounded.Layers
     val Font: ImageVector get() = Icons.Rounded.TextFields
     val Border: ImageVector get() = Icons.Rounded.CheckBoxOutlineBlank
+    val Wallpaper: ImageVector get() = Icons.Rounded.Wallpaper
 }

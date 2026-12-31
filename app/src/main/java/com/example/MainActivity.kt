@@ -43,7 +43,10 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,6 +74,7 @@ import com.example.ui.BookDetailState
 import com.example.ui.MainViewModel
 import com.example.ui.components.AppIcons
 import com.example.ui.components.LibrarySnackbarHost
+import com.example.ui.components.TelegramCircleBadge
 import com.example.ui.screens.AnalyticsScreen
 import com.example.ui.screens.LibraryScreen
 import com.example.ui.screens.SettingsScreen
@@ -212,8 +216,11 @@ fun BibliotekaApp(
             }
         }
 
+        var selectedBookId by rememberSaveable { mutableStateOf<String?>(null) }
+
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val useRail = maxWidth >= 640.dp
+            val useSplitDetail = maxWidth >= 840.dp
 
             Row(modifier = Modifier.fillMaxSize()) {
                 if (useRail && isTopLevel) {
@@ -260,20 +267,105 @@ fun BibliotekaApp(
                                 val booksByTab by viewModel.booksByTab.collectAsStateWithLifecycle()
                                 val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
                                 val totalWords = remember(allTitles) { allTitles.sumOf { it.totalWords } }
-                                LibraryScreen(
-                                    allTitlesCount = allTitles.size,
-                                    totalWordsCount = totalWords,
-                                    booksByTab = booksByTab,
-                                    selectedTab = selectedTab,
-                                    settings = settings,
-                                    onSelectTab = viewModel::selectTab,
-                                    onAddTitle = { safeNavigate(Routes.ADD) },
-                                    onOpenTitle = { id -> safeNavigate(Routes.detail(id)) },
-                                    onEditTitle = { id -> safeNavigate(Routes.edit(id)) },
-                                    onChangeStatus = viewModel::updateBookStatus,
-                                    onDeleteTitle = viewModel::deleteBookWithUndo,
-                                    hasFloatingBottomBar = !useRail,
-                                )
+
+                                if (useSplitDetail) {
+                                    Row(modifier = Modifier.fillMaxSize()) {
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(0.42f)
+                                                .widthIn(min = 340.dp, max = 440.dp)
+                                                .fillMaxHeight(),
+                                        ) {
+                                            LibraryScreen(
+                                                allTitlesCount = allTitles.size,
+                                                totalWordsCount = totalWords,
+                                                booksByTab = booksByTab,
+                                                selectedTab = selectedTab,
+                                                settings = settings,
+                                                onSelectTab = viewModel::selectTab,
+                                                onAddTitle = { safeNavigate(Routes.ADD) },
+                                                onOpenTitle = { id -> selectedBookId = id },
+                                                onEditTitle = { id -> safeNavigate(Routes.edit(id)) },
+                                                onChangeStatus = viewModel::updateBookStatus,
+                                                onDeleteTitle = { id ->
+                                                    if (selectedBookId == id) selectedBookId = null
+                                                    viewModel.deleteBookWithUndo(id)
+                                                },
+                                                hasFloatingBottomBar = false,
+                                                selectedBookId = selectedBookId,
+                                            )
+                                        }
+                                        VerticalDivider(
+                                            thickness = 0.5.dp,
+                                            color = MaterialTheme.colorScheme.outlineVariant,
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(0.58f)
+                                                .fillMaxHeight(),
+                                        ) {
+                                            val activeId = selectedBookId
+                                            if (activeId == null) {
+                                                TabletEmptyDetailPlaceholder()
+                                            } else {
+                                                val detailState by remember(activeId) {
+                                                    viewModel.observeBookState(activeId)
+                                                }.collectAsStateWithLifecycle(initialValue = BookDetailState.Loading)
+
+                                                when (val state = detailState) {
+                                                    BookDetailState.Loading -> {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .fillMaxSize()
+                                                                .background(MaterialTheme.colorScheme.surface),
+                                                        )
+                                                    }
+                                                    is BookDetailState.Loaded -> {
+                                                        if (state.book == null) {
+                                                            TabletEmptyDetailPlaceholder()
+                                                        } else {
+                                                            TitleDetailScreen(
+                                                                book = state.book,
+                                                                onBack = { selectedBookId = null },
+                                                                onEdit = { id -> safeNavigate(Routes.edit(id)) },
+                                                                onDelete = { id ->
+                                                                    selectedBookId = null
+                                                                    viewModel.deleteBookWithUndo(id)
+                                                                },
+                                                                onChangeStatus = { status ->
+                                                                    viewModel.updateBookStatus(state.book.id, status)
+                                                                },
+                                                                showBottomEditCta = currentRoute == Routes.LIBRARY,
+                                                                showBackButton = false,
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    LibraryScreen(
+                                        allTitlesCount = allTitles.size,
+                                        totalWordsCount = totalWords,
+                                        booksByTab = booksByTab,
+                                        selectedTab = selectedTab,
+                                        settings = settings,
+                                        onSelectTab = viewModel::selectTab,
+                                        onAddTitle = { safeNavigate(Routes.ADD) },
+                                        onOpenTitle = { id ->
+                                            selectedBookId = id
+                                            safeNavigate(Routes.detail(id))
+                                        },
+                                        onEditTitle = { id -> safeNavigate(Routes.edit(id)) },
+                                        onChangeStatus = viewModel::updateBookStatus,
+                                        onDeleteTitle = { id ->
+                                            if (selectedBookId == id) selectedBookId = null
+                                            viewModel.deleteBookWithUndo(id)
+                                        },
+                                        hasFloatingBottomBar = !useRail,
+                                    )
+                                }
                             }
 
                             composable(Routes.ADD) {
@@ -290,6 +382,7 @@ fun BibliotekaApp(
                             composable(
                                 route = Routes.DETAIL,
                                 arguments = listOf(navArgument("bookId") { type = NavType.StringType }),
+                                popExitTransition = { fadeOut(animationSpec = tween(100, easing = EaseOutStandard)) },
                             ) { entry ->
                                 val bookId = entry.arguments?.getString("bookId").orEmpty()
                                 val detailState by remember(bookId) {
@@ -316,6 +409,7 @@ fun BibliotekaApp(
                                             onChangeStatus = { status ->
                                                 state.book?.let { viewModel.updateBookStatus(it.id, status) }
                                             },
+                                            showBottomEditCta = currentRoute == Routes.DETAIL,
                                         )
                                     }
                                 }
@@ -378,14 +472,18 @@ fun BibliotekaApp(
                     }
 
                     // Iconic modern Telegram floating bottom capsule navigation bar
-                    if (!useRail && isTopLevel) {
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = !useRail && isTopLevel,
+                        enter = fadeIn(animationSpec = tween(140, delayMillis = 50, easing = EaseOutStandard)),
+                        exit = fadeOut(animationSpec = tween(80, easing = EaseOutStandard)),
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
+                            .padding(horizontal = 24.dp, vertical = 10.dp),
+                    ) {
                         TelegramFloatingBottomBar(
                             currentRoute = currentRoute,
                             onNavigate = navigateTopLevel,
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .navigationBarsPadding()
-                                .padding(horizontal = 24.dp, vertical = 10.dp),
                         )
                     }
                 }
@@ -532,5 +630,40 @@ private fun AppNavigationRail(
             )
         }
         Spacer(Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun TabletEmptyDetailPlaceholder() {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(32.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            TelegramCircleBadge(
+                icon = AppIcons.LibraryOutlined,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                size = 64.dp,
+                iconSize = 30.dp,
+                iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = "Выберите книгу",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = "Откройте тайтл из списка слева, чтобы посмотреть детали и прогресс.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+        }
     }
 }

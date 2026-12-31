@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -49,10 +50,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.backup.ImportedLibraryData
@@ -85,6 +88,7 @@ import com.example.ui.components.LibraryListActionItem
 import com.example.ui.components.LibraryRadioListItem
 import com.example.ui.components.LibrarySegmentedRow
 import com.example.ui.components.LibrarySwitchListItem
+import com.example.ui.components.LibraryTextField
 import com.example.ui.components.SectionDivider
 import com.example.ui.components.TelegramCircleBadge
 import com.example.ui.components.TelegramGroupCard
@@ -145,6 +149,7 @@ fun SettingsScreen(
     var showFontSheet by remember { mutableStateOf(false) }
     var editingColorRole by remember { mutableStateOf<ColorRole?>(null) }
     var editingGoal by remember { mutableStateOf<GoalKey?>(null) }
+    var showLibraryTitleDialog by remember { mutableStateOf(false) }
     var pendingLibraryImport by remember { mutableStateOf<ImportedLibraryData?>(null) }
     var showResetDialog by remember { mutableStateOf(false) }
 
@@ -247,42 +252,44 @@ fun SettingsScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
     ) { innerPadding ->
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
                 .statusBarsPadding(),
             contentAlignment = Alignment.TopCenter,
         ) {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .widthIn(max = 760.dp)
-                    .testTag("settings_list"),
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = 12.dp,
-                    bottom = if (hasFloatingBottomBar) 136.dp else 36.dp,
-                ),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                // Centered Telegram Settings header with circular emblem, title, and library stats
-                item {
+            val useTwoColumnSettings = maxWidth >= 840.dp
+            val titleWord = pluralRu(titlesCount, "тайтл", "тайтла", "тайтлов")
+            val statsLine = if (totalWordsCount > 0) {
+                "$titlesCount $titleWord · ${formatWordCount(totalWordsCount)} слов"
+            } else {
+                "$titlesCount $titleWord в библиотеке"
+            }
+
+            if (useTwoColumnSettings) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = 980.dp)
+                        .padding(horizontal = 24.dp, vertical = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
                     Column(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 4.dp, bottom = 6.dp),
+                            .weight(0.36f)
+                            .padding(top = 24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         TelegramCircleBadge(
                             icon = AppIcons.LibraryFilled,
                             color = MaterialTheme.colorScheme.primary,
                             iconTint = MaterialTheme.colorScheme.onPrimary,
-                            size = 82.dp,
-                            iconSize = 40.dp,
+                            size = 92.dp,
+                            iconSize = 44.dp,
                         )
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(14.dp))
                         Text(
                             text = "ReadTracker",
                             style = MaterialTheme.typography.headlineMedium.copy(
@@ -290,137 +297,301 @@ fun SettingsScreen(
                             ),
                             color = MaterialTheme.colorScheme.onSurface,
                         )
-                        Spacer(Modifier.height(2.dp))
-                        val titleWord = pluralRu(titlesCount, "тайтл", "тайтла", "тайтлов")
-                        val statsLine = if (totalWordsCount > 0) {
-                            "$titlesCount $titleWord · ${formatWordCount(totalWordsCount)} слов"
-                        } else {
-                            "$titlesCount $titleWord в библиотеке"
-                        }
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             text = statsLine,
                             style = MaterialTheme.typography.bodyMedium.tabular(),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                }
 
-                // Single cohesive rounded Telegram Settings card with colorful circular icon badges
-                item {
-                    TelegramGroupCard {
-                        LibraryListActionItem(
-                            headline = "Внешний вид и тема",
-                            supporting = appearanceSubtitle,
-                            leadingIcon = AppIcons.PaletteFilled,
-                            leadingBadgeColor = TelegramPalette.BadgeBlue,
-                            onClick = { activeSheet = SettingsSheet.APPEARANCE },
-                            modifier = Modifier.testTag("settings_open_appearance"),
-                            trailing = {
-                                Icon(
-                                    imageVector = AppIcons.ChevronRight,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.offset(x = 6.dp),
+                    LazyColumn(
+                        modifier = Modifier
+                            .weight(0.64f)
+                            .testTag("settings_list"),
+                        contentPadding = PaddingValues(top = 4.dp, bottom = 36.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        item {
+                            TelegramGroupCard {
+                                LibraryListActionItem(
+                                    headline = "Внешний вид и тема",
+                                    supporting = appearanceSubtitle,
+                                    leadingIcon = AppIcons.PaletteFilled,
+                                    leadingBadgeColor = TelegramPalette.BadgeBlue,
+                                    onClick = { activeSheet = SettingsSheet.APPEARANCE },
+                                    modifier = Modifier.testTag("settings_open_appearance"),
+                                    trailing = {
+                                        Icon(
+                                            imageVector = AppIcons.ChevronRight,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.offset(x = 6.dp),
+                                        )
+                                    },
                                 )
-                            },
-                        )
-                        SectionDivider(insetStart = 68.dp)
-                        LibraryListActionItem(
-                            headline = "Отображение книг",
-                            supporting = "${settings.cardStyle.label} · ${settings.statusTabStyle.label}",
-                            leadingIcon = AppIcons.BadgeLayers,
-                            leadingBadgeColor = TelegramPalette.BadgeOrange,
-                            onClick = { activeSheet = SettingsSheet.CARDS },
-                            modifier = Modifier.testTag("settings_open_cards"),
-                            trailing = {
-                                Icon(
-                                    imageVector = AppIcons.ChevronRight,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.offset(x = 6.dp),
+                                SectionDivider(insetStart = 68.dp)
+                                LibraryListActionItem(
+                                    headline = "Отображение книг",
+                                    supporting = "${settings.cardStyle.label} · ${settings.statusTabStyle.label}",
+                                    leadingIcon = AppIcons.BadgeLayers,
+                                    leadingBadgeColor = TelegramPalette.BadgeOrange,
+                                    onClick = { activeSheet = SettingsSheet.CARDS },
+                                    modifier = Modifier.testTag("settings_open_cards"),
+                                    trailing = {
+                                        Icon(
+                                            imageVector = AppIcons.ChevronRight,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.offset(x = 6.dp),
+                                        )
+                                    },
                                 )
-                            },
-                        )
-                        SectionDivider(insetStart = 68.dp)
-                        LibraryListActionItem(
-                            headline = "Цели чтения",
-                            supporting = if (activeGoalsCount > 0) {
-                                "Активных целей: $activeGoalsCount"
-                            } else {
-                                "Не заданы"
-                            },
-                            leadingIcon = AppIcons.TargetFilled,
-                            leadingBadgeColor = TelegramPalette.BadgeGreen,
-                            onClick = { activeSheet = SettingsSheet.GOALS },
-                            modifier = Modifier.testTag("settings_open_goals"),
-                            trailing = {
-                                Icon(
-                                    imageVector = AppIcons.ChevronRight,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.offset(x = 6.dp),
+                                SectionDivider(insetStart = 68.dp)
+                                LibraryListActionItem(
+                                    headline = "Цели чтения",
+                                    supporting = if (activeGoalsCount > 0) {
+                                        "Активных целей: $activeGoalsCount"
+                                    } else {
+                                        "Не заданы"
+                                    },
+                                    leadingIcon = AppIcons.TargetFilled,
+                                    leadingBadgeColor = TelegramPalette.BadgeGreen,
+                                    onClick = { activeSheet = SettingsSheet.GOALS },
+                                    modifier = Modifier.testTag("settings_open_goals"),
+                                    trailing = {
+                                        Icon(
+                                            imageVector = AppIcons.ChevronRight,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.offset(x = 6.dp),
+                                        )
+                                    },
                                 )
-                            },
-                        )
-                        SectionDivider(insetStart = 68.dp)
-                        LibraryListActionItem(
-                            headline = "Аналитика и блоки",
-                            supporting = "Показано блоков: $enabledBlocksCount из ${AnalyticsBlock.entries.size}",
-                            leadingIcon = AppIcons.BadgePie,
-                            leadingBadgeColor = TelegramPalette.BadgeRed,
-                            onClick = { activeSheet = SettingsSheet.ANALYTICS },
-                            modifier = Modifier.testTag("settings_open_analytics"),
-                            trailing = {
-                                Icon(
-                                    imageVector = AppIcons.ChevronRight,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.offset(x = 6.dp),
+                                SectionDivider(insetStart = 68.dp)
+                                LibraryListActionItem(
+                                    headline = "Аналитика и блоки",
+                                    supporting = "Показано блоков: $enabledBlocksCount из ${AnalyticsBlock.entries.size}",
+                                    leadingIcon = AppIcons.BadgePie,
+                                    leadingBadgeColor = TelegramPalette.BadgeRed,
+                                    onClick = { activeSheet = SettingsSheet.ANALYTICS },
+                                    modifier = Modifier.testTag("settings_open_analytics"),
+                                    trailing = {
+                                        Icon(
+                                            imageVector = AppIcons.ChevronRight,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.offset(x = 6.dp),
+                                        )
+                                    },
                                 )
-                            },
-                        )
-                        SectionDivider(insetStart = 68.dp)
-                        LibrarySwitchListItem(
-                            headline = "Поиск в списке",
-                            supporting = "Строка поиска над папками",
-                            leadingIcon = AppIcons.SearchFilled,
-                            leadingBadgeColor = TelegramPalette.BadgePurple,
-                            checked = settings.showSearchBar,
-                            onCheckedChange = { enabled -> viewModel.setShowSearchBar(enabled) },
-                            modifier = Modifier.testTag("search_bar_switch"),
-                        )
-                        SectionDivider(insetStart = 68.dp)
-                        LibraryListActionItem(
-                            headline = "Резервная копия",
-                            supporting = "Экспорт и импорт JSON",
-                            leadingIcon = AppIcons.BadgeBackup,
-                            leadingBadgeColor = TelegramPalette.BadgeCobalt,
-                            onClick = { activeSheet = SettingsSheet.BACKUP },
-                            modifier = Modifier.testTag("settings_open_backup"),
-                            trailing = {
-                                Icon(
-                                    imageVector = AppIcons.ChevronRight,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.offset(x = 6.dp),
+                                SectionDivider(insetStart = 68.dp)
+                                LibrarySwitchListItem(
+                                    headline = "Поиск в списке",
+                                    supporting = "Строка поиска над папками",
+                                    leadingIcon = AppIcons.SearchFilled,
+                                    leadingBadgeColor = TelegramPalette.BadgePurple,
+                                    checked = settings.showSearchBar,
+                                    onCheckedChange = { enabled -> viewModel.setShowSearchBar(enabled) },
+                                    modifier = Modifier.testTag("search_bar_switch"),
                                 )
-                            },
-                        )
+                                SectionDivider(insetStart = 68.dp)
+                                LibraryListActionItem(
+                                    headline = "Резервная копия",
+                                    supporting = "Экспорт и импорт JSON",
+                                    leadingIcon = AppIcons.BadgeBackup,
+                                    leadingBadgeColor = TelegramPalette.BadgeCobalt,
+                                    onClick = { activeSheet = SettingsSheet.BACKUP },
+                                    modifier = Modifier.testTag("settings_open_backup"),
+                                    trailing = {
+                                        Icon(
+                                            imageVector = AppIcons.ChevronRight,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.offset(x = 6.dp),
+                                        )
+                                    },
+                                )
+                            }
+                        }
+                        item {
+                            TelegramGroupCard {
+                                LibraryListActionItem(
+                                    headline = "Сбросить настройки",
+                                    supporting = "Книги, слова и цели не удаляются",
+                                    leadingIcon = AppIcons.RotateCcwFilled,
+                                    leadingBadgeColor = TelegramPalette.BadgeRed,
+                                    headlineColor = MaterialTheme.colorScheme.error,
+                                    onClick = { showResetDialog = true },
+                                    modifier = Modifier.testTag("reset_settings_row"),
+                                )
+                            }
+                        }
                     }
                 }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = 760.dp)
+                        .testTag("settings_list"),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 12.dp,
+                        bottom = if (hasFloatingBottomBar) 136.dp else 36.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    // Centered Telegram Settings header with circular emblem, title, and library stats
+                    item {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp, bottom = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            TelegramCircleBadge(
+                                icon = AppIcons.LibraryFilled,
+                                color = MaterialTheme.colorScheme.primary,
+                                iconTint = MaterialTheme.colorScheme.onPrimary,
+                                size = 82.dp,
+                                iconSize = 40.dp,
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                text = "ReadTracker",
+                                style = MaterialTheme.typography.headlineMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = statsLine,
+                                style = MaterialTheme.typography.bodyMedium.tabular(),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
 
-                // Separate compact reset card (classic Telegram danger action group)
-                item {
-                    TelegramGroupCard {
-                        LibraryListActionItem(
-                            headline = "Сбросить настройки",
-                            supporting = "Книги, слова и цели не удаляются",
-                            leadingIcon = AppIcons.RotateCcwFilled,
-                            leadingBadgeColor = TelegramPalette.BadgeRed,
-                            headlineColor = MaterialTheme.colorScheme.error,
-                            onClick = { showResetDialog = true },
-                            modifier = Modifier.testTag("reset_settings_row"),
-                        )
+                    // Single cohesive rounded Telegram Settings card with colorful circular icon badges
+                    item {
+                        TelegramGroupCard {
+                            LibraryListActionItem(
+                                headline = "Внешний вид и тема",
+                                supporting = appearanceSubtitle,
+                                leadingIcon = AppIcons.PaletteFilled,
+                                leadingBadgeColor = TelegramPalette.BadgeBlue,
+                                onClick = { activeSheet = SettingsSheet.APPEARANCE },
+                                modifier = Modifier.testTag("settings_open_appearance"),
+                                trailing = {
+                                    Icon(
+                                        imageVector = AppIcons.ChevronRight,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.offset(x = 6.dp),
+                                    )
+                                },
+                            )
+                            SectionDivider(insetStart = 68.dp)
+                            LibraryListActionItem(
+                                headline = "Отображение книг",
+                                supporting = "${settings.cardStyle.label} · ${settings.statusTabStyle.label}",
+                                leadingIcon = AppIcons.BadgeLayers,
+                                leadingBadgeColor = TelegramPalette.BadgeOrange,
+                                onClick = { activeSheet = SettingsSheet.CARDS },
+                                modifier = Modifier.testTag("settings_open_cards"),
+                                trailing = {
+                                    Icon(
+                                        imageVector = AppIcons.ChevronRight,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.offset(x = 6.dp),
+                                    )
+                                },
+                            )
+                            SectionDivider(insetStart = 68.dp)
+                            LibraryListActionItem(
+                                headline = "Цели чтения",
+                                supporting = if (activeGoalsCount > 0) {
+                                    "Активных целей: $activeGoalsCount"
+                                } else {
+                                    "Не заданы"
+                                },
+                                leadingIcon = AppIcons.TargetFilled,
+                                leadingBadgeColor = TelegramPalette.BadgeGreen,
+                                onClick = { activeSheet = SettingsSheet.GOALS },
+                                modifier = Modifier.testTag("settings_open_goals"),
+                                trailing = {
+                                    Icon(
+                                        imageVector = AppIcons.ChevronRight,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.offset(x = 6.dp),
+                                    )
+                                },
+                            )
+                            SectionDivider(insetStart = 68.dp)
+                            LibraryListActionItem(
+                                headline = "Аналитика и блоки",
+                                supporting = "Показано блоков: $enabledBlocksCount из ${AnalyticsBlock.entries.size}",
+                                leadingIcon = AppIcons.BadgePie,
+                                leadingBadgeColor = TelegramPalette.BadgeRed,
+                                onClick = { activeSheet = SettingsSheet.ANALYTICS },
+                                modifier = Modifier.testTag("settings_open_analytics"),
+                                trailing = {
+                                    Icon(
+                                        imageVector = AppIcons.ChevronRight,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.offset(x = 6.dp),
+                                    )
+                                },
+                            )
+                            SectionDivider(insetStart = 68.dp)
+                            LibrarySwitchListItem(
+                                headline = "Поиск в списке",
+                                supporting = "Строка поиска над папками",
+                                leadingIcon = AppIcons.SearchFilled,
+                                leadingBadgeColor = TelegramPalette.BadgePurple,
+                                checked = settings.showSearchBar,
+                                onCheckedChange = { enabled -> viewModel.setShowSearchBar(enabled) },
+                                modifier = Modifier.testTag("search_bar_switch"),
+                            )
+                            SectionDivider(insetStart = 68.dp)
+                            LibraryListActionItem(
+                                headline = "Резервная копия",
+                                supporting = "Экспорт и импорт JSON",
+                                leadingIcon = AppIcons.BadgeBackup,
+                                leadingBadgeColor = TelegramPalette.BadgeCobalt,
+                                onClick = { activeSheet = SettingsSheet.BACKUP },
+                                modifier = Modifier.testTag("settings_open_backup"),
+                                trailing = {
+                                    Icon(
+                                        imageVector = AppIcons.ChevronRight,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.offset(x = 6.dp),
+                                    )
+                                },
+                            )
+                        }
+                    }
+
+                    // Separate compact reset card (classic Telegram danger action group)
+                    item {
+                        TelegramGroupCard {
+                            LibraryListActionItem(
+                                headline = "Сбросить настройки",
+                                supporting = "Книги, слова и цели не удаляются",
+                                leadingIcon = AppIcons.RotateCcwFilled,
+                                leadingBadgeColor = TelegramPalette.BadgeRed,
+                                headlineColor = MaterialTheme.colorScheme.error,
+                                onClick = { showResetDialog = true },
+                                modifier = Modifier.testTag("reset_settings_row"),
+                            )
+                        }
                     }
                 }
             }
@@ -431,9 +602,7 @@ fun SettingsScreen(
     if (activeSheet == SettingsSheet.APPEARANCE) {
         LibraryBottomSheet(onDismissRequest = { activeSheet = null }) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
                     text = "Внешний вид и тема",
@@ -605,6 +774,8 @@ fun SettingsScreen(
                     } else {
                         "Доступно с Android 12"
                     },
+                    leadingIcon = AppIcons.Wallpaper,
+                    leadingTint = MaterialTheme.colorScheme.primary,
                     checked = settings.useDynamicColor && dynamicAvailable,
                     enabled = dynamicAvailable,
                     onCheckedChange = { enabled -> viewModel.setUseDynamicColor(enabled) },
@@ -621,9 +792,7 @@ fun SettingsScreen(
         val isDefaultOrder = orderedStatuses == BookStatusOrder.DEFAULT_ORDER
         LibraryBottomSheet(onDismissRequest = { activeSheet = null }) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
                     text = "Отображение книг",
@@ -649,8 +818,8 @@ fun SettingsScreen(
                         tabs = listOf(LibraryTab.ALL, LibraryTab.READING, LibraryTab.PLANNED),
                         onSelectTab = {},
                         modifier = Modifier.padding(
-                            top = 10.dp,
-                            bottom = if (settings.statusTabStyle == StatusTabStyle.CHIPS) 4.dp else 0.dp,
+                            top = 8.dp,
+                            bottom = 6.dp,
                         ),
                     )
                     BookCard(
@@ -660,11 +829,26 @@ fun SettingsScreen(
                         onLongClick = {},
                     )
                 }
+                LibraryListActionItem(
+                    headline = "Заголовок списка",
+                    supporting = settings.libraryTitle.ifBlank { AppSettings.DEFAULT_LIBRARY_TITLE },
+                    onClick = { showLibraryTitleDialog = true },
+                    modifier = Modifier.testTag("settings_library_title_row"),
+                    trailing = {
+                        Icon(
+                            imageVector = AppIcons.ChevronRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
+                )
+                SectionDivider(insetStart = 20.dp, insetEnd = 20.dp)
                 Text(
                     text = "Вкладки статусов",
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 6.dp),
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 6.dp),
                 )
                 Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) {
                     LibrarySegmentedRow(
@@ -675,13 +859,13 @@ fun SettingsScreen(
                         modifier = Modifier.testTag("status_tab_style_segmented"),
                     )
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
                 SectionDivider(insetStart = 20.dp, insetEnd = 20.dp)
                 Text(
                     text = "Стиль карточек",
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 2.dp),
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 4.dp),
                 )
                 CardStyle.entries.forEachIndexed { idx, style ->
                     LibraryRadioListItem(
@@ -699,7 +883,7 @@ fun SettingsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 20.dp, end = 12.dp, top = 8.dp, bottom = 2.dp),
+                        .padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
@@ -835,9 +1019,19 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .layout { measurable, constraints ->
+                            val placeable = measurable.measure(constraints)
+                            val visualFloor = 34.dp.roundToPx()
+                            val slack = (placeable.height - visualFloor).coerceAtLeast(0)
+                            val trim = 7.dp.roundToPx().coerceAtMost(slack / 2)
+                            layout(placeable.width, (placeable.height - trim * 2).coerceAtLeast(0)) {
+                                placeable.placeRelative(0, -trim)
+                            }
+                        },
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy((-8).dp),
                 ) {
                     SummaryMetricKey.entries.forEach { metric ->
                         val selected = metric in settings.summaryMetrics
@@ -1061,6 +1255,38 @@ fun SettingsScreen(
                 deletingSavedTheme = null
             },
             onDismissRequest = { deletingSavedTheme = null },
+        )
+    }
+
+    if (showLibraryTitleDialog) {
+        var draftTitle by remember(showLibraryTitleDialog) {
+            mutableStateOf(settings.libraryTitle.ifBlank { AppSettings.DEFAULT_LIBRARY_TITLE })
+        }
+        LibraryDialog(
+            title = "Заголовок списка",
+            content = {
+                LibraryTextField(
+                    value = draftTitle,
+                    onValueChange = { raw ->
+                        draftTitle = raw.take(AppSettings.MAX_LIBRARY_TITLE_LENGTH)
+                    },
+                    label = "Название",
+                    placeholder = AppSettings.DEFAULT_LIBRARY_TITLE,
+                    helper = "Пустое поле вернёт «${AppSettings.DEFAULT_LIBRARY_TITLE}»",
+                    imeAction = ImeAction.Done,
+                    onImeAction = {
+                        viewModel.setLibraryTitle(draftTitle)
+                        showLibraryTitleDialog = false
+                    },
+                    textFieldModifier = Modifier.testTag("library_title_input"),
+                )
+            },
+            confirmText = "Сохранить",
+            onConfirm = {
+                viewModel.setLibraryTitle(draftTitle)
+                showLibraryTitleDialog = false
+            },
+            onDismissRequest = { showLibraryTitleDialog = false },
         )
     }
 

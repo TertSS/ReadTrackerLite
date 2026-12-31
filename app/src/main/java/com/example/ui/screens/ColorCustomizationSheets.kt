@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -94,7 +93,7 @@ fun AllColorsSheet(
     val overrideCount = custom.overrideCount() +
         if (!settings.accentHex.equals(AccentPresets.DEFAULT_HEX, ignoreCase = true)) 1 else 0
 
-    LibraryBottomSheet(onDismissRequest = onDismiss) {
+    LibraryBottomSheet(onDismissRequest = onDismiss, scrollable = false) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -110,6 +109,11 @@ fun AllColorsSheet(
                     text = "Все цвета",
                     style = MaterialTheme.typography.headlineSmall,
                     color = scheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp),
                 )
                 if (overrideCount > 0) {
                     TextButton(
@@ -120,6 +124,7 @@ fun AllColorsSheet(
                             text = "Сбросить все",
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                             color = scheme.error,
+                            maxLines = 1,
                         )
                     }
                 }
@@ -181,7 +186,7 @@ fun AllColorsSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 460.dp)
+                .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -343,6 +348,9 @@ fun ColorPickerSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -353,16 +361,20 @@ fun ColorPickerSheet(
                             .background(currentColor)
                             .border(1.5.dp, scheme.outlineVariant, CircleShape),
                     )
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = role.label,
                             style = MaterialTheme.typography.titleLarge,
                             color = scheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                         Text(
                             text = role.subtitle,
                             style = MaterialTheme.typography.bodySmall,
                             color = scheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -372,6 +384,7 @@ fun ColorPickerSheet(
                             text = "Авто",
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                             color = scheme.primary,
+                            maxLines = 1,
                         )
                     }
                 }
@@ -418,26 +431,20 @@ fun ColorPickerSheet(
                 onFractionChange = { f -> syncFromHsv(hue, sat, f) },
             )
 
-            // Curated quick swatches
+            // Curated quick swatches with full 48dp touch targets
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(0.dp),
             ) {
                 QuickColorSwatches.forEach { hex ->
                     val swatchColor = parseHexColorOrNull(hex) ?: return@forEach
                     val selected = normalizedHex.equals(hex, ignoreCase = true)
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
-                            .background(swatchColor)
-                            .border(
-                                width = if (selected) 2.5.dp else 1.dp,
-                                color = if (selected) scheme.onSurface else scheme.outlineVariant,
-                                shape = CircleShape,
-                            )
                             .clickable(role = Role.RadioButton) {
                                 val hsv = FloatArray(3)
                                 android.graphics.Color.colorToHSV(swatchColor.toArgb(), hsv)
@@ -448,13 +455,26 @@ fun ColorPickerSheet(
                             },
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (selected) {
-                            Icon(
-                                imageVector = AppIcons.Check,
-                                contentDescription = null,
-                                tint = if (relativeLuminance(swatchColor) > 0.4) Color(0xFF0A1620) else Color.White,
-                                modifier = Modifier.size(16.dp),
-                            )
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(swatchColor)
+                                .border(
+                                    width = if (selected) 2.5.dp else 1.dp,
+                                    color = if (selected) scheme.onSurface else scheme.outlineVariant,
+                                    shape = CircleShape,
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (selected) {
+                                Icon(
+                                    imageVector = AppIcons.Check,
+                                    contentDescription = null,
+                                    tint = if (relativeLuminance(swatchColor) > 0.4) Color(0xFF0A1620) else Color.White,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -540,7 +560,7 @@ private fun HsvGradientSlider(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(32.dp)
+                .height(48.dp)
                 .onSizeChanged { trackWidthPx = it.width.toFloat().coerceAtLeast(1f) }
                 .pointerInput(Unit) {
                     detectTapGestures { offset ->

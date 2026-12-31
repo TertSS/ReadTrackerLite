@@ -420,8 +420,8 @@ data class ColorThemePreset(
 object DarkThemePresets {
     const val NIGHT_BLUE_ID = "dark_night_blue"
     const val GRAPHITE_ID = "dark_graphite"
-    const val MIDNIGHT_OLED_ID = "dark_midnight_oled"
-    const val ESPRESSO_ID = "dark_espresso"
+    const val CATPPUCCIN_MOCHA_ID = "dark_catppuccin_mocha"
+    const val ROSE_PINE_ID = "dark_rose_pine"
 
     val all: List<ColorThemePreset> = listOf(
         ColorThemePreset(
@@ -463,47 +463,50 @@ object DarkThemePresets {
             isBuiltIn = true,
         ),
         ColorThemePreset(
-            id = MIDNIGHT_OLED_ID,
-            name = "Полночь OLED",
-            themeMode = ThemeMode.AMOLED,
-            accentHex = "#2DD4BF",
+            id = CATPPUCCIN_MOCHA_ID,
+            name = "Catppuccin Mocha",
+            themeMode = ThemeMode.DARK,
+            accentHex = "#CBA6F7",
             customColors = CustomColors(
-                onAccentHex = "#041B18",
-                backgroundHex = "#000000",
-                cardHex = "#121417",
-                pillHex = "#1E2228",
-                textHex = "#F5F7FA",
-                mutedTextHex = "#8A94A3",
-                dividerHex = "#242931",
-                errorHex = "#FF6369",
-                statusDoneHex = "#34D399",
-                statusPausedHex = "#FBBF24",
-                statusPlannedHex = "#94A3B8",
-                statusDroppedHex = "#FF6369",
+                onAccentHex = "#1E1E2E",
+                backgroundHex = "#181825",
+                cardHex = "#1E1E2E",
+                pillHex = "#313244",
+                textHex = "#CDD6F4",
+                mutedTextHex = "#A6ADC8",
+                dividerHex = "#45475A",
+                errorHex = "#F38BA8",
+                statusDoneHex = "#A6E3A1",
+                statusPausedHex = "#F9E2AF",
+                statusPlannedHex = "#A6ADC8",
+                statusDroppedHex = "#F38BA8",
+                formatSeriesHex = "#89B4FA",
+                formatWebHex = "#CBA6F7",
+                formatSingleHex = "#94E2D5",
             ),
             isBuiltIn = true,
         ),
         ColorThemePreset(
-            id = ESPRESSO_ID,
-            name = "Эспрессо",
+            id = ROSE_PINE_ID,
+            name = "Rosé Pine",
             themeMode = ThemeMode.DARK,
-            accentHex = "#F0A854",
+            accentHex = "#EBBCBA",
             customColors = CustomColors(
-                onAccentHex = "#211304",
-                backgroundHex = "#1B1613",
-                cardHex = "#261F1B",
-                pillHex = "#362B25",
-                textHex = "#F7EFE7",
-                mutedTextHex = "#A89587",
-                dividerHex = "#3F332C",
-                errorHex = "#F07167",
-                statusDoneHex = "#81C784",
-                statusPausedHex = "#F4B942",
-                statusPlannedHex = "#B09E90",
-                statusDroppedHex = "#F07167",
-                formatSeriesHex = "#E6A55C",
-                formatWebHex = "#C49BFF",
-                formatSingleHex = "#5EC2B7",
+                onAccentHex = "#191724",
+                backgroundHex = "#191724",
+                cardHex = "#1F1D2E",
+                pillHex = "#26233A",
+                textHex = "#E0DEF4",
+                mutedTextHex = "#908CAA",
+                dividerHex = "#403D52",
+                errorHex = "#EB6F92",
+                statusDoneHex = "#9CCFD8",
+                statusPausedHex = "#F6C177",
+                statusPlannedHex = "#908CAA",
+                statusDroppedHex = "#EB6F92",
+                formatSeriesHex = "#31748F",
+                formatWebHex = "#C4A7E7",
+                formatSingleHex = "#F6C177",
             ),
             isBuiltIn = true,
         ),
@@ -529,7 +532,13 @@ data class AppSettings(
     val enabledAnalyticsBlocks: Set<AnalyticsBlock> = AnalyticsBlock.DEFAULT_ENABLED,
     val summaryMetrics: List<SummaryMetricKey> = SummaryMetricKey.DEFAULT_ENABLED,
     val statusSortOrder: List<BookStatus> = BookStatusOrder.DEFAULT_ORDER,
-)
+    val libraryTitle: String = DEFAULT_LIBRARY_TITLE,
+) {
+    companion object {
+        const val DEFAULT_LIBRARY_TITLE = "Книги"
+        const val MAX_LIBRARY_TITLE_LENGTH = 30
+    }
+}
 
 @Immutable
 data class GoalsState(
@@ -578,6 +587,7 @@ class SettingsRepository(private val context: Context) {
         val ANALYTICS_ENABLED = stringPreferencesKey("v4_analytics_enabled")
         val SUMMARY_METRICS = stringPreferencesKey("v4_summary_metrics")
         val STATUS_SORT_ORDER = stringPreferencesKey("v4_status_sort_order")
+        val LIBRARY_TITLE = stringPreferencesKey("v4_library_title")
         val GOALS_JSON = stringPreferencesKey("goals")
         val LAST_SELECTED_TAB = stringPreferencesKey("last_selected_tab")
 
@@ -657,6 +667,11 @@ class SettingsRepository(private val context: Context) {
         val enabled = AnalyticsBlock.parseEnabled(prefs[Keys.ANALYTICS_ENABLED])
         val summaryMetrics = SummaryMetricKey.parseList(prefs[Keys.SUMMARY_METRICS])
         val statusSortOrder = BookStatusOrder.parseOrder(prefs[Keys.STATUS_SORT_ORDER])
+        val libraryTitle = prefs[Keys.LIBRARY_TITLE]
+            ?.trim()
+            ?.take(AppSettings.MAX_LIBRARY_TITLE_LENGTH)
+            ?.ifEmpty { null }
+            ?: AppSettings.DEFAULT_LIBRARY_TITLE
         return AppSettings(
             theme = theme,
             useDynamicColor = useDynamicColor,
@@ -675,6 +690,7 @@ class SettingsRepository(private val context: Context) {
             enabledAnalyticsBlocks = enabled,
             summaryMetrics = summaryMetrics,
             statusSortOrder = statusSortOrder,
+            libraryTitle = libraryTitle,
         )
     }
 
@@ -927,6 +943,16 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
+    suspend fun updateLibraryTitle(raw: String) {
+        val clean = raw.trim()
+            .take(AppSettings.MAX_LIBRARY_TITLE_LENGTH)
+            .ifEmpty { AppSettings.DEFAULT_LIBRARY_TITLE }
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.SCHEMA_VERSION] = CURRENT_SCHEMA_VERSION
+            prefs[Keys.LIBRARY_TITLE] = clean
+        }
+    }
+
     suspend fun updateGoal(goal: GoalKey, target: Int?) {
         val clean = target?.takeIf { it > 0 }
         context.settingsDataStore.edit { prefs ->
@@ -970,6 +996,10 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.ANALYTICS_ENABLED] = AnalyticsBlock.serializeEnabled(settings.enabledAnalyticsBlocks)
             prefs[Keys.SUMMARY_METRICS] = SummaryMetricKey.serializeList(settings.summaryMetrics)
             prefs[Keys.STATUS_SORT_ORDER] = BookStatusOrder.serializeOrder(settings.statusSortOrder)
+            prefs[Keys.LIBRARY_TITLE] = settings.libraryTitle
+                .trim()
+                .take(AppSettings.MAX_LIBRARY_TITLE_LENGTH)
+                .ifEmpty { AppSettings.DEFAULT_LIBRARY_TITLE }
         }
     }
 

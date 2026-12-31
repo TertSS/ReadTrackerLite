@@ -489,6 +489,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setLibraryTitle(title: String) {
+        viewModelScope.launch {
+            settingsRepository.updateLibraryTitle(title)
+            showSnackbar("Заголовок обновлён")
+        }
+    }
+
     fun setGoal(goal: GoalKey, target: Int?) {
         viewModelScope.launch { settingsRepository.updateGoal(goal, target) }
     }

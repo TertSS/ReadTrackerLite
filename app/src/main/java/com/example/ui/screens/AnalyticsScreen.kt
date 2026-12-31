@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -103,7 +104,7 @@ fun AnalyticsScreen(
             }
         },
     ) { innerPadding ->
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
@@ -114,7 +115,7 @@ fun AnalyticsScreen(
                     title = "Пока нет статистики",
                     subtitle = "Добавьте первую книгу, чтобы видеть распределение по словам, форматам и целям.",
                 )
-                return@Box
+                return@BoxWithConstraints
             }
 
             if (orderedVisibleBlocks.isEmpty()) {
@@ -122,92 +123,167 @@ fun AnalyticsScreen(
                     title = "Блоки аналитики скрыты",
                     subtitle = "Включите нужные разделы в настройках приложения.",
                 )
-                return@Box
+                return@BoxWithConstraints
             }
+
+            val useTwoColumnGrid = maxWidth >= 700.dp
 
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .widthIn(max = 760.dp)
+                    .widthIn(max = if (useTwoColumnGrid) 1040.dp else 760.dp)
                     .testTag("analytics_list"),
                 contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
+                    start = if (useTwoColumnGrid) 24.dp else 16.dp,
+                    end = if (useTwoColumnGrid) 24.dp else 16.dp,
                     top = 4.dp,
                     bottom = if (hasFloatingBottomBar) 124.dp else 36.dp,
                 ),
                 verticalArrangement = Arrangement.spacedBy(
-                    if (settings.showAnalyticsBlockTitles) 4.dp else 14.dp,
+                    if (settings.showAnalyticsBlockTitles) 6.dp else 14.dp,
                 ),
             ) {
-                orderedVisibleBlocks.forEach { block ->
-                    when (block) {
-                        AnalyticsBlock.SUMMARY -> {
-                            item(key = "block_summary") {
-                                TelegramSummaryCard(
-                                    metrics = metrics,
-                                    enabledMetrics = settings.summaryMetrics,
-                                )
-                            }
+                if (!useTwoColumnGrid) {
+                    orderedVisibleBlocks.forEach { block ->
+                        if (block == AnalyticsBlock.TOP_WORDS && metrics.topByWords.isEmpty()) {
+                            return@forEach
                         }
-
-                        AnalyticsBlock.FORMATS -> {
-                            item(key = "block_formats") {
-                                if (settings.showAnalyticsBlockTitles) {
-                                    EditorialSectionHeader(
-                                        title = "По форматам",
-                                        modifier = Modifier.padding(horizontal = 0.dp),
-                                    )
-                                }
-                                FormatsStackedCard(metrics = metrics)
-                            }
+                        item(key = "block_${block.key}") {
+                            AnalyticsBlockSection(
+                                block = block,
+                                metrics = metrics,
+                                goals = goals,
+                                enabledSummaryMetrics = settings.summaryMetrics,
+                                showTitle = settings.showAnalyticsBlockTitles,
+                                onOpenTitle = onOpenTitle,
+                            )
                         }
-
-                        AnalyticsBlock.STATUSES -> {
-                            item(key = "block_statuses") {
-                                if (settings.showAnalyticsBlockTitles) {
-                                    EditorialSectionHeader(
-                                        title = "По статусам",
-                                        modifier = Modifier.padding(horizontal = 0.dp),
-                                    )
-                                }
-                                StatusDistributionCard(metrics = metrics)
-                            }
-                        }
-
-                        AnalyticsBlock.TOP_WORDS -> {
-                            if (metrics.topByWords.isNotEmpty()) {
-                                item(key = "block_top_words") {
-                                    if (settings.showAnalyticsBlockTitles) {
-                                        EditorialSectionHeader(
-                                            title = "Топ по словам",
-                                            modifier = Modifier.padding(horizontal = 0.dp),
-                                        )
+                    }
+                } else {
+                    val renderable = orderedVisibleBlocks.filterNot {
+                        it == AnalyticsBlock.TOP_WORDS && metrics.topByWords.isEmpty()
+                    }
+                    // Render SUMMARY full-width and pair consecutive detail cards into 2 balanced columns
+                    val pendingRow = mutableListOf<AnalyticsBlock>()
+                    fun flushRow() {
+                        if (pendingRow.isEmpty()) return
+                        val rowBlocks = pendingRow.toList()
+                        pendingRow.clear()
+                        rowBlocks.chunked(2).forEach { pair ->
+                            item(key = "row_${pair.joinToString("_") { it.key }}") {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                    verticalAlignment = Alignment.Top,
+                                ) {
+                                    pair.forEach { block ->
+                                        Box(modifier = Modifier.weight(1f)) {
+                                            AnalyticsBlockSection(
+                                                block = block,
+                                                metrics = metrics,
+                                                goals = goals,
+                                                enabledSummaryMetrics = settings.summaryMetrics,
+                                                showTitle = settings.showAnalyticsBlockTitles,
+                                                onOpenTitle = onOpenTitle,
+                                            )
+                                        }
                                     }
-                                    TopWordsCard(
-                                        metrics = metrics,
-                                        onOpenTitle = onOpenTitle,
-                                    )
+                                    if (pair.size == 1) {
+                                        Spacer(Modifier.weight(1f))
+                                    }
                                 }
-                            }
-                        }
-
-                        AnalyticsBlock.GOALS -> {
-                            item(key = "block_goals") {
-                                if (settings.showAnalyticsBlockTitles) {
-                                    EditorialSectionHeader(
-                                        title = "Цели чтения",
-                                        modifier = Modifier.padding(horizontal = 0.dp),
-                                    )
-                                }
-                                GoalsCard(
-                                    metrics = metrics,
-                                    goals = goals,
-                                )
                             }
                         }
                     }
+                    renderable.forEach { block ->
+                        if (block == AnalyticsBlock.SUMMARY) {
+                            flushRow()
+                            item(key = "block_summary") {
+                                Box(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Box(modifier = Modifier.widthIn(max = 640.dp)) {
+                                        AnalyticsBlockSection(
+                                            block = block,
+                                            metrics = metrics,
+                                            goals = goals,
+                                            enabledSummaryMetrics = settings.summaryMetrics,
+                                            showTitle = settings.showAnalyticsBlockTitles,
+                                            onOpenTitle = onOpenTitle,
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            pendingRow += block
+                        }
+                    }
+                    flushRow()
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AnalyticsBlockSection(
+    block: AnalyticsBlock,
+    metrics: AnalyticsMetrics,
+    goals: GoalsState,
+    enabledSummaryMetrics: List<SummaryMetricKey>,
+    showTitle: Boolean,
+    onOpenTitle: (String) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        when (block) {
+            AnalyticsBlock.SUMMARY -> {
+                TelegramSummaryCard(
+                    metrics = metrics,
+                    enabledMetrics = enabledSummaryMetrics,
+                )
+            }
+            AnalyticsBlock.FORMATS -> {
+                if (showTitle) {
+                    EditorialSectionHeader(
+                        title = "По форматам",
+                        modifier = Modifier.padding(horizontal = 0.dp),
+                    )
+                }
+                FormatsStackedCard(metrics = metrics)
+            }
+            AnalyticsBlock.STATUSES -> {
+                if (showTitle) {
+                    EditorialSectionHeader(
+                        title = "По статусам",
+                        modifier = Modifier.padding(horizontal = 0.dp),
+                    )
+                }
+                StatusDistributionCard(metrics = metrics)
+            }
+            AnalyticsBlock.TOP_WORDS -> {
+                if (showTitle) {
+                    EditorialSectionHeader(
+                        title = "Топ по словам",
+                        modifier = Modifier.padding(horizontal = 0.dp),
+                    )
+                }
+                TopWordsCard(
+                    metrics = metrics,
+                    onOpenTitle = onOpenTitle,
+                )
+            }
+            AnalyticsBlock.GOALS -> {
+                if (showTitle) {
+                    EditorialSectionHeader(
+                        title = "Цели чтения",
+                        modifier = Modifier.padding(horizontal = 0.dp),
+                    )
+                }
+                GoalsCard(
+                    metrics = metrics,
+                    goals = goals,
+                )
             }
         }
     }
@@ -485,6 +561,8 @@ private fun StatusDistributionCard(metrics: AnalyticsMetrics) {
                     text = status.label,
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (count > 0) scheme.onSurface else scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
                 Text(
@@ -493,6 +571,8 @@ private fun StatusDistributionCard(metrics: AnalyticsMetrics) {
                         fontWeight = if (count > 0) FontWeight.SemiBold else FontWeight.Normal,
                     ),
                     color = if (count > 0) scheme.onSurface else scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false,
                 )
                 Text(
                     text = "$pct%",
@@ -623,6 +703,8 @@ private fun TopWordsCard(
                             fontWeight = FontWeight.SemiBold,
                         ),
                         color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        softWrap = false,
                     )
                 }
                 LibraryProgressBar(

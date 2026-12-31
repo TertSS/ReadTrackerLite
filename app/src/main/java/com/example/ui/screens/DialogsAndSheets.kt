@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -153,7 +154,7 @@ fun AccentColorSheet(
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy((-2).dp),
             ) {
                 AccentPresets.all.forEach { preset ->
                     val presetColor = parseHexColorOrNull(preset.hex) ?: MaterialTheme.colorScheme.primary
@@ -182,6 +183,7 @@ fun AccentColorSheet(
                         ),
                         modifier = Modifier
                             .testTag("accent_preset_${preset.name}")
+                            .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(50))
                             .clickable(role = Role.RadioButton) {
                                 hexInput = preset.hex

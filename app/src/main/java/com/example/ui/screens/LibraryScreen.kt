@@ -102,6 +102,7 @@ fun LibraryScreen(
     onChangeStatus: (String, BookStatus) -> Unit,
     onDeleteTitle: (String) -> Unit,
     hasFloatingBottomBar: Boolean = false,
+    selectedBookId: String? = null,
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var selectedFormat by remember { mutableStateOf<BookFormat?>(null) }
@@ -164,15 +165,21 @@ fun LibraryScreen(
                             start = 18.dp,
                             end = 18.dp,
                             top = 12.dp,
-                            bottom = if (settings.showSearchBar) 10.dp else 8.dp,
+                            bottom = when {
+                                settings.showSearchBar -> 6.dp
+                                settings.statusTabStyle == StatusTabStyle.UNDERLINE -> 4.dp
+                                else -> 8.dp
+                            },
                         ),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Start,
                 ) {
                     Text(
-                        text = "Книги",
+                        text = settings.libraryTitle.ifBlank { AppSettings.DEFAULT_LIBRARY_TITLE },
                         style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     )
                 }
 
@@ -190,7 +197,7 @@ fun LibraryScreen(
                             start = 16.dp,
                             end = 16.dp,
                             top = 0.dp,
-                            bottom = if (settings.statusTabStyle == StatusTabStyle.CHIPS) 9.dp else 6.dp,
+                            bottom = if (settings.statusTabStyle == StatusTabStyle.CHIPS) 5.dp else 2.dp,
                         ),
                     )
                 }
@@ -308,6 +315,7 @@ fun LibraryScreen(
                         BookCard(
                             item = book,
                             cardStyle = settings.cardStyle,
+                            selected = selectedBookId != null && book.id == selectedBookId,
                             onClick = { onOpenTitle(book.id) },
                             onLongClick = { quickActionBook = book },
                         )
@@ -396,22 +404,28 @@ private fun TelegramSearchBar(
     val scheme = MaterialTheme.colorScheme
     val isDark = relativeLuminance(scheme.surface) < 0.35
     val showBorders = LocalShowBlockBorders.current
-    Surface(
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(40.dp),
-        shape = RoundedCornerShape(50),
-        color = scheme.surfaceContainerLowest,
-        border = if (showBorders && isDark) {
-            BorderStroke(0.5.dp, Color.White.copy(alpha = 0.06f))
-        } else {
-            null
-        },
+            .height(48.dp),
+        contentAlignment = Alignment.Center,
     ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(40.dp),
+            shape = RoundedCornerShape(50),
+            color = scheme.surfaceContainerLowest,
+            border = if (showBorders && isDark) {
+                BorderStroke(0.5.dp, Color.White.copy(alpha = 0.06f))
+            } else {
+                null
+            },
+        ) {}
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = 14.dp, end = 4.dp),
+                .padding(start = 14.dp, end = 0.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
@@ -422,7 +436,9 @@ private fun TelegramSearchBar(
             )
             Spacer(Modifier.width(10.dp))
             Box(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = if (query.isNotEmpty()) 0.dp else 14.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 if (query.isEmpty()) {
@@ -489,7 +505,7 @@ fun TelegramFolderTabs(
                         20f * fontScale + if (style == StatusTabStyle.CHIPS) 14f else 12f
                     ).dp.roundToPx()
                     val slack = (placeable.height - visualFloor).coerceAtLeast(0)
-                    val desiredTop = if (style == StatusTabStyle.CHIPS) 4.dp.roundToPx() else 5.dp.roundToPx()
+                    val desiredTop = if (style == StatusTabStyle.CHIPS) 4.dp.roundToPx() else 8.dp.roundToPx()
                     val desiredBottom = if (style == StatusTabStyle.CHIPS) 5.dp.roundToPx() else 6.dp.roundToPx()
                     val trimTop = desiredTop.coerceAtMost(slack / 2)
                     val trimBottom = desiredBottom.coerceAtMost((slack - trimTop).coerceAtLeast(0))

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -59,24 +60,28 @@ fun BookCard(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
+    selected: Boolean = false,
 ) {
     when (cardStyle) {
         CardStyle.COZY -> TelegramBookRow(
             item = item,
             onClick = onClick,
             onLongClick = onLongClick,
+            selected = selected,
             modifier = modifier,
         )
         CardStyle.COMPACT -> CompactBookRow(
             item = item,
             onClick = onClick,
             onLongClick = onLongClick,
+            selected = selected,
             modifier = modifier,
         )
         CardStyle.MINIMAL -> MinimalBookRow(
             item = item,
             onClick = onClick,
             onLongClick = onLongClick,
+            selected = selected,
             modifier = modifier,
         )
     }
@@ -93,15 +98,18 @@ private fun TelegramBookRow(
     item: BookSummary,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    selected: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     val visual = rememberStatusColors(item.status)
     val fraction = item.progressFractionOrNull()
+    val bgColor = if (selected) scheme.primaryContainer.copy(alpha = 0.42f) else androidx.compose.ui.graphics.Color.Transparent
 
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .background(bgColor)
             .combinedClickable(
                 role = Role.Button,
                 onClick = onClick,
@@ -229,14 +237,17 @@ private fun CompactBookRow(
     item: BookSummary,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    selected: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     val visual = rememberStatusColors(item.status)
+    val bgColor = if (selected) scheme.primaryContainer.copy(alpha = 0.42f) else androidx.compose.ui.graphics.Color.Transparent
 
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .background(bgColor)
             .combinedClickable(
                 role = Role.Button,
                 onClick = onClick,
@@ -289,7 +300,7 @@ private fun CompactBookRow(
             Spacer(Modifier.width(12.dp))
             Surface(
                 shape = RoundedCornerShape(50),
-                color = scheme.surfaceContainerLowest,
+                color = scheme.surfaceContainerHigh,
             ) {
                 Text(
                     text = item.formattedWords,
@@ -314,14 +325,17 @@ private fun MinimalBookRow(
     item: BookSummary,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    selected: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     val visual = rememberStatusColors(item.status)
+    val bgColor = if (selected) scheme.primaryContainer.copy(alpha = 0.42f) else androidx.compose.ui.graphics.Color.Transparent
 
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .background(bgColor)
             .combinedClickable(
                 role = Role.Button,
                 onClick = onClick,
@@ -332,6 +346,7 @@ private fun MinimalBookRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 48.dp)
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),

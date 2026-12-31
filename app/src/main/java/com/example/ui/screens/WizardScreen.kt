@@ -6,18 +6,23 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -387,6 +392,7 @@ fun WizardScreen(
     }
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             LibraryTopBar(
@@ -401,8 +407,7 @@ fun WizardScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-                    .navigationBarsPadding()
-                    .imePadding(),
+                    .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
             ) {
                 HorizontalDivider(
                     thickness = 1.dp,
@@ -415,7 +420,7 @@ fun WizardScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .widthIn(max = 760.dp)
+                            .widthIn(max = 820.dp)
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
@@ -474,16 +479,17 @@ fun WizardScreen(
             }
         },
     ) { innerPadding ->
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
             contentAlignment = Alignment.TopCenter,
         ) {
+            val useTwoColVolumes = maxWidth >= 680.dp
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .widthIn(max = 760.dp)
+                    .widthIn(max = 820.dp)
                     .verticalScroll(scrollState)
                     .padding(horizontal = 16.dp, vertical = 4.dp),
             ) {
@@ -495,7 +501,7 @@ fun WizardScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 10.dp),
+                            .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         LibraryTextField(
@@ -603,50 +609,111 @@ fun WizardScreen(
                                     )
 
                                     if (perVolumeMode) {
-                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            volumeDrafts.forEachIndexed { idx, draft ->
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                ) {
-                                                    LibraryTextField(
-                                                        value = draft.number,
-                                                        onValueChange = { raw ->
-                                                            volumeDrafts[idx] = draft.copy(
-                                                                number = sanitizeDecimalInput(raw, maxLen = 7),
-                                                            )
-                                                            formError = null
-                                                        },
-                                                        label = "Том",
-                                                        placeholder = "${idx + 1}",
-                                                        allowDecimal = true,
-                                                        imeAction = ImeAction.Next,
-                                                        modifier = Modifier.width(88.dp),
-                                                        textFieldModifier = Modifier.testTag("volume_number_$idx"),
-                                                    )
-                                                    LibraryTextField(
-                                                        value = draft.words,
-                                                        onValueChange = { raw ->
-                                                            volumeDrafts[idx] = draft.copy(words = digitsOnly(raw))
-                                                            formError = null
-                                                        },
-                                                        label = "Слов",
-                                                        numeric = true,
-                                                        imeAction = ImeAction.Next,
-                                                        modifier = Modifier.weight(1f),
-                                                        textFieldModifier = Modifier.testTag("volume_words_$idx"),
-                                                    )
-                                                    if (volumeDrafts.size > 1) {
-                                                        IconButton(
-                                                            onClick = { volumeDrafts.removeAt(idx) },
-                                                        ) {
-                                                            Icon(
-                                                                imageVector = AppIcons.Trash,
-                                                                contentDescription = "Удалить том",
-                                                                tint = MaterialTheme.colorScheme.error,
-                                                                modifier = Modifier.size(20.dp),
-                                                            )
+                                        if (useTwoColVolumes && volumeDrafts.size > 1) {
+                                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                volumeDrafts.indices.chunked(2).forEach { pair ->
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                                    ) {
+                                                        pair.forEach { idx ->
+                                                            val draft = volumeDrafts[idx]
+                                                            Row(
+                                                                modifier = Modifier.weight(1f),
+                                                                verticalAlignment = Alignment.CenterVertically,
+                                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                            ) {
+                                                                LibraryTextField(
+                                                                    value = draft.number,
+                                                                    onValueChange = { raw ->
+                                                                        volumeDrafts[idx] = draft.copy(
+                                                                            number = sanitizeDecimalInput(raw, maxLen = 7),
+                                                                        )
+                                                                        formError = null
+                                                                    },
+                                                                    label = "Том",
+                                                                    placeholder = "${idx + 1}",
+                                                                    allowDecimal = true,
+                                                                    imeAction = ImeAction.Next,
+                                                                    modifier = Modifier.width(84.dp),
+                                                                    textFieldModifier = Modifier.testTag("volume_number_$idx"),
+                                                                )
+                                                                LibraryTextField(
+                                                                    value = draft.words,
+                                                                    onValueChange = { raw ->
+                                                                        volumeDrafts[idx] = draft.copy(words = digitsOnly(raw))
+                                                                        formError = null
+                                                                    },
+                                                                    label = "Слов",
+                                                                    numeric = true,
+                                                                    imeAction = ImeAction.Next,
+                                                                    modifier = Modifier.weight(1f),
+                                                                    textFieldModifier = Modifier.testTag("volume_words_$idx"),
+                                                                )
+                                                                IconButton(
+                                                                    onClick = { volumeDrafts.removeAt(idx) },
+                                                                ) {
+                                                                    Icon(
+                                                                        imageVector = AppIcons.Trash,
+                                                                        contentDescription = "Удалить том",
+                                                                        tint = MaterialTheme.colorScheme.error,
+                                                                        modifier = Modifier.size(20.dp),
+                                                                    )
+                                                                }
+                                                            }
+                                                        }
+                                                        if (pair.size == 1) {
+                                                            Spacer(Modifier.weight(1f))
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        } else {
+                                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                volumeDrafts.forEachIndexed { idx, draft ->
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                    ) {
+                                                        LibraryTextField(
+                                                            value = draft.number,
+                                                            onValueChange = { raw ->
+                                                                volumeDrafts[idx] = draft.copy(
+                                                                    number = sanitizeDecimalInput(raw, maxLen = 7),
+                                                                )
+                                                                formError = null
+                                                            },
+                                                            label = "Том",
+                                                            placeholder = "${idx + 1}",
+                                                            allowDecimal = true,
+                                                            imeAction = ImeAction.Next,
+                                                            modifier = Modifier.width(88.dp),
+                                                            textFieldModifier = Modifier.testTag("volume_number_$idx"),
+                                                        )
+                                                        LibraryTextField(
+                                                            value = draft.words,
+                                                            onValueChange = { raw ->
+                                                                volumeDrafts[idx] = draft.copy(words = digitsOnly(raw))
+                                                                formError = null
+                                                            },
+                                                            label = "Слов",
+                                                            numeric = true,
+                                                            imeAction = ImeAction.Next,
+                                                            modifier = Modifier.weight(1f),
+                                                            textFieldModifier = Modifier.testTag("volume_words_$idx"),
+                                                        )
+                                                        if (volumeDrafts.size > 1) {
+                                                            IconButton(
+                                                                onClick = { volumeDrafts.removeAt(idx) },
+                                                            ) {
+                                                                Icon(
+                                                                    imageVector = AppIcons.Trash,
+                                                                    contentDescription = "Удалить том",
+                                                                    tint = MaterialTheme.colorScheme.error,
+                                                                    modifier = Modifier.size(20.dp),
+                                                                )
+                                                            }
                                                         }
                                                     }
                                                 }
@@ -724,6 +791,7 @@ fun WizardScreen(
                                             label = "Всего томов в серии",
                                             placeholder = "Необязательно",
                                             allowDecimal = true,
+                                            imeAction = ImeAction.Done,
                                         )
                                     }
                                 }
@@ -751,7 +819,9 @@ fun WizardScreen(
                                     rangeDrafts.forEachIndexed { idx, draft ->
                                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                             Row(
-                                                modifier = Modifier.fillMaxWidth(),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .heightIn(min = 48.dp),
                                                 horizontalArrangement = Arrangement.SpaceBetween,
                                                 verticalAlignment = Alignment.CenterVertically,
                                             ) {
@@ -891,6 +961,7 @@ fun WizardScreen(
                                         label = "Всего глав",
                                         placeholder = "Необязательно",
                                         allowDecimal = true,
+                                        imeAction = ImeAction.Done,
                                     )
                                 }
                             }
