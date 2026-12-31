@@ -295,6 +295,13 @@ class ReadTrackerLogicTest {
                 com.example.data.settings.SummaryMetricKey.WORDS,
                 com.example.data.settings.SummaryMetricKey.VOLUMES_READ,
             ),
+            statusSortOrder = listOf(
+                BookStatus.READING,
+                BookStatus.DONE,
+                BookStatus.PAUSED,
+                BookStatus.PLANNED,
+                BookStatus.DROPPED,
+            ),
         )
         val setJson = BackupSerializer.exportSettingsJson(settings)
         val parsedSet = BackupSerializer.parseSettingsJson(setJson, AppSettings())
@@ -325,5 +332,36 @@ class ReadTrackerLogicTest {
         assertEquals("томов", pluralRu(11, "том", "тома", "томов"))
         assertEquals("глава", pluralRu(101, "глава", "главы", "глав"))
         assertEquals("глав", pluralRu(111, "глава", "главы", "глав"))
+    }
+
+    @Test
+    fun groupBookSummariesSortsByDefaultAndCustomStatusOrder() {
+        val books = listOf(
+            BookItem(id = "done1", name = "Done", status = BookStatus.DONE, updatedAt = 500L).toSummary(),
+            BookItem(id = "drop1", name = "Dropped", status = BookStatus.DROPPED, updatedAt = 400L).toSummary(),
+            BookItem(id = "pause1", name = "Paused", status = BookStatus.PAUSED, updatedAt = 300L).toSummary(),
+            BookItem(id = "read_old", name = "Read Old", status = BookStatus.READING, updatedAt = 100L).toSummary(),
+            BookItem(id = "read_new", name = "Read New", status = BookStatus.READING, updatedAt = 200L).toSummary(),
+            BookItem(id = "plan1", name = "Planned", status = BookStatus.PLANNED, updatedAt = 50L).toSummary(),
+        )
+
+        val defaultGrouped = groupBookSummariesByTab(books)
+        assertEquals(
+            listOf("plan1", "read_new", "read_old", "pause1", "drop1", "done1"),
+            defaultGrouped[LibraryTab.ALL]?.map { it.id },
+        )
+
+        val customOrder = listOf(
+            BookStatus.DONE,
+            BookStatus.READING,
+            BookStatus.PLANNED,
+            BookStatus.PAUSED,
+            BookStatus.DROPPED,
+        )
+        val customGrouped = groupBookSummariesByTab(books, customOrder)
+        assertEquals(
+            listOf("done1", "read_new", "read_old", "plan1", "pause1", "drop1"),
+            customGrouped[LibraryTab.ALL]?.map { it.id },
+        )
     }
 }

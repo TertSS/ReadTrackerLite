@@ -8,6 +8,7 @@ import com.example.data.model.VolumeEntry
 import com.example.data.model.formatCountNumber
 import com.example.data.settings.AccentPresets
 import com.example.data.settings.AppSettings
+import com.example.data.settings.BookStatusOrder
 import com.example.data.settings.CardStyle
 import com.example.data.settings.ColorThemePreset
 import com.example.data.settings.CustomColors
@@ -412,6 +413,10 @@ object BackupSerializer {
             "summaryMetrics",
             JSONArray(com.example.data.settings.SummaryMetricKey.entries.filter { it in s.summaryMetrics }.map { it.key }),
         )
+        settingsObj.put(
+            "statusSortOrder",
+            JSONArray(BookStatusOrder.normalizeOrder(s.statusSortOrder).map { it.key }),
+        )
         root.put("settings", settingsObj)
         return root.toString(2)
     }
@@ -543,6 +548,13 @@ object BackupSerializer {
             list.ifEmpty { current.summaryMetrics }
         } ?: current.summaryMetrics
 
+        val statusSortOrder = obj.optJSONArray("statusSortOrder")?.let { arr ->
+            val list = (0 until arr.length()).mapNotNull { idx ->
+                BookStatus.fromKeyOrLegacy(arr.optString(idx))
+            }
+            BookStatusOrder.normalizeOrder(list)
+        } ?: current.statusSortOrder
+
         return AppSettings(
             theme = theme,
             useDynamicColor = useDynamicColor,
@@ -560,6 +572,7 @@ object BackupSerializer {
             analyticsBlockOrder = blockOrder,
             enabledAnalyticsBlocks = enabledBlocks,
             summaryMetrics = summaryMetrics,
+            statusSortOrder = statusSortOrder,
         )
     }
 }

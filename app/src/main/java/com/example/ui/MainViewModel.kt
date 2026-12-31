@@ -17,6 +17,7 @@ import com.example.data.repository.LibraryRepository
 import com.example.data.settings.AnalyticsBlock
 import com.example.data.settings.AppFontOption
 import com.example.data.settings.AppSettings
+import com.example.data.settings.BookStatusOrder
 import com.example.data.settings.CardStyle
 import com.example.data.settings.ColorRole
 import com.example.data.settings.ColorThemePreset
@@ -35,6 +36,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -178,9 +181,16 @@ internal fun computeAnalyticsMetrics(list: List<BookSummary>): AnalyticsMetrics 
     )
 }
 
-internal fun groupBookSummariesByTab(list: List<BookSummary>): Map<LibraryTab, List<BookSummary>> {
+internal fun groupBookSummariesByTab(
+    list: List<BookSummary>,
+    statusOrder: List<BookStatus> = BookStatusOrder.DEFAULT_ORDER,
+): Map<LibraryTab, List<BookSummary>> {
+    val orderRank = BookStatusOrder.normalizeOrder(statusOrder)
+        .withIndex()
+        .associate { it.value to it.index }
     val sorted = list.sortedWith(
-        compareByDescending<BookSummary> { it.updatedAt }
+        compareBy<BookSummary> { orderRank[it.status] ?: Int.MAX_VALUE }
+            .thenByDescending { it.updatedAt }
             .thenByDescending { it.createdAt }
             .thenBy { it.id },
     )
@@ -193,7 +203,6 @@ internal fun groupBookSummariesByTab(list: List<BookSummary>): Map<LibraryTab, L
 private data class ProcessedLibraryState(
     val loaded: Boolean,
     val summaries: List<BookSummary>,
-    val byTab: Map<LibraryTab, List<BookSummary>>,
     val metrics: AnalyticsMetrics,
 )
 
@@ -224,7 +233,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             ProcessedLibraryState(
                 loaded = true,
                 summaries = list,
-                byTab = groupBookSummariesByTab(list),
                 metrics = computeAnalyticsMetrics(list),
             )
         }
@@ -235,7 +243,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             initialValue = ProcessedLibraryState(
                 loaded = false,
                 summaries = emptyList(),
-                byTab = LibraryTab.entries.associateWith { emptyList() },
                 metrics = AnalyticsMetrics(),
             ),
         )
@@ -248,8 +255,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             initialValue = emptyList(),
         )
 
-    val booksByTab: StateFlow<Map<LibraryTab, List<BookSummary>>> = processedLibrary
-        .map { it.byTab }
+    val booksByTab: StateFlow<Map<LibraryTab, List<BookSummary>>> = combine(
+        processedLibrary,
+        settings.map { it.statusSortOrder }.distinctUntilChanged(),
+    ) { state, statusOrder ->
+        groupBookSummariesByTab(state.summaries, statusOrder)
+    }
+        .flowOn(Dispatchers.Default)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.Eagerly,
@@ -463,6 +475,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun toggleSummaryMetric(metric: SummaryMetricKey, enabled: Boolean) {
         viewModelScope.launch { settingsRepository.toggleSummaryMetric(metric, enabled) }
+    }
+
+    fun moveStatusOrder(status: BookStatus, delta: Int) {
+        viewModelScope.launch { settingsRepository.moveStatusOrder(status, delta) }
+    }
+
+    fun resetStatusOrder() {
+        viewModelScope.launch {
+            settingsRepository.resetStatusOrder()
+            showSnackbar("Порядок статусов сброшен")
+        }
     }
 
     fun setGoal(goal: GoalKey, target: Int?) {

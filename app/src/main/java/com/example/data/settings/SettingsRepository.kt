@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.data.model.BookStatus
 import com.example.data.model.LibraryTab
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -166,6 +167,31 @@ enum class SummaryMetricKey(
         fun serializeList(list: List<SummaryMetricKey>): String =
             entries.filter { it in list }.joinToString(",") { it.key }
     }
+}
+
+object BookStatusOrder {
+    val DEFAULT_ORDER: List<BookStatus> = listOf(
+        BookStatus.PLANNED,
+        BookStatus.READING,
+        BookStatus.PAUSED,
+        BookStatus.DROPPED,
+        BookStatus.DONE,
+    )
+
+    fun normalizeOrder(raw: List<BookStatus>): List<BookStatus> {
+        val distinct = raw.distinct()
+        val missing = DEFAULT_ORDER.filter { it !in distinct }
+        return distinct + missing
+    }
+
+    fun parseOrder(raw: String?): List<BookStatus> {
+        if (raw.isNullOrBlank()) return DEFAULT_ORDER
+        val parsed = raw.split(",").mapNotNull { BookStatus.fromKeyOrLegacy(it) }
+        return normalizeOrder(parsed)
+    }
+
+    fun serializeOrder(order: List<BookStatus>): String =
+        normalizeOrder(order).joinToString(",") { it.key }
 }
 
 @Immutable
@@ -502,6 +528,7 @@ data class AppSettings(
     val analyticsBlockOrder: List<AnalyticsBlock> = AnalyticsBlock.DEFAULT_ORDER,
     val enabledAnalyticsBlocks: Set<AnalyticsBlock> = AnalyticsBlock.DEFAULT_ENABLED,
     val summaryMetrics: List<SummaryMetricKey> = SummaryMetricKey.DEFAULT_ENABLED,
+    val statusSortOrder: List<BookStatus> = BookStatusOrder.DEFAULT_ORDER,
 )
 
 @Immutable
@@ -550,6 +577,7 @@ class SettingsRepository(private val context: Context) {
         val ANALYTICS_ORDER = stringPreferencesKey("v4_analytics_order")
         val ANALYTICS_ENABLED = stringPreferencesKey("v4_analytics_enabled")
         val SUMMARY_METRICS = stringPreferencesKey("v4_summary_metrics")
+        val STATUS_SORT_ORDER = stringPreferencesKey("v4_status_sort_order")
         val GOALS_JSON = stringPreferencesKey("goals")
         val LAST_SELECTED_TAB = stringPreferencesKey("last_selected_tab")
 
@@ -628,6 +656,7 @@ class SettingsRepository(private val context: Context) {
         val order = AnalyticsBlock.parseOrder(prefs[Keys.ANALYTICS_ORDER])
         val enabled = AnalyticsBlock.parseEnabled(prefs[Keys.ANALYTICS_ENABLED])
         val summaryMetrics = SummaryMetricKey.parseList(prefs[Keys.SUMMARY_METRICS])
+        val statusSortOrder = BookStatusOrder.parseOrder(prefs[Keys.STATUS_SORT_ORDER])
         return AppSettings(
             theme = theme,
             useDynamicColor = useDynamicColor,
@@ -645,6 +674,7 @@ class SettingsRepository(private val context: Context) {
             analyticsBlockOrder = order,
             enabledAnalyticsBlocks = enabled,
             summaryMetrics = summaryMetrics,
+            statusSortOrder = statusSortOrder,
         )
     }
 
@@ -876,6 +906,27 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
+    suspend fun moveStatusOrder(status: BookStatus, delta: Int) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.SCHEMA_VERSION] = CURRENT_SCHEMA_VERSION
+            val list = BookStatusOrder.parseOrder(prefs[Keys.STATUS_SORT_ORDER]).toMutableList()
+            val index = list.indexOf(status)
+            val targetIndex = index + delta
+            if (index != -1 && targetIndex in list.indices) {
+                list.removeAt(index)
+                list.add(targetIndex, status)
+                prefs[Keys.STATUS_SORT_ORDER] = BookStatusOrder.serializeOrder(list)
+            }
+        }
+    }
+
+    suspend fun resetStatusOrder() {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.SCHEMA_VERSION] = CURRENT_SCHEMA_VERSION
+            prefs[Keys.STATUS_SORT_ORDER] = BookStatusOrder.serializeOrder(BookStatusOrder.DEFAULT_ORDER)
+        }
+    }
+
     suspend fun updateGoal(goal: GoalKey, target: Int?) {
         val clean = target?.takeIf { it > 0 }
         context.settingsDataStore.edit { prefs ->
@@ -918,6 +969,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.ANALYTICS_ORDER] = AnalyticsBlock.serializeOrder(settings.analyticsBlockOrder)
             prefs[Keys.ANALYTICS_ENABLED] = AnalyticsBlock.serializeEnabled(settings.enabledAnalyticsBlocks)
             prefs[Keys.SUMMARY_METRICS] = SummaryMetricKey.serializeList(settings.summaryMetrics)
+            prefs[Keys.STATUS_SORT_ORDER] = BookStatusOrder.serializeOrder(settings.statusSortOrder)
         }
     }
 

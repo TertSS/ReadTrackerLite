@@ -37,6 +37,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -65,6 +66,7 @@ import com.example.data.settings.AccentPresets
 import com.example.data.settings.AnalyticsBlock
 import com.example.data.settings.AppFontOption
 import com.example.data.settings.AppSettings
+import com.example.data.settings.BookStatusOrder
 import com.example.data.settings.CardStyle
 import com.example.data.settings.ColorRole
 import com.example.data.settings.ColorThemePreset
@@ -90,6 +92,7 @@ import com.example.ui.theme.LocalCustomColors
 import com.example.ui.theme.TelegramPalette
 import com.example.ui.theme.parseHexColorOrNull
 import com.example.ui.theme.relativeLuminance
+import com.example.ui.theme.rememberStatusColors
 import com.example.ui.theme.resolveColorRoleColor
 import com.example.ui.theme.tabular
 import com.example.ui.theme.toHexString
@@ -614,75 +617,161 @@ fun SettingsScreen(
     // Bottom sheet: Card styles & status tab style with live preview
     if (activeSheet == SettingsSheet.CARDS) {
         val tabStyles = StatusTabStyle.entries
+        val orderedStatuses = BookStatusOrder.normalizeOrder(settings.statusSortOrder)
+        val isDefaultOrder = orderedStatuses == BookStatusOrder.DEFAULT_ORDER
         LibraryBottomSheet(onDismissRequest = { activeSheet = null }) {
-            Text(
-                text = "Отображение книг",
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
-            )
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(MaterialTheme.colorScheme.surface),
+                    .verticalScroll(rememberScrollState()),
             ) {
-                TelegramFolderTabs(
-                    selectedTab = LibraryTab.ALL,
-                    countsByTab = mapOf(
-                        LibraryTab.ALL to 3,
-                        LibraryTab.READING to 1,
-                        LibraryTab.PLANNED to 2,
-                    ),
-                    style = settings.statusTabStyle,
-                    tabs = listOf(LibraryTab.ALL, LibraryTab.READING, LibraryTab.PLANNED),
-                    onSelectTab = {},
-                    modifier = Modifier.padding(
-                        top = 10.dp,
-                        bottom = if (settings.statusTabStyle == StatusTabStyle.CHIPS) 4.dp else 0.dp,
-                    ),
+                Text(
+                    text = "Отображение книг",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
                 )
-                BookCard(
-                    item = PreviewBookSample,
-                    cardStyle = settings.cardStyle,
-                    onClick = {},
-                    onLongClick = {},
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surface),
+                ) {
+                    TelegramFolderTabs(
+                        selectedTab = LibraryTab.ALL,
+                        countsByTab = mapOf(
+                            LibraryTab.ALL to 3,
+                            LibraryTab.READING to 1,
+                            LibraryTab.PLANNED to 2,
+                        ),
+                        style = settings.statusTabStyle,
+                        tabs = listOf(LibraryTab.ALL, LibraryTab.READING, LibraryTab.PLANNED),
+                        onSelectTab = {},
+                        modifier = Modifier.padding(
+                            top = 10.dp,
+                            bottom = if (settings.statusTabStyle == StatusTabStyle.CHIPS) 4.dp else 0.dp,
+                        ),
+                    )
+                    BookCard(
+                        item = PreviewBookSample,
+                        cardStyle = settings.cardStyle,
+                        onClick = {},
+                        onLongClick = {},
+                    )
+                }
+                Text(
+                    text = "Вкладки статусов",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 6.dp),
                 )
-            }
-            Text(
-                text = "Вкладки статусов",
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 6.dp),
-            )
-            Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) {
-                LibrarySegmentedRow(
-                    options = tabStyles.map { it.label },
-                    selectedIndex = tabStyles.indexOf(settings.statusTabStyle).coerceAtLeast(0),
-                    onSelect = { idx -> viewModel.setStatusTabStyle(tabStyles[idx]) },
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    modifier = Modifier.testTag("status_tab_style_segmented"),
+                Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) {
+                    LibrarySegmentedRow(
+                        options = tabStyles.map { it.label },
+                        selectedIndex = tabStyles.indexOf(settings.statusTabStyle).coerceAtLeast(0),
+                        onSelect = { idx -> viewModel.setStatusTabStyle(tabStyles[idx]) },
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        modifier = Modifier.testTag("status_tab_style_segmented"),
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                SectionDivider(insetStart = 20.dp, insetEnd = 20.dp)
+                Text(
+                    text = "Стиль карточек",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 2.dp),
                 )
-            }
-            Spacer(Modifier.height(8.dp))
-            SectionDivider(insetStart = 20.dp, insetEnd = 20.dp)
-            Text(
-                text = "Стиль карточек",
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 2.dp),
-            )
-            CardStyle.entries.forEachIndexed { idx, style ->
-                LibraryRadioListItem(
-                    headline = style.label,
-                    supporting = style.subtitle,
-                    selected = settings.cardStyle == style,
-                    onClick = { viewModel.setCardStyle(style) },
-                    modifier = Modifier.testTag("card_style_${style.key}"),
-                )
-                if (idx < CardStyle.entries.lastIndex) {
-                    SectionDivider(insetStart = 20.dp, insetEnd = 20.dp)
+                CardStyle.entries.forEachIndexed { idx, style ->
+                    LibraryRadioListItem(
+                        headline = style.label,
+                        supporting = style.subtitle,
+                        selected = settings.cardStyle == style,
+                        onClick = { viewModel.setCardStyle(style) },
+                        modifier = Modifier.testTag("card_style_${style.key}"),
+                    )
+                    if (idx < CardStyle.entries.lastIndex) {
+                        SectionDivider(insetStart = 20.dp, insetEnd = 20.dp)
+                    }
+                }
+                SectionDivider(insetStart = 20.dp, insetEnd = 20.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 20.dp, end = 12.dp, top = 8.dp, bottom = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = "Порядок статусов в списке",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (!isDefaultOrder) {
+                        TextButton(
+                            onClick = { viewModel.resetStatusOrder() },
+                            modifier = Modifier.testTag("status_order_reset"),
+                        ) {
+                            Text(
+                                text = "Сбросить",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                }
+                orderedStatuses.forEachIndexed { idx, status ->
+                    val statusColor = rememberStatusColors(status).accent
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 20.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(9.dp)
+                                .clip(CircleShape)
+                                .background(statusColor),
+                        )
+                        Text(
+                            text = "${idx + 1}. ${status.label}",
+                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = 12.dp),
+                        )
+                        IconButton(
+                            onClick = { viewModel.moveStatusOrder(status, -1) },
+                            enabled = idx > 0,
+                            modifier = Modifier.testTag("status_order_up_${status.key}"),
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.ArrowUp,
+                                contentDescription = "Переместить вверх",
+                            )
+                        }
+                        IconButton(
+                            onClick = { viewModel.moveStatusOrder(status, +1) },
+                            enabled = idx < orderedStatuses.lastIndex,
+                            modifier = Modifier.testTag("status_order_down_${status.key}"),
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.ArrowDown,
+                                contentDescription = "Переместить вниз",
+                            )
+                        }
+                    }
+                    if (idx < orderedStatuses.lastIndex) {
+                        SectionDivider(insetStart = 20.dp, insetEnd = 20.dp)
+                    }
                 }
             }
         }
