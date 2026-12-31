@@ -847,6 +847,7 @@ fun LibraryTextField(
     error: String? = null,
     helper: String? = null,
     numeric: Boolean = false,
+    allowDecimal: Boolean = false,
     imeAction: ImeAction = ImeAction.Next,
     onImeAction: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
@@ -889,13 +890,17 @@ fun LibraryTextField(
         } else {
             null
         },
-        textStyle = if (numeric) {
+        textStyle = if (numeric || allowDecimal) {
             MaterialTheme.typography.bodyLarge.tabular()
         } else {
             MaterialTheme.typography.bodyLarge
         },
         keyboardOptions = KeyboardOptions(
-            keyboardType = if (numeric) KeyboardType.Number else KeyboardType.Text,
+            keyboardType = when {
+                allowDecimal -> KeyboardType.Decimal
+                numeric -> KeyboardType.Number
+                else -> KeyboardType.Text
+            },
             imeAction = imeAction,
         ),
         keyboardActions = KeyboardActions(

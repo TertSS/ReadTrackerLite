@@ -36,16 +36,16 @@ import com.example.ui.theme.rememberStatusColors
 import com.example.ui.theme.tabular
 
 private fun BookSummary.progressFractionOrNull(): Float? = when (format) {
-    BookFormat.SERIES -> if (!countVolumes || ongoing || totalVolumes == null || totalVolumes <= 0) {
+    BookFormat.SERIES -> if (!countVolumes || ongoing || totalVolumes == null || totalVolumes <= 0.0) {
         null
     } else {
         (readVolumes.toFloat() / totalVolumes.toFloat()).coerceIn(0f, 1f)
     }
     BookFormat.SINGLE -> {
-        val denom = totalVolumes?.takeIf { it > 0 } ?: 1
+        val denom = totalVolumes?.takeIf { it > 0.0 } ?: 1.0
         (readVolumes.toFloat() / denom.toFloat()).coerceIn(0f, 1f)
     }
-    BookFormat.WEB -> if (ongoing || totalChapters == null || totalChapters <= 0) {
+    BookFormat.WEB -> if (ongoing || totalChapters == null || totalChapters <= 0.0) {
         null
     } else {
         (readChapters.toFloat() / totalChapters.toFloat()).coerceIn(0f, 1f)

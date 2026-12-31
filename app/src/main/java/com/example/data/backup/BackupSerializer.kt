@@ -5,6 +5,7 @@ import com.example.data.model.BookItem
 import com.example.data.model.BookStatus
 import com.example.data.model.ChapterRange
 import com.example.data.model.VolumeEntry
+import com.example.data.model.formatCountNumber
 import com.example.data.settings.AccentPresets
 import com.example.data.settings.AppSettings
 import com.example.data.settings.CardStyle
@@ -16,7 +17,7 @@ import com.example.data.settings.ThemeMode
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
-import kotlin.math.roundToInt
+import kotlin.math.round
 
 class UnsupportedVersionException(message: String) : IllegalArgumentException(message)
 class InvalidBackupFormatException(message: String) : IllegalArgumentException(message)
@@ -46,6 +47,11 @@ object BackupSerializer {
                 obj.put("perVolume", false)
                 obj.put("manualWords", t.manualWords)
                 obj.put("manualVolumes", t.manualVolumes)
+            }
+            if (!t.perChapterMode) {
+                obj.put("perChapter", false)
+                obj.put("manualWords", t.manualWords)
+                obj.put("manualChapters", t.manualChapters)
             }
             val volArr = JSONArray()
             t.volumes.forEach { v ->
@@ -136,18 +142,23 @@ object BackupSerializer {
                 false
             }
 
-            fun optPositiveOrNull(key: String): Int? {
+            fun optPositiveDoubleOrNull(key: String): Double? {
                 if (!obj.has(key) || obj.isNull(key)) return null
                 val num = obj.opt(key) as? Number ?: throw InvalidBackupFormatException("Неверный формат файла")
-                val v = num.toInt()
-                if (v < 0) throw InvalidBackupFormatException("Неверный формат файла")
-                return v.takeIf { it > 0 }
+                val v = round(num.toDouble() * 100.0) / 100.0
+                if (!v.isFinite() || v < 0.0) throw InvalidBackupFormatException("Неверный формат файла")
+                return v.takeIf { it > 0.0 }
             }
 
-            val totalVolumes = optPositiveOrNull("totalVolumes")
-            val totalChapters = optPositiveOrNull("totalChapters")
+            val totalVolumes = optPositiveDoubleOrNull("totalVolumes")
+            val totalChapters = optPositiveDoubleOrNull("totalChapters")
             val perVolume = if (obj.has("perVolume")) {
                 (obj.opt("perVolume") as? Boolean) ?: throw InvalidBackupFormatException("Неверный формат файла")
+            } else {
+                true
+            }
+            val perChapter = if (obj.has("perChapter")) {
+                (obj.opt("perChapter") as? Boolean) ?: throw InvalidBackupFormatException("Неверный формат файла")
             } else {
                 true
             }
@@ -159,22 +170,33 @@ object BackupSerializer {
             }
             val manualVolumes = if (obj.has("manualVolumes") && !obj.isNull("manualVolumes")) {
                 val n = obj.opt("manualVolumes") as? Number ?: throw InvalidBackupFormatException("Неверный формат файла")
-                n.toInt().also { if (it < 0) throw InvalidBackupFormatException("Неверный формат файла") }
+                (round(n.toDouble() * 100.0) / 100.0).also {
+                    if (!it.isFinite() || it < 0.0) throw InvalidBackupFormatException("Неверный формат файла")
+                }
             } else {
-                0
+                0.0
+            }
+            val manualChapters = if (obj.has("manualChapters") && !obj.isNull("manualChapters")) {
+                val n = obj.opt("manualChapters") as? Number ?: throw InvalidBackupFormatException("Неверный формат файла")
+                (round(n.toDouble() * 100.0) / 100.0).also {
+                    if (!it.isFinite() || it < 0.0) throw InvalidBackupFormatException("Неверный формат файла")
+                }
+            } else {
+                0.0
             }
 
             val volumes = mutableListOf<VolumeEntry>()
-            val seenNumbers = mutableSetOf<Int>()
+            val seenNumbers = mutableSetOf<String>()
             val rawVolumes = obj.optJSONArray("volumes")
             if (rawVolumes != null) {
                 for (j in 0 until rawVolumes.length()) {
                     val vObj = rawVolumes.optJSONObject(j) ?: throw InvalidBackupFormatException("Неверный формат файла")
-                    val num = (vObj.opt("number") as? Number)?.toInt()
+                    val num = (vObj.opt("number") as? Number)?.toDouble()
+                        ?.let { round(it * 100.0) / 100.0 }
                         ?: throw InvalidBackupFormatException("Неверный формат файла")
                     val words = (vObj.opt("words") as? Number)?.toInt()
                         ?: throw InvalidBackupFormatException("Неверный формат файла")
-                    if (num < 1 || words < 0 || !seenNumbers.add(num)) {
+                    if (!num.isFinite() || num < 0.0 || words < 0 || !seenNumbers.add(formatCountNumber(num))) {
                         throw InvalidBackupFormatException("Неверный формат файла")
                     }
                     volumes.add(VolumeEntry(bookId = id, volumeNumber = num, wordCount = words))
@@ -186,13 +208,15 @@ object BackupSerializer {
             if (rawRanges != null) {
                 for (j in 0 until rawRanges.length()) {
                     val rObj = rawRanges.optJSONObject(j) ?: throw InvalidBackupFormatException("Неверный формат файла")
-                    val from = (rObj.opt("from") as? Number)?.toInt()
+                    val from = (rObj.opt("from") as? Number)?.toDouble()
+                        ?.let { round(it * 100.0) / 100.0 }
                         ?: throw InvalidBackupFormatException("Неверный формат файла")
-                    val to = (rObj.opt("to") as? Number)?.toInt()
+                    val to = (rObj.opt("to") as? Number)?.toDouble()
+                        ?.let { round(it * 100.0) / 100.0 }
                         ?: throw InvalidBackupFormatException("Неверный формат файла")
                     val words = (rObj.opt("words") as? Number)?.toInt()
                         ?: throw InvalidBackupFormatException("Неверный формат файла")
-                    if (from < 1 || to < from || words < 0) {
+                    if (!from.isFinite() || !to.isFinite() || from <= 0.0 || to < from || words < 0) {
                         throw InvalidBackupFormatException("Неверный формат файла")
                     }
                     ranges.add(ChapterRange(bookId = id, from = from, to = to, wordCount = words, sortOrder = j))
@@ -216,10 +240,12 @@ object BackupSerializer {
                     totalVolumes = totalVolumes,
                     totalChapters = totalChapters,
                     perVolumeMode = perVolume,
+                    perChapterMode = perChapter,
                     manualWords = manualWords,
                     manualVolumes = manualVolumes,
+                    manualChapters = manualChapters,
                     volumes = if (format == BookFormat.SINGLE && volumes.isEmpty()) {
-                        listOf(VolumeEntry(bookId = id, volumeNumber = 1, wordCount = manualWords))
+                        listOf(VolumeEntry(bookId = id, volumeNumber = 1.0, wordCount = manualWords))
                     } else {
                         volumes
                     },
@@ -274,13 +300,14 @@ object BackupSerializer {
             }
 
             val volList = mutableListOf<VolumeEntry>()
-            val seenNums = mutableSetOf<Int>()
+            val seenNums = mutableSetOf<String>()
             val rawVols = obj.optJSONArray("volumeEntries")
             if (rawVols != null) {
                 for (j in 0 until rawVols.length()) {
                     val ve = rawVols.optJSONObject(j) ?: continue
-                    var num = ve.optDouble("v", (j + 1).toDouble()).roundToInt().coerceAtLeast(1)
-                    while (!seenNums.add(num)) num++
+                    var num = ve.optDouble("v", (j + 1).toDouble()).let { round(it * 100.0) / 100.0 }
+                    if (!num.isFinite() || num < 0.0) num = (j + 1).toDouble()
+                    while (!seenNums.add(formatCountNumber(num))) num += 1.0
                     val words = ve.optInt("w", 0).coerceAtLeast(0)
                     volList.add(VolumeEntry(bookId = id, volumeNumber = num, wordCount = words))
                 }
@@ -291,13 +318,13 @@ object BackupSerializer {
             if (rawCh != null) {
                 for (j in 0 until rawCh.length()) {
                     val ce = rawCh.optJSONObject(j) ?: continue
-                    val from: Int
-                    val to: Int
+                    val from: Double
+                    val to: Double
                     if (ce.has("s") || ce.has("e")) {
-                        from = ce.optInt("s", 1).coerceAtLeast(1)
-                        to = ce.optInt("e", from).coerceAtLeast(from)
+                        from = ce.optDouble("s", 1.0).coerceAtLeast(0.01)
+                        to = ce.optDouble("e", from).coerceAtLeast(from)
                     } else {
-                        val c = ce.optDouble("c", (j + 1).toDouble()).roundToInt().coerceAtLeast(1)
+                        val c = ce.optDouble("c", (j + 1).toDouble()).coerceAtLeast(0.01)
                         from = c
                         to = c
                     }
@@ -307,26 +334,26 @@ object BackupSerializer {
             }
 
             val manualWords = obj.optInt("words", 0).coerceAtLeast(0)
-            val manualVolumes = obj.optInt("volumes", if (format == BookFormat.SINGLE) 1 else 0).coerceAtLeast(0)
-            val manualChapters = obj.optInt("webChapters", 0).coerceAtLeast(0)
+            val manualVolumes = obj.optDouble("volumes", if (format == BookFormat.SINGLE) 1.0 else 0.0).coerceAtLeast(0.0)
+            val manualChapters = obj.optDouble("webChapters", 0.0).coerceAtLeast(0.0)
             val useDetailedVol = obj.optBoolean("useDetailedVolumes", false)
             val useDetailedCh = obj.optBoolean("useDetailedChapters", false)
 
             val finalVolumes = when (format) {
-                BookFormat.SINGLE -> if (volList.isNotEmpty()) listOf(volList.first().copy(volumeNumber = 1)) else listOf(VolumeEntry(bookId = id, volumeNumber = 1, wordCount = manualWords))
+                BookFormat.SINGLE -> if (volList.isNotEmpty()) listOf(volList.first().copy(volumeNumber = 1.0)) else listOf(VolumeEntry(bookId = id, volumeNumber = 1.0, wordCount = manualWords))
                 BookFormat.SERIES -> volList
                 BookFormat.WEB -> emptyList()
             }
             val finalRanges = when (format) {
-                BookFormat.WEB -> if (chList.isNotEmpty() && useDetailedCh) chList else if (manualChapters > 0 || manualWords > 0) listOf(ChapterRange(bookId = id, from = 1, to = manualChapters.coerceAtLeast(1), wordCount = manualWords)) else emptyList()
+                BookFormat.WEB -> if (chList.isNotEmpty() && useDetailedCh) chList else emptyList()
                 else -> emptyList()
             }
 
             val totalVols = if (obj.has("totalVolumesInSeries") && !obj.isNull("totalVolumesInSeries")) {
-                obj.optInt("totalVolumesInSeries", 0).takeIf { it > 0 }
+                obj.optDouble("totalVolumesInSeries", 0.0).takeIf { it.isFinite() && it > 0.0 }
             } else null
             val totalChaps = if (obj.has("totalWebChapters") && !obj.isNull("totalWebChapters")) {
-                obj.optInt("totalWebChapters", 0).takeIf { it > 0 }
+                obj.optDouble("totalWebChapters", 0.0).takeIf { it.isFinite() && it > 0.0 }
             } else null
 
             titles.add(
@@ -337,11 +364,13 @@ object BackupSerializer {
                     format = format,
                     countVolumes = obj.optBoolean("countVolumes", format != BookFormat.WEB),
                     ongoing = obj.optBoolean("isOngoing", false),
-                    totalVolumes = if (format == BookFormat.SINGLE) (totalVols ?: 1) else totalVols,
+                    totalVolumes = if (format == BookFormat.SINGLE) (totalVols ?: 1.0) else totalVols,
                     totalChapters = totalChaps,
                     perVolumeMode = if (format == BookFormat.SERIES) useDetailedVol else true,
+                    perChapterMode = if (format == BookFormat.WEB) useDetailedCh else true,
                     manualWords = manualWords,
                     manualVolumes = manualVolumes,
+                    manualChapters = if (format == BookFormat.WEB && !useDetailedCh) manualChapters else 0.0,
                     volumes = finalVolumes,
                     ranges = finalRanges,
                     createdAt = obj.optLong("createdAt", now),

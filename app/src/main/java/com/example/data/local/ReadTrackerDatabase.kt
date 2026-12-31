@@ -23,9 +23,10 @@ import com.example.data.model.BookStatus
 import com.example.data.model.BookSummary
 import com.example.data.model.ChapterRange
 import com.example.data.model.VolumeEntry
+import com.example.data.model.formatCountNumber
 import com.example.data.model.formatWordCount
 import kotlinx.coroutines.flow.Flow
-import kotlin.math.roundToInt
+import kotlin.math.round
 
 @Entity(
     tableName = "books",
@@ -42,10 +43,10 @@ data class BookEntity(
     val countVolumes: Boolean,
     val isOngoing: Boolean,
     val manualWords: Int,
-    val manualVolumes: Int,
-    val totalVolumes: Int?,
-    val manualWebChapters: Int,
-    val totalWebChapters: Int?,
+    val manualVolumes: Double,
+    val totalVolumes: Double?,
+    val manualWebChapters: Double,
+    val totalWebChapters: Double?,
     val useDetailedVolumes: Boolean,
     val useDetailedChapters: Boolean,
     val createdAt: Long,
@@ -86,8 +87,8 @@ data class VolumeEntryEntity(
 data class ChapterEntryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val bookId: String,
-    val startChapter: Int,
-    val endChapter: Int,
+    val startChapter: Double,
+    val endChapter: Double,
     val wordCount: Int,
     val sortOrder: Int,
 )
@@ -111,19 +112,19 @@ fun BookWithEntries.toDomain(): BookItem {
     val parsedStatus = BookStatus.fromKeyOrLegacy(book.status) ?: BookStatus.PLANNED
     val mappedVolumes = volumes
         .sortedBy { it.volumeNumber }
-        .map {
+        .mapIndexed { idx, it ->
             VolumeEntry(
                 id = it.id,
                 bookId = it.bookId,
-                volumeNumber = it.volumeNumber.roundToInt().coerceAtLeast(1),
+                volumeNumber = it.volumeNumber.takeIf { n -> n.isFinite() && n >= 0.0 } ?: (idx + 1).toDouble(),
                 wordCount = it.wordCount.coerceAtLeast(0),
             )
         }
     val mappedRanges = chapters
         .sortedWith(compareBy<ChapterEntryEntity> { it.startChapter }.thenBy { it.endChapter }.thenBy { it.sortOrder })
         .map {
-            val from = it.startChapter.coerceAtLeast(1)
-            val to = it.endChapter.coerceAtLeast(from)
+            val from = it.startChapter.takeIf { n -> n.isFinite() && n > 0.0 } ?: 1.0
+            val to = it.endChapter.takeIf { n -> n.isFinite() }?.coerceAtLeast(from) ?: from
             ChapterRange(
                 id = it.id,
                 bookId = it.bookId,
@@ -137,23 +138,31 @@ fun BookWithEntries.toDomain(): BookItem {
     // Automatic v1 -> v2 normalization so legacy manual entries work seamlessly in v2
     val normalizedVolumes = when (parsedFormat) {
         BookFormat.SINGLE -> if (mappedVolumes.isNotEmpty()) {
-            listOf(mappedVolumes.first().copy(volumeNumber = 1))
+            listOf(mappedVolumes.first().copy(volumeNumber = 1.0))
         } else {
-            listOf(VolumeEntry(bookId = book.id, volumeNumber = 1, wordCount = book.manualWords.coerceAtLeast(0)))
+            listOf(VolumeEntry(bookId = book.id, volumeNumber = 1.0, wordCount = book.manualWords.coerceAtLeast(0)))
         }
         BookFormat.SERIES -> mappedVolumes
         BookFormat.WEB -> emptyList()
     }
 
+    val perChapterMode = if (parsedFormat == BookFormat.WEB) {
+        book.useDetailedChapters || (mappedRanges.isNotEmpty() && book.manualWords == 0 && book.manualWebChapters == 0.0)
+    } else {
+        true
+    }
+
     val normalizedRanges = when (parsedFormat) {
-        BookFormat.WEB -> if (mappedRanges.isNotEmpty()) {
+        BookFormat.WEB -> if (!perChapterMode) {
+            emptyList()
+        } else if (mappedRanges.isNotEmpty()) {
             mappedRanges
-        } else if (book.manualWebChapters > 0 || book.manualWords > 0) {
+        } else if (book.manualWebChapters > 0.0 || book.manualWords > 0) {
             listOf(
                 ChapterRange(
                     bookId = book.id,
-                    from = 1,
-                    to = book.manualWebChapters.coerceAtLeast(1),
+                    from = 1.0,
+                    to = book.manualWebChapters.coerceAtLeast(1.0),
                     wordCount = book.manualWords.coerceAtLeast(0),
                     sortOrder = 0,
                 ),
@@ -165,7 +174,7 @@ fun BookWithEntries.toDomain(): BookItem {
     }
 
     val perVolumeMode = if (parsedFormat == BookFormat.SERIES) {
-        book.useDetailedVolumes || (normalizedVolumes.isNotEmpty() && book.manualWords == 0 && book.manualVolumes == 0)
+        book.useDetailedVolumes || (normalizedVolumes.isNotEmpty() && book.manualWords == 0 && book.manualVolumes == 0.0)
     } else {
         true
     }
@@ -177,11 +186,17 @@ fun BookWithEntries.toDomain(): BookItem {
         format = parsedFormat,
         countVolumes = if (parsedFormat == BookFormat.SERIES) book.countVolumes else parsedFormat == BookFormat.SINGLE,
         ongoing = if (parsedFormat == BookFormat.SINGLE) false else book.isOngoing,
-        totalVolumes = if (parsedFormat == BookFormat.SINGLE) (book.totalVolumes ?: 1) else book.totalVolumes,
+        totalVolumes = if (parsedFormat == BookFormat.SINGLE) (book.totalVolumes ?: 1.0) else book.totalVolumes,
         totalChapters = book.totalWebChapters,
         perVolumeMode = perVolumeMode,
+        perChapterMode = perChapterMode,
         manualWords = book.manualWords.coerceAtLeast(0),
-        manualVolumes = book.manualVolumes.coerceAtLeast(0),
+        manualVolumes = book.manualVolumes.coerceAtLeast(0.0),
+        manualChapters = if (parsedFormat == BookFormat.WEB && !perChapterMode) {
+            book.manualWebChapters.coerceAtLeast(0.0)
+        } else {
+            0.0
+        },
         volumes = normalizedVolumes,
         ranges = normalizedRanges,
         createdAt = book.createdAt,
@@ -199,10 +214,10 @@ fun BookItem.toEntity(): BookEntity = BookEntity(
     manualWords = manualWords,
     manualVolumes = manualVolumes,
     totalVolumes = totalVolumes,
-    manualWebChapters = readChapters,
+    manualWebChapters = if (format == BookFormat.WEB && !perChapterMode) manualChapters else readChapters,
     totalWebChapters = totalChapters,
     useDetailedVolumes = perVolumeMode,
-    useDetailedChapters = true,
+    useDetailedChapters = if (format == BookFormat.WEB) perChapterMode else true,
     createdAt = createdAt,
     updatedAt = updatedAt,
 )
@@ -215,10 +230,10 @@ data class BookSummaryRow(
     val countVolumes: Boolean,
     val isOngoing: Boolean,
     val manualWords: Int,
-    val manualVolumes: Int,
-    val totalVolumes: Int?,
-    val manualWebChapters: Int,
-    val totalWebChapters: Int?,
+    val manualVolumes: Double,
+    val totalVolumes: Double?,
+    val manualWebChapters: Double,
+    val totalWebChapters: Double?,
     val useDetailedVolumes: Boolean,
     val useDetailedChapters: Boolean,
     val createdAt: Long,
@@ -230,60 +245,62 @@ data class BookSummaryRow(
 
 data class ChapterRangeRow(
     val bookId: String,
-    val startChapter: Int,
-    val endChapter: Int,
+    val startChapter: Double,
+    val endChapter: Double,
 )
 
 fun BookSummaryRow.toSummary(
-    chapterRanges: List<Pair<Int, Int>>,
+    chapterRanges: List<Pair<Double, Double>>,
     formatNumber: (Int) -> String = ::formatWordCount,
 ): BookSummary {
     val parsedStatus = BookStatus.fromKeyOrLegacy(status) ?: BookStatus.PLANNED
     val parsedFormat = BookFormat.fromKeyOrLegacy(format) ?: BookFormat.SERIES
     val hasDetailedRanges = chapterRanges.isNotEmpty()
+    val useChapterRanges = parsedFormat == BookFormat.WEB &&
+        (useDetailedChapters || (hasDetailedRanges && manualWords == 0 && manualWebChapters == 0.0))
     val effWords = when (parsedFormat) {
-        BookFormat.WEB -> if (hasDetailedRanges || useDetailedChapters) detailedChapterWords else manualWords
+        BookFormat.WEB -> if (useChapterRanges && (hasDetailedRanges || useDetailedChapters)) detailedChapterWords else manualWords
         BookFormat.SINGLE -> if (detailedVolumeCount > 0) detailedVolumeWords else manualWords
-        BookFormat.SERIES -> if (countVolumes && (useDetailedVolumes || (detailedVolumeCount > 0 && manualWords == 0 && manualVolumes == 0))) {
+        BookFormat.SERIES -> if (countVolumes && (useDetailedVolumes || (detailedVolumeCount > 0 && manualWords == 0 && manualVolumes == 0.0))) {
             detailedVolumeWords
         } else {
             manualWords
         }
     }
     val effVolumes = when (parsedFormat) {
-        BookFormat.WEB -> 0
-        BookFormat.SINGLE -> if (detailedVolumeCount > 0) detailedVolumeCount else 1
+        BookFormat.WEB -> 0.0
+        BookFormat.SINGLE -> if (detailedVolumeCount > 0) detailedVolumeCount.toDouble() else 1.0
         BookFormat.SERIES -> if (!countVolumes) {
-            0
-        } else if (useDetailedVolumes || (detailedVolumeCount > 0 && manualWords == 0 && manualVolumes == 0)) {
-            detailedVolumeCount
+            0.0
+        } else if (useDetailedVolumes || (detailedVolumeCount > 0 && manualWords == 0 && manualVolumes == 0.0)) {
+            detailedVolumeCount.toDouble()
         } else {
             manualVolumes
         }
     }
     val effChapters = when (parsedFormat) {
-        BookFormat.WEB -> if (hasDetailedRanges) {
-            chapterRanges.sumOf { (it.second - it.first + 1).coerceAtLeast(0) }
+        BookFormat.WEB -> if (useChapterRanges && hasDetailedRanges) {
+            round(chapterRanges.sumOf { (it.second - it.first + 1.0).coerceAtLeast(0.0) } * 100.0) / 100.0
         } else {
             manualWebChapters
         }
-        else -> 0
+        else -> 0.0
     }
-    val effTotalVolumes = if (parsedFormat == BookFormat.SINGLE) (totalVolumes ?: 1) else totalVolumes
+    val effTotalVolumes = if (parsedFormat == BookFormat.SINGLE) (totalVolumes ?: 1.0) else totalVolumes
     val pLabel = when (parsedFormat) {
         BookFormat.SERIES -> if (!countVolumes) {
             ""
         } else {
-            val denom = if (isOngoing || effTotalVolumes == null || effTotalVolumes <= 0) "?" else effTotalVolumes.toString()
-            "$effVolumes/$denom т."
+            val denom = if (isOngoing || effTotalVolumes == null || effTotalVolumes <= 0.0) "?" else formatCountNumber(effTotalVolumes)
+            "${formatCountNumber(effVolumes)}/$denom т."
         }
         BookFormat.SINGLE -> {
-            val denom = effTotalVolumes?.takeIf { it > 0 }?.toString() ?: "1"
-            "$effVolumes/$denom т."
+            val denom = effTotalVolumes?.takeIf { it > 0.0 }?.let(::formatCountNumber) ?: "1"
+            "${formatCountNumber(effVolumes)}/$denom т."
         }
         BookFormat.WEB -> {
-            val denom = if (isOngoing || totalWebChapters == null || totalWebChapters <= 0) "?" else totalWebChapters.toString()
-            "$effChapters/$denom гл."
+            val denom = if (isOngoing || totalWebChapters == null || totalWebChapters <= 0.0) "?" else formatCountNumber(totalWebChapters)
+            "${formatCountNumber(effChapters)}/$denom гл."
         }
     }
     return BookSummary(
@@ -296,8 +313,8 @@ fun BookSummaryRow.toSummary(
         totalVolumes = effTotalVolumes,
         totalChapters = totalWebChapters,
         totalWords = effWords.coerceAtLeast(0),
-        readVolumes = effVolumes.coerceAtLeast(0),
-        readChapters = effChapters.coerceAtLeast(0),
+        readVolumes = effVolumes.coerceAtLeast(0.0),
+        readChapters = effChapters.coerceAtLeast(0.0),
         createdAt = createdAt,
         updatedAt = updatedAt,
         formattedWords = formatNumber(effWords.coerceAtLeast(0)),
@@ -387,7 +404,7 @@ interface BookDao {
                 item.volumes.map {
                     VolumeEntryEntity(
                         bookId = item.id,
-                        volumeNumber = it.volumeNumber.toDouble(),
+                        volumeNumber = it.volumeNumber,
                         wordCount = it.wordCount,
                     )
                 },
@@ -417,7 +434,7 @@ interface BookDao {
 
 @Database(
     entities = [BookEntity::class, VolumeEntryEntity::class, ChapterEntryEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class ReadTrackerDatabase : RoomDatabase() {
@@ -431,6 +448,80 @@ abstract class ReadTrackerDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `books_new` (
+                        `id` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `format` TEXT NOT NULL,
+                        `countVolumes` INTEGER NOT NULL,
+                        `isOngoing` INTEGER NOT NULL,
+                        `manualWords` INTEGER NOT NULL,
+                        `manualVolumes` REAL NOT NULL,
+                        `totalVolumes` REAL,
+                        `manualWebChapters` REAL NOT NULL,
+                        `totalWebChapters` REAL,
+                        `useDetailedVolumes` INTEGER NOT NULL,
+                        `useDetailedChapters` INTEGER NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    """
+                    INSERT INTO `books_new` (
+                        `id`, `title`, `status`, `format`, `countVolumes`, `isOngoing`,
+                        `manualWords`, `manualVolumes`, `totalVolumes`, `manualWebChapters`,
+                        `totalWebChapters`, `useDetailedVolumes`, `useDetailedChapters`,
+                        `createdAt`, `updatedAt`
+                    )
+                    SELECT
+                        `id`, `title`, `status`, `format`, `countVolumes`, `isOngoing`,
+                        `manualWords`, CAST(`manualVolumes` AS REAL), CAST(`totalVolumes` AS REAL),
+                        CAST(`manualWebChapters` AS REAL), CAST(`totalWebChapters` AS REAL),
+                        `useDetailedVolumes`, `useDetailedChapters`, `createdAt`, `updatedAt`
+                    FROM `books`
+                    """.trimIndent(),
+                )
+                db.execSQL("DROP TABLE `books`")
+                db.execSQL("ALTER TABLE `books_new` RENAME TO `books`")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_books_status` ON `books` (`status`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_books_createdAt` ON `books` (`createdAt`)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `chapter_entries_new` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `bookId` TEXT NOT NULL,
+                        `startChapter` REAL NOT NULL,
+                        `endChapter` REAL NOT NULL,
+                        `wordCount` INTEGER NOT NULL,
+                        `sortOrder` INTEGER NOT NULL,
+                        FOREIGN KEY(`bookId`) REFERENCES `books`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    """
+                    INSERT INTO `chapter_entries_new` (
+                        `id`, `bookId`, `startChapter`, `endChapter`, `wordCount`, `sortOrder`
+                    )
+                    SELECT
+                        `id`, `bookId`, CAST(`startChapter` AS REAL), CAST(`endChapter` AS REAL), `wordCount`, `sortOrder`
+                    FROM `chapter_entries`
+                    """.trimIndent(),
+                )
+                db.execSQL("DROP TABLE `chapter_entries`")
+                db.execSQL("ALTER TABLE `chapter_entries_new` RENAME TO `chapter_entries`")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_chapter_entries_bookId` ON `chapter_entries` (`bookId`)")
+            }
+        }
+
         @Volatile
         private var INSTANCE: ReadTrackerDatabase? = null
 
@@ -441,7 +532,7 @@ abstract class ReadTrackerDatabase : RoomDatabase() {
                     ReadTrackerDatabase::class.java,
                     "readtracker_lite.db",
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { INSTANCE = it }
             }

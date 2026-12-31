@@ -43,8 +43,9 @@ import androidx.compose.ui.unit.sp
 import com.example.data.model.BookFormat
 import com.example.data.model.BookItem
 import com.example.data.model.BookStatus
+import com.example.data.model.formatCountNumber
 import com.example.data.model.formatWordCount
-import com.example.data.model.pluralRu
+import com.example.data.model.pluralDecimalRu
 import com.example.ui.components.AppIcons
 import com.example.ui.components.BookCoverPlate
 import com.example.ui.components.LibraryBottomSheet
@@ -154,7 +155,7 @@ fun TitleDetailScreen(
             val statusVisual = rememberStatusColors(book.status)
             val hasBreakdown = when (book.format) {
                 BookFormat.SERIES -> book.countVolumes && book.perVolumeMode && book.volumes.isNotEmpty()
-                BookFormat.WEB -> book.ranges.isNotEmpty()
+                BookFormat.WEB -> book.perChapterMode && book.ranges.isNotEmpty()
                 BookFormat.SINGLE -> book.volumes.size > 1
             }
 
@@ -355,9 +356,10 @@ fun TitleDetailScreen(
                                 BookFormat.SERIES, BookFormat.SINGLE -> {
                                     val maxWords = book.volumes.maxOf { it.wordCount }.coerceAtLeast(1)
                                     book.volumes.forEachIndexed { index, entry ->
+                                        val numLabel = formatCountNumber(entry.volumeNumber)
                                         BreakdownCardRow(
-                                            indexLabel = "${entry.volumeNumber}",
-                                            title = "Том ${entry.volumeNumber}",
+                                            indexLabel = numLabel,
+                                            title = "Том $numLabel",
                                             subtitle = null,
                                             words = entry.wordCount,
                                             relativeFraction = entry.wordCount.toFloat() / maxWords.toFloat(),
@@ -371,11 +373,11 @@ fun TitleDetailScreen(
                                     val maxWords = book.ranges.maxOf { it.wordCount }.coerceAtLeast(1)
                                     book.ranges.forEachIndexed { index, range ->
                                         val count = range.chapterCount
-                                        val unit = pluralRu(count, "глава", "главы", "глав")
+                                        val unit = pluralDecimalRu(count, "глава", "главы", "глав")
                                         BreakdownCardRow(
                                             indexLabel = "${index + 1}",
                                             title = range.title(),
-                                            subtitle = "$count $unit",
+                                            subtitle = "${formatCountNumber(count)} $unit",
                                             words = range.wordCount,
                                             relativeFraction = range.wordCount.toFloat() / maxWords.toFloat(),
                                             barColor = statusVisual.accent,
@@ -403,8 +405,8 @@ fun TitleDetailScreen(
                                 }
                                 BookFormat.WEB -> {
                                     val ch = book.readChapters
-                                    val avg = if (ch > 0) book.totalWords / ch else 0
-                                    ProfileInfoRow(value = "$ch", caption = "Глав прочитано")
+                                    val avg = if (ch > 0.0) (book.totalWords.toDouble() / ch).roundToInt() else 0
+                                    ProfileInfoRow(value = formatCountNumber(ch), caption = "Глав прочитано")
                                     SectionDivider(insetStart = 18.dp, insetEnd = 18.dp)
                                     ProfileInfoRow(value = formatWordCount(avg), caption = "В среднем на главу")
                                     SectionDivider(insetStart = 18.dp, insetEnd = 18.dp)
@@ -419,13 +421,37 @@ fun TitleDetailScreen(
                             if (book.countVolumes) {
                                 ProfileInfoRow(value = "Ручной ввод", caption = "Режим учёта")
                                 SectionDivider(insetStart = 18.dp, insetEnd = 18.dp)
-                                ProfileInfoRow(value = "${book.manualVolumes}", caption = "Прочитано томов")
-                                if (!book.ongoing && book.totalVolumes != null && book.totalVolumes > 0) {
+                                ProfileInfoRow(
+                                    value = formatCountNumber(book.manualVolumes),
+                                    caption = "Прочитано томов",
+                                )
+                                if (!book.ongoing && book.totalVolumes != null && book.totalVolumes > 0.0) {
                                     SectionDivider(insetStart = 18.dp, insetEnd = 18.dp)
-                                    ProfileInfoRow(value = "${book.totalVolumes}", caption = "Всего томов")
+                                    ProfileInfoRow(
+                                        value = formatCountNumber(book.totalVolumes),
+                                        caption = "Всего томов",
+                                    )
                                 }
                             } else {
                                 ProfileInfoRow(value = "Отключён", caption = "Учёт томов")
+                            }
+                        }
+                    }
+                } else if (book.format == BookFormat.WEB && !book.perChapterMode) {
+                    item {
+                        TelegramGroupCard {
+                            ProfileInfoRow(value = "Ручной ввод", caption = "Режим учёта")
+                            SectionDivider(insetStart = 18.dp, insetEnd = 18.dp)
+                            ProfileInfoRow(
+                                value = formatCountNumber(book.manualChapters),
+                                caption = "Глав прочитано",
+                            )
+                            if (!book.ongoing && book.totalChapters != null && book.totalChapters > 0.0) {
+                                SectionDivider(insetStart = 18.dp, insetEnd = 18.dp)
+                                ProfileInfoRow(
+                                    value = formatCountNumber(book.totalChapters),
+                                    caption = "Всего глав",
+                                )
                             }
                         }
                     }

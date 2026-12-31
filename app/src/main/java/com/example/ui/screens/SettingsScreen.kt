@@ -103,9 +103,9 @@ private val PreviewBookSample = BookSummary(
     status = BookStatus.READING,
     format = BookFormat.SERIES,
     countVolumes = true,
-    totalVolumes = 8,
+    totalVolumes = 8.0,
     totalWords = 485_000,
-    readVolumes = 5,
+    readVolumes = 5.0,
     formattedWords = "485 000",
     progressLabel = "5/8 т.",
 )

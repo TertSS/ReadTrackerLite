@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.BookFormat
 import com.example.data.model.BookStatus
+import com.example.data.model.formatMetricNumber
 import com.example.data.model.formatWordCount
 import com.example.data.model.pluralRu
 import com.example.data.settings.AnalyticsBlock
@@ -265,7 +266,7 @@ private fun TelegramSummaryCard(
     fun metricPair(key: SummaryMetricKey): Pair<String, String> = when (key) {
         SummaryMetricKey.WORDS -> "Прочитано слов" to formatWordCount(metrics.totalWords)
         SummaryMetricKey.SERIES_DONE -> "Серий завершено" to "${metrics.seriesDone}"
-        SummaryMetricKey.VOLUMES_READ -> "Прочитано томов" to "${metrics.volumesRead}"
+        SummaryMetricKey.VOLUMES_READ -> "Прочитано томов" to formatMetricNumber(metrics.volumesRead)
         SummaryMetricKey.WEB_DONE -> "Веб завершено" to "${metrics.webDone}"
         SummaryMetricKey.TOTAL_TITLES -> "Всего тайтлов" to "${metrics.totalTitles}"
     }
@@ -677,7 +678,7 @@ private fun GoalsCard(
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
-                                text = "${formatWordCount(current)} / ${formatWordCount(target)} · $pct%",
+                                text = "${formatMetricNumber(current)} / ${formatWordCount(target)} · $pct%",
                                 style = MaterialTheme.typography.labelMedium.tabular().copy(
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 11.5.sp,

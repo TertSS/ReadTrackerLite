@@ -58,11 +58,11 @@ class ReadTrackerLogicTest {
         )
 
         assertEquals(206_071, book.totalWords)
-        assertEquals(101, book.readChapters)
+        assertEquals(101.0, book.readChapters, 0.001)
         assertEquals("101/? гл.", book.progressLabel())
         assertNull(book.progressFraction())
-        assertFalse(BookItem.hasOverlappingRanges(listOf(1 to 100, 101 to 101)))
-        assertTrue(BookItem.hasOverlappingRanges(listOf(1 to 50, 50 to 80)))
+        assertFalse(BookItem.hasOverlappingRanges(listOf(1.0 to 100.0, 101.0 to 101.0)))
+        assertTrue(BookItem.hasOverlappingRanges(listOf(1.0 to 50.0, 50.0 to 80.0)))
     }
 
     @Test
@@ -82,7 +82,7 @@ class ReadTrackerLogicTest {
         )
 
         assertEquals(151_500, book.totalWords)
-        assertEquals(3, book.readVolumes)
+        assertEquals(3.0, book.readVolumes, 0.001)
         assertEquals("3/? т.", book.progressLabel())
     }
 
@@ -95,8 +95,8 @@ class ReadTrackerLogicTest {
             format = BookFormat.SERIES,
             countVolumes = true,
             perVolumeMode = false,
-            manualVolumes = 3,
-            totalVolumes = 6,
+            manualVolumes = 3.0,
+            totalVolumes = 6.0,
         )
         assertEquals(0.5f, series.progressFraction() ?: -1f, 0.001f)
 
@@ -106,9 +106,63 @@ class ReadTrackerLogicTest {
             status = BookStatus.READING,
             format = BookFormat.WEB,
             ranges = listOf(ChapterRange(from = 1, to = 150, wordCount = 200_000)),
-            totalChapters = 100,
+            totalChapters = 100.0,
         )
         assertEquals(1.0f, web.progressFraction() ?: -1f, 0.001f)
+    }
+
+    @Test
+    fun fractionalVolumesAndWebManualChaptersWorkProperly() {
+        val fracSeries = BookItem(
+            id = "ser-frac",
+            name = "LN 4.5",
+            status = BookStatus.READING,
+            format = BookFormat.SERIES,
+            countVolumes = true,
+            perVolumeMode = true,
+            totalVolumes = 10.0,
+            volumes = listOf(
+                VolumeEntry(volumeNumber = 4.5, wordCount = 35_000),
+            ),
+        )
+        assertEquals(4.5, fracSeries.volumes.first().volumeNumber, 0.001)
+        assertEquals("1/10 т.", fracSeries.progressLabel())
+
+        val manualFracSeries = BookItem(
+            id = "ser-mfrac",
+            name = "LN Manual 4.5",
+            status = BookStatus.READING,
+            format = BookFormat.SERIES,
+            countVolumes = true,
+            perVolumeMode = false,
+            manualVolumes = 4.5,
+            totalVolumes = 9.0,
+            manualWords = 180_000,
+        )
+        assertEquals("4.5/9 т.", manualFracSeries.progressLabel())
+        assertEquals(0.5f, manualFracSeries.progressFraction() ?: -1f, 0.001f)
+
+        val manualWeb = BookItem(
+            id = "web-man",
+            name = "Web Manual",
+            status = BookStatus.READING,
+            format = BookFormat.WEB,
+            perChapterMode = false,
+            manualChapters = 4.5,
+            totalChapters = 9.0,
+            manualWords = 25_000,
+        )
+        assertEquals(25_000, manualWeb.totalWords)
+        assertEquals(4.5, manualWeb.readChapters, 0.001)
+        assertEquals("4.5/9 гл.", manualWeb.progressLabel())
+        assertEquals(0.5f, manualWeb.progressFraction() ?: -1f, 0.001f)
+
+        val json = BackupSerializer.exportLibraryJson(listOf(fracSeries, manualWeb), GoalsState())
+        val parsed = BackupSerializer.parseLibraryJson(json)
+        assertEquals(4.5, parsed.titles[0].volumes.first().volumeNumber, 0.001)
+        assertFalse(parsed.titles[1].perChapterMode)
+        assertEquals(4.5, parsed.titles[1].manualChapters, 0.001)
+        assertEquals(25_000, parsed.titles[1].manualWords)
     }
 
     @Test
@@ -152,7 +206,7 @@ class ReadTrackerLogicTest {
                 format = BookFormat.SERIES,
                 perVolumeMode = false,
                 manualWords = 300_000,
-                manualVolumes = 5,
+                manualVolumes = 5.0,
                 createdAt = 100L,
                 updatedAt = 100L,
             ).toSummary(),
@@ -171,7 +225,7 @@ class ReadTrackerLogicTest {
                 status = BookStatus.READING,
                 format = BookFormat.SINGLE,
                 volumes = listOf(VolumeEntry(volumeNumber = 1, wordCount = 80_000)),
-                totalVolumes = 1,
+                totalVolumes = 1.0,
                 createdAt = 300L,
                 updatedAt = 300L,
             ).toSummary(),
@@ -179,7 +233,7 @@ class ReadTrackerLogicTest {
 
         val metrics = computeAnalyticsMetrics(summaries)
         assertEquals(880_000, metrics.totalWords)
-        assertEquals(6, metrics.volumesRead)
+        assertEquals(6.0, metrics.volumesRead, 0.001)
         assertEquals(1, metrics.seriesDone)
         assertEquals(1, metrics.webDone)
         assertEquals(3, metrics.totalTitles)
@@ -205,7 +259,7 @@ class ReadTrackerLogicTest {
                 format = BookFormat.SERIES,
                 countVolumes = true,
                 ongoing = false,
-                totalVolumes = 11,
+                totalVolumes = 11.0,
                 volumes = listOf(VolumeEntry(volumeNumber = 1, wordCount = 45_000)),
                 createdAt = 10L,
                 updatedAt = 20L,

@@ -59,7 +59,7 @@ data class TopWordBook(
 @Immutable
 data class AnalyticsMetrics(
     val totalWords: Int = 0,
-    val volumesRead: Int = 0,
+    val volumesRead: Double = 0.0,
     val seriesDone: Int = 0,
     val webDone: Int = 0,
     val totalTitles: Int = 0,
@@ -69,11 +69,11 @@ data class AnalyticsMetrics(
     val webBreakdown: FormatBreakdownStats? = null,
     val singleBreakdown: FormatBreakdownStats? = null,
 ) {
-    fun goalCurrent(key: GoalKey): Int = when (key) {
-        GoalKey.WORDS -> totalWords
+    fun goalCurrent(key: GoalKey): Double = when (key) {
+        GoalKey.WORDS -> totalWords.toDouble()
         GoalKey.VOLUMES -> volumesRead
-        GoalKey.SERIES -> seriesDone
-        GoalKey.WEB -> webDone
+        GoalKey.SERIES -> seriesDone.toDouble()
+        GoalKey.WEB -> webDone.toDouble()
     }
 }
 
@@ -91,7 +91,7 @@ internal fun computeAnalyticsMetrics(list: List<BookSummary>): AnalyticsMetrics 
     val singleCounts = IntArray(BookStatus.entries.size)
 
     var totalWords = 0
-    var volumesRead = 0
+    var volumesRead = 0.0
     var seriesDone = 0
     var webDone = 0
 
@@ -165,7 +165,7 @@ internal fun computeAnalyticsMetrics(list: List<BookSummary>): AnalyticsMetrics 
 
     return AnalyticsMetrics(
         totalWords = totalWords,
-        volumesRead = volumesRead,
+        volumesRead = kotlin.math.round(volumesRead * 100.0) / 100.0,
         seriesDone = seriesDone,
         webDone = webDone,
         totalTitles = list.size,

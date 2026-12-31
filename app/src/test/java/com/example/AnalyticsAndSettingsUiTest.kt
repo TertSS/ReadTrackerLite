@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.ReadTrackerDatabase
@@ -63,7 +64,7 @@ class AnalyticsAndSettingsUiTest {
                 VolumeEntry(volumeNumber = 1, wordCount = 60_000),
                 VolumeEntry(volumeNumber = 2, wordCount = 60_000),
             ),
-            totalVolumes = 4,
+            totalVolumes = 4.0,
             createdAt = 100L,
             updatedAt = 100L,
         ).toSummary("120 000"),
@@ -83,7 +84,7 @@ class AnalyticsAndSettingsUiTest {
             status = BookStatus.READING,
             format = BookFormat.SINGLE,
             volumes = listOf(VolumeEntry(volumeNumber = 1, wordCount = 45_000)),
-            totalVolumes = 1,
+            totalVolumes = 1.0,
             createdAt = 300L,
             updatedAt = 300L,
         ).toSummary("45 000"),
@@ -245,7 +246,7 @@ class AnalyticsAndSettingsUiTest {
             status = BookStatus.READING,
             format = BookFormat.SERIES,
             countVolumes = true,
-            totalVolumes = 8,
+            totalVolumes = 8.0,
             volumes = listOf(
                 VolumeEntry(volumeNumber = 1, wordCount = 180_000),
                 VolumeEntry(volumeNumber = 2, wordCount = 210_000),
@@ -312,11 +313,78 @@ class AnalyticsAndSettingsUiTest {
             val webSummary = summaries.first { it.id == "web-db" }
 
             assertEquals(95_000, serSummary.totalWords)
-            assertEquals(2, serSummary.readVolumes)
+            assertEquals(2.0, serSummary.readVolumes, 0.001)
             assertEquals(160_000, webSummary.totalWords)
-            assertEquals(80, webSummary.readChapters)
+            assertEquals(80.0, webSummary.readChapters, 0.001)
+
+            val fracSeries = BookItem(
+                id = "ser-frac-db",
+                name = "Extra Volume Series",
+                status = BookStatus.READING,
+                format = BookFormat.SERIES,
+                countVolumes = true,
+                perVolumeMode = true,
+                totalVolumes = 5.5,
+                volumes = listOf(VolumeEntry(volumeNumber = 4.5, wordCount = 32_000)),
+            )
+            val manualWeb = BookItem(
+                id = "web-man-db",
+                name = "Manual Web",
+                status = BookStatus.READING,
+                format = BookFormat.WEB,
+                perChapterMode = false,
+                manualChapters = 4.5,
+                totalChapters = 10.0,
+                manualWords = 18_000,
+            )
+            repo.saveBook(fracSeries)
+            repo.saveBook(manualWeb)
+
+            val reloadedSeries = repo.observeBook("ser-frac-db").first()!!
+            val reloadedWeb = repo.observeBook("web-man-db").first()!!
+            assertEquals(4.5, reloadedSeries.volumes.first().volumeNumber, 0.001)
+            assertEquals(5.5, reloadedSeries.totalVolumes ?: 0.0, 0.001)
+            assertEquals(4.5, reloadedWeb.manualChapters, 0.001)
+            assertEquals(18_000, reloadedWeb.manualWords)
+            assertEquals(false, reloadedWeb.perChapterMode)
         } finally {
             db.close()
         }
+    }
+
+    @Test
+    fun wizardAllowsFractionalVolumeNumberAndManualWebChapters() {
+        var savedBook: BookItem? = null
+        composeRule.setContent {
+            LibraryAppTheme(settings = AppSettings()) {
+                WizardScreen(
+                    existingBook = null,
+                    onCancel = {},
+                    onSave = { book, _ -> savedBook = book },
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("wizard_name_input").performTextInput("Ранобэ")
+        composeRule.onNodeWithTag("volume_number_0").performScrollTo().performTextReplacement("4.5")
+        composeRule.onNodeWithTag("volume_words_0").performScrollTo().performTextInput("42000")
+        composeRule.onNodeWithTag("wizard_save").performClick()
+        composeRule.waitForIdle()
+        assertEquals(4.5, savedBook?.volumes?.firstOrNull()?.volumeNumber ?: 0.0, 0.001)
+        assertEquals(42_000, savedBook?.totalWords)
+
+        composeRule.onNodeWithTag("format_web").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Вручную").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("web_manual_chapters").performScrollTo().performTextInput("4.5")
+        composeRule.onNodeWithTag("web_manual_words").performScrollTo().performTextInput("19500")
+        composeRule.onNodeWithTag("wizard_save").performClick()
+        composeRule.waitForIdle()
+        assertEquals(BookFormat.WEB, savedBook?.format)
+        assertEquals(false, savedBook?.perChapterMode)
+        assertEquals(4.5, savedBook?.manualChapters ?: 0.0, 0.001)
+        assertEquals(19_500, savedBook?.totalWords)
     }
 }

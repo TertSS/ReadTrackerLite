@@ -53,7 +53,10 @@ import com.example.data.model.BookItem
 import com.example.data.model.BookStatus
 import com.example.data.model.ChapterRange
 import com.example.data.model.VolumeEntry
+import com.example.data.model.formatCountNumber
 import com.example.data.model.formatWordCount
+import com.example.data.model.parseDecimalOrNull
+import com.example.data.model.sanitizeDecimalInput
 import com.example.ui.components.AppIcons
 import com.example.ui.components.EditorialSectionHeader
 import com.example.ui.components.LibraryDialog
@@ -70,10 +73,11 @@ import com.example.ui.components.TonalButton
 import com.example.ui.theme.tabular
 import kotlinx.coroutines.launch
 import java.util.UUID
+import kotlin.math.floor
 
 private data class DraftVolume(
     val key: String = UUID.randomUUID().toString(),
-    val number: Int,
+    val number: String,
     val words: String,
 )
 
@@ -100,13 +104,16 @@ fun WizardScreen(
     val initialFormat = existingBook?.format ?: BookFormat.SERIES
     val initialCountVolumes = existingBook?.countVolumes ?: true
     val initialPerVolumeMode = existingBook?.perVolumeMode ?: true
+    val initialPerChapterMode = existingBook?.perChapterMode ?: true
     val initialOngoing = existingBook?.ongoing ?: false
-    val initialTotalVolumesText = existingBook?.totalVolumes?.takeIf { it > 0 }?.toString() ?: ""
-    val initialTotalChaptersText = existingBook?.totalChapters?.takeIf { it > 0 }?.toString() ?: ""
-    val initialManualVolumesText = existingBook?.manualVolumes?.takeIf { it > 0 }?.toString() ?: ""
+    val initialTotalVolumesText = existingBook?.totalVolumes?.takeIf { it > 0.0 }?.let(::formatCountNumber) ?: ""
+    val initialTotalChaptersText = existingBook?.totalChapters?.takeIf { it > 0.0 }?.let(::formatCountNumber) ?: ""
+    val initialManualVolumesText = existingBook?.manualVolumes?.takeIf { it > 0.0 }?.let(::formatCountNumber) ?: ""
+    val initialManualChaptersText = existingBook?.manualChapters?.takeIf { it > 0.0 }?.let(::formatCountNumber) ?: ""
     val initialManualWordsText = when (existingBook?.format) {
         BookFormat.SINGLE -> existingBook.volumes.firstOrNull()?.wordCount ?: existingBook.manualWords
         BookFormat.SERIES -> existingBook.manualWords
+        BookFormat.WEB -> if (!existingBook.perChapterMode) existingBook.manualWords else 0
         else -> 0
     }.let { if (it > 0) it.toString() else "" }
 
@@ -114,11 +121,15 @@ fun WizardScreen(
         val source = existingBook?.volumes.orEmpty()
         if (source.isNotEmpty()) {
             source.mapIndexed { idx, entry ->
-                (entry.volumeNumber.takeIf { it > 0 } ?: (idx + 1)) to
-                    (if (entry.wordCount > 0) entry.wordCount.toString() else "")
+                val numText = if (entry.volumeNumber > 0.0) {
+                    formatCountNumber(entry.volumeNumber)
+                } else {
+                    (idx + 1).toString()
+                }
+                numText to (if (entry.wordCount > 0) entry.wordCount.toString() else "")
             }
         } else {
-            listOf(1 to "")
+            listOf("1" to "")
         }
     }
 
@@ -127,8 +138,8 @@ fun WizardScreen(
         if (source.isNotEmpty()) {
             source.map { range ->
                 Triple(
-                    range.from.toString(),
-                    range.to.toString(),
+                    formatCountNumber(range.from),
+                    formatCountNumber(range.to),
                     if (range.wordCount > 0) range.wordCount.toString() else "",
                 )
             }
@@ -142,10 +153,12 @@ fun WizardScreen(
     var format by remember(existingBook?.id) { mutableStateOf(initialFormat) }
     var countVolumes by remember(existingBook?.id) { mutableStateOf(initialCountVolumes) }
     var perVolumeMode by remember(existingBook?.id) { mutableStateOf(initialPerVolumeMode) }
+    var perChapterMode by remember(existingBook?.id) { mutableStateOf(initialPerChapterMode) }
     var ongoing by remember(existingBook?.id) { mutableStateOf(initialOngoing) }
     var totalVolumesText by remember(existingBook?.id) { mutableStateOf(initialTotalVolumesText) }
     var totalChaptersText by remember(existingBook?.id) { mutableStateOf(initialTotalChaptersText) }
     var manualVolumesText by remember(existingBook?.id) { mutableStateOf(initialManualVolumesText) }
+    var manualChaptersText by remember(existingBook?.id) { mutableStateOf(initialManualChaptersText) }
     var manualWordsText by remember(existingBook?.id) { mutableStateOf(initialManualWordsText) }
 
     val volumeDrafts = remember(existingBook?.id) {
@@ -170,17 +183,19 @@ fun WizardScreen(
 
     val hasUnsavedChanges by remember(existingBook?.id) {
         derivedStateOf {
-            val currentVolumes = volumeDrafts.mapIndexed { idx, d -> (idx + 1) to d.words }
+            val currentVolumes = volumeDrafts.map { it.number to it.words }
             val currentRanges = rangeDrafts.map { Triple(it.from, it.to, it.words) }
             name != initialName ||
                 status != initialStatus ||
                 format != initialFormat ||
                 countVolumes != initialCountVolumes ||
                 perVolumeMode != initialPerVolumeMode ||
+                perChapterMode != initialPerChapterMode ||
                 ongoing != initialOngoing ||
                 totalVolumesText != initialTotalVolumesText ||
                 totalChaptersText != initialTotalChaptersText ||
                 manualVolumesText != initialManualVolumesText ||
+                manualChaptersText != initialManualChaptersText ||
                 manualWordsText != initialManualWordsText ||
                 currentVolumes != initialVolumesSnapshot ||
                 currentRanges != initialRangesSnapshot
@@ -209,7 +224,7 @@ fun WizardScreen(
 
         return when (format) {
             BookFormat.SERIES -> {
-                val totalVol = totalVolumesText.toIntOrNull()?.takeIf { it > 0 }
+                val totalVol = parseDecimalOrNull(totalVolumesText)?.takeIf { it > 0.0 }
                 if (!countVolumes) {
                     val words = manualWordsText.toIntOrNull() ?: 0
                     BookItem(
@@ -222,18 +237,28 @@ fun WizardScreen(
                         totalVolumes = null,
                         perVolumeMode = false,
                         manualWords = words,
-                        manualVolumes = 0,
+                        manualVolumes = 0.0,
                         createdAt = createdAt,
                         updatedAt = now,
                     ) to null
                 } else if (perVolumeMode) {
+                    val seenNumbers = mutableSetOf<String>()
                     val entries = volumeDrafts.mapIndexedNotNull { idx, d ->
                         val w = d.words.toIntOrNull()
                         if (d.words.isNotBlank() && (w == null || w < 0)) {
-                            return null to "Проверьте количество слов в томе ${idx + 1}"
+                            val label = d.number.ifBlank { "${idx + 1}" }
+                            return null to "Проверьте количество слов в томе $label"
                         }
                         if (w != null && w >= 0) {
-                            VolumeEntry(bookId = id, volumeNumber = idx + 1, wordCount = w)
+                            val num = parseDecimalOrNull(d.number)
+                            if (num == null || num <= 0.0) {
+                                return null to "Укажите корректный номер тома (например, 1 или 4.5)"
+                            }
+                            val numKey = formatCountNumber(num)
+                            if (!seenNumbers.add(numKey)) {
+                                return null to "Номера томов не должны повторяться ($numKey)"
+                            }
+                            VolumeEntry(bookId = id, volumeNumber = num, wordCount = w)
                         } else null
                     }
                     BookItem(
@@ -250,7 +275,7 @@ fun WizardScreen(
                         updatedAt = now,
                     ) to null
                 } else {
-                    val mVol = manualVolumesText.toIntOrNull() ?: 0
+                    val mVol = parseDecimalOrNull(manualVolumesText)?.takeIf { it >= 0.0 } ?: 0.0
                     val mWords = manualWordsText.toIntOrNull() ?: 0
                     BookItem(
                         id = id,
@@ -270,38 +295,59 @@ fun WizardScreen(
             }
 
             BookFormat.WEB -> {
-                val totalCh = totalChaptersText.toIntOrNull()?.takeIf { it > 0 }
-                val builtRanges = mutableListOf<ChapterRange>()
-                rangeDrafts.forEachIndexed { idx, d ->
-                    val allBlank = d.from.isBlank() && d.to.isBlank() && d.words.isBlank()
-                    if (!allBlank) {
-                        val f = d.from.toIntOrNull()
-                        val t = d.to.toIntOrNull()
-                        val w = d.words.toIntOrNull() ?: 0
-                        if (f == null || t == null || f <= 0 || t < f) {
-                            return null to "Диапазон ${idx + 1}: укажите корректные главы (От ≤ До)"
+                val totalCh = parseDecimalOrNull(totalChaptersText)?.takeIf { it > 0.0 }
+                if (perChapterMode) {
+                    val builtRanges = mutableListOf<ChapterRange>()
+                    rangeDrafts.forEachIndexed { idx, d ->
+                        val allBlank = d.from.isBlank() && d.to.isBlank() && d.words.isBlank()
+                        if (!allBlank) {
+                            val f = parseDecimalOrNull(d.from)
+                            val t = parseDecimalOrNull(d.to)
+                            val w = d.words.toIntOrNull() ?: 0
+                            if (f == null || t == null || f <= 0.0 || t < f) {
+                                return null to "Диапазон ${idx + 1}: укажите корректные главы (От ≤ До)"
+                            }
+                            builtRanges += ChapterRange(
+                                bookId = id,
+                                from = f,
+                                to = t,
+                                wordCount = w,
+                                sortOrder = idx,
+                            )
                         }
-                        builtRanges += ChapterRange(
-                            bookId = id,
-                            from = f,
-                            to = t,
-                            wordCount = w,
-                            sortOrder = idx,
-                        )
                     }
+                    BookItem(
+                        id = id,
+                        name = cleanName,
+                        status = status,
+                        format = BookFormat.WEB,
+                        countVolumes = false,
+                        ongoing = ongoing,
+                        totalChapters = if (ongoing) null else totalCh,
+                        perChapterMode = true,
+                        ranges = builtRanges,
+                        createdAt = createdAt,
+                        updatedAt = now,
+                    ) to null
+                } else {
+                    val mCh = parseDecimalOrNull(manualChaptersText)?.takeIf { it >= 0.0 } ?: 0.0
+                    val mWords = manualWordsText.toIntOrNull() ?: 0
+                    BookItem(
+                        id = id,
+                        name = cleanName,
+                        status = status,
+                        format = BookFormat.WEB,
+                        countVolumes = false,
+                        ongoing = ongoing,
+                        totalChapters = if (ongoing) null else totalCh,
+                        perChapterMode = false,
+                        manualWords = mWords,
+                        manualChapters = mCh,
+                        ranges = emptyList(),
+                        createdAt = createdAt,
+                        updatedAt = now,
+                    ) to null
                 }
-                BookItem(
-                    id = id,
-                    name = cleanName,
-                    status = status,
-                    format = BookFormat.WEB,
-                    countVolumes = false,
-                    ongoing = ongoing,
-                    totalChapters = if (ongoing) null else totalCh,
-                    ranges = builtRanges,
-                    createdAt = createdAt,
-                    updatedAt = now,
-                ) to null
             }
 
             BookFormat.SINGLE -> {
@@ -313,11 +359,11 @@ fun WizardScreen(
                     format = BookFormat.SINGLE,
                     countVolumes = true,
                     ongoing = false,
-                    totalVolumes = 1,
+                    totalVolumes = 1.0,
                     perVolumeMode = false,
                     manualWords = words,
-                    manualVolumes = 1,
-                    volumes = listOf(VolumeEntry(bookId = id, volumeNumber = 1, wordCount = words)),
+                    manualVolumes = 1.0,
+                    volumes = listOf(VolumeEntry(bookId = id, volumeNumber = 1.0, wordCount = words)),
                     createdAt = createdAt,
                     updatedAt = now,
                 ) to null
@@ -331,7 +377,11 @@ fun WizardScreen(
         } else {
             manualWordsText.toIntOrNull() ?: 0
         }
-        BookFormat.WEB -> rangeDrafts.sumOf { it.words.toIntOrNull() ?: 0 }
+        BookFormat.WEB -> if (perChapterMode) {
+            rangeDrafts.sumOf { it.words.toIntOrNull() ?: 0 }
+        } else {
+            manualWordsText.toIntOrNull() ?: 0
+        }
         BookFormat.SINGLE -> manualWordsText.toIntOrNull() ?: 0
     }
 
@@ -557,16 +607,22 @@ fun WizardScreen(
                                                 Row(
                                                     modifier = Modifier.fillMaxWidth(),
                                                     verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                                 ) {
-                                                    Text(
-                                                        text = "Том ${idx + 1}",
-                                                        style = MaterialTheme.typography.titleSmall.tabular().copy(
-                                                            fontWeight = FontWeight.SemiBold,
-                                                        ),
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        maxLines = 1,
-                                                        modifier = Modifier.width(68.dp),
+                                                    LibraryTextField(
+                                                        value = draft.number,
+                                                        onValueChange = { raw ->
+                                                            volumeDrafts[idx] = draft.copy(
+                                                                number = sanitizeDecimalInput(raw, maxLen = 7),
+                                                            )
+                                                            formError = null
+                                                        },
+                                                        label = "Том",
+                                                        placeholder = "${idx + 1}",
+                                                        allowDecimal = true,
+                                                        imeAction = ImeAction.Next,
+                                                        modifier = Modifier.width(88.dp),
+                                                        textFieldModifier = Modifier.testTag("volume_number_$idx"),
                                                     )
                                                     LibraryTextField(
                                                         value = draft.words,
@@ -578,6 +634,7 @@ fun WizardScreen(
                                                         numeric = true,
                                                         imeAction = ImeAction.Next,
                                                         modifier = Modifier.weight(1f),
+                                                        textFieldModifier = Modifier.testTag("volume_words_$idx"),
                                                     )
                                                     if (volumeDrafts.size > 1) {
                                                         IconButton(
@@ -598,8 +655,12 @@ fun WizardScreen(
                                             text = "Добавить том",
                                             icon = AppIcons.Plus,
                                             onClick = {
+                                                val maxNum = volumeDrafts
+                                                    .mapNotNull { parseDecimalOrNull(it.number) }
+                                                    .maxOrNull() ?: 0.0
+                                                val nextNum = (floor(maxNum).toInt() + 1).coerceAtLeast(1)
                                                 volumeDrafts.add(
-                                                    DraftVolume(number = volumeDrafts.size + 1, words = ""),
+                                                    DraftVolume(number = nextNum.toString(), words = ""),
                                                 )
                                             },
                                             modifier = Modifier.fillMaxWidth(),
@@ -611,19 +672,27 @@ fun WizardScreen(
                                         ) {
                                             LibraryTextField(
                                                 value = manualVolumesText,
-                                                onValueChange = { manualVolumesText = digitsOnly(it) },
+                                                onValueChange = {
+                                                    manualVolumesText = sanitizeDecimalInput(it)
+                                                    formError = null
+                                                },
                                                 label = "Томов прочитано",
                                                 placeholder = "0",
-                                                numeric = true,
+                                                allowDecimal = true,
                                                 modifier = Modifier.weight(1f),
+                                                textFieldModifier = Modifier.testTag("series_manual_volumes"),
                                             )
                                             LibraryTextField(
                                                 value = manualWordsText,
-                                                onValueChange = { manualWordsText = digitsOnly(it) },
+                                                onValueChange = {
+                                                    manualWordsText = digitsOnly(it)
+                                                    formError = null
+                                                },
                                                 label = "Всего слов",
                                                 placeholder = "0",
                                                 numeric = true,
                                                 modifier = Modifier.weight(1f),
+                                                textFieldModifier = Modifier.testTag("series_manual_words"),
                                             )
                                         }
                                     }
@@ -650,10 +719,10 @@ fun WizardScreen(
                                     Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
                                         LibraryTextField(
                                             value = totalVolumesText,
-                                            onValueChange = { totalVolumesText = digitsOnly(it) },
+                                            onValueChange = { totalVolumesText = sanitizeDecimalInput(it) },
                                             label = "Всего томов в серии",
                                             placeholder = "Необязательно",
-                                            numeric = true,
+                                            allowDecimal = true,
                                         )
                                     }
                                 }
@@ -667,95 +736,142 @@ fun WizardScreen(
                                     .padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                rangeDrafts.forEachIndexed { idx, draft ->
-                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            Text(
-                                                text = "ДИАПАЗОН ${idx + 1}",
-                                                style = MaterialTheme.typography.labelSmall.tabular().copy(
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    letterSpacing = 0.6.sp,
-                                                ),
-                                                color = MaterialTheme.colorScheme.primary,
-                                            )
-                                            if (rangeDrafts.size > 1) {
-                                                IconButton(
-                                                    onClick = { rangeDrafts.removeAt(idx) },
-                                                ) {
-                                                    Icon(
-                                                        imageVector = AppIcons.Trash,
-                                                        contentDescription = "Удалить диапазон",
-                                                        tint = MaterialTheme.colorScheme.error,
-                                                        modifier = Modifier.size(20.dp),
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                            LibraryTextField(
-                                                value = draft.from,
-                                                onValueChange = { raw ->
-                                                    rangeDrafts[idx] = draft.copy(from = digitsOnly(raw))
-                                                    formError = null
-                                                },
-                                                label = "От гл.",
-                                                placeholder = "1",
-                                                numeric = true,
-                                                modifier = Modifier.weight(1f),
-                                            )
-                                            LibraryTextField(
-                                                value = draft.to,
-                                                onValueChange = { raw ->
-                                                    rangeDrafts[idx] = draft.copy(to = digitsOnly(raw))
-                                                    formError = null
-                                                },
-                                                label = "До гл.",
-                                                numeric = true,
-                                                modifier = Modifier.weight(1f),
-                                            )
-                                        }
-                                        LibraryTextField(
-                                            value = draft.words,
-                                            onValueChange = { raw ->
-                                                rangeDrafts[idx] = draft.copy(words = digitsOnly(raw))
-                                                formError = null
-                                            },
-                                            label = "Прочитано слов",
-                                            placeholder = "0",
-                                            numeric = true,
-                                        )
-                                    }
-                                    if (idx < rangeDrafts.lastIndex) {
-                                        SectionDivider(insetStart = 0.dp, insetEnd = 0.dp)
-                                    }
-                                }
-
-                                TonalButton(
-                                    text = "Добавить диапазон",
-                                    icon = AppIcons.Plus,
-                                    onClick = {
-                                        val lastTo = rangeDrafts.lastOrNull()?.to?.toIntOrNull()
-                                        val nextFrom = if (lastTo != null && lastTo > 0) (lastTo + 1).toString() else ""
-                                        rangeDrafts.add(DraftRange(from = nextFrom, to = "", words = ""))
+                                LibrarySegmentedRow(
+                                    options = listOf("По диапазонам", "Вручную"),
+                                    selectedIndex = if (perChapterMode) 0 else 1,
+                                    onSelect = { idx ->
+                                        perChapterMode = (idx == 0)
+                                        formError = null
                                     },
-                                    modifier = Modifier.fillMaxWidth(),
+                                    containerColor = MaterialTheme.colorScheme.surface,
                                 )
 
-                                val pairs = rangeDrafts.mapNotNull {
-                                    val f = it.from.toIntOrNull()
-                                    val t = it.to.toIntOrNull()
-                                    if (f != null && t != null && f > 0 && t >= f) f to t else null
-                                }
-                                if (BookItem.hasOverlappingRanges(pairs)) {
-                                    Text(
-                                        text = "Внимание: некоторые диапазоны глав пересекаются",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.tertiary,
+                                if (perChapterMode) {
+                                    rangeDrafts.forEachIndexed { idx, draft ->
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Text(
+                                                    text = "ДИАПАЗОН ${idx + 1}",
+                                                    style = MaterialTheme.typography.labelSmall.tabular().copy(
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        letterSpacing = 0.6.sp,
+                                                    ),
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                )
+                                                if (rangeDrafts.size > 1) {
+                                                    IconButton(
+                                                        onClick = { rangeDrafts.removeAt(idx) },
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = AppIcons.Trash,
+                                                            contentDescription = "Удалить диапазон",
+                                                            tint = MaterialTheme.colorScheme.error,
+                                                            modifier = Modifier.size(20.dp),
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                LibraryTextField(
+                                                    value = draft.from,
+                                                    onValueChange = { raw ->
+                                                        rangeDrafts[idx] = draft.copy(from = sanitizeDecimalInput(raw))
+                                                        formError = null
+                                                    },
+                                                    label = "От гл.",
+                                                    placeholder = "1",
+                                                    allowDecimal = true,
+                                                    modifier = Modifier.weight(1f),
+                                                    textFieldModifier = Modifier.testTag("web_range_from_$idx"),
+                                                )
+                                                LibraryTextField(
+                                                    value = draft.to,
+                                                    onValueChange = { raw ->
+                                                        rangeDrafts[idx] = draft.copy(to = sanitizeDecimalInput(raw))
+                                                        formError = null
+                                                    },
+                                                    label = "До гл.",
+                                                    allowDecimal = true,
+                                                    modifier = Modifier.weight(1f),
+                                                    textFieldModifier = Modifier.testTag("web_range_to_$idx"),
+                                                )
+                                            }
+                                            LibraryTextField(
+                                                value = draft.words,
+                                                onValueChange = { raw ->
+                                                    rangeDrafts[idx] = draft.copy(words = digitsOnly(raw))
+                                                    formError = null
+                                                },
+                                                label = "Прочитано слов",
+                                                placeholder = "0",
+                                                numeric = true,
+                                                textFieldModifier = Modifier.testTag("web_range_words_$idx"),
+                                            )
+                                        }
+                                        if (idx < rangeDrafts.lastIndex) {
+                                            SectionDivider(insetStart = 0.dp, insetEnd = 0.dp)
+                                        }
+                                    }
+
+                                    TonalButton(
+                                        text = "Добавить диапазон",
+                                        icon = AppIcons.Plus,
+                                        onClick = {
+                                            val lastTo = rangeDrafts.lastOrNull()?.to?.let(::parseDecimalOrNull)
+                                            val nextFrom = if (lastTo != null && lastTo > 0.0) {
+                                                (floor(lastTo).toInt() + 1).toString()
+                                            } else ""
+                                            rangeDrafts.add(DraftRange(from = nextFrom, to = "", words = ""))
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
                                     )
+
+                                    val pairs = rangeDrafts.mapNotNull {
+                                        val f = parseDecimalOrNull(it.from)
+                                        val t = parseDecimalOrNull(it.to)
+                                        if (f != null && t != null && f > 0.0 && t >= f) f to t else null
+                                    }
+                                    if (BookItem.hasOverlappingRanges(pairs)) {
+                                        Text(
+                                            text = "Внимание: некоторые диапазоны глав пересекаются",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.tertiary,
+                                        )
+                                    }
+                                } else {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        LibraryTextField(
+                                            value = manualChaptersText,
+                                            onValueChange = {
+                                                manualChaptersText = sanitizeDecimalInput(it)
+                                                formError = null
+                                            },
+                                            label = "Глав прочитано",
+                                            placeholder = "0",
+                                            allowDecimal = true,
+                                            modifier = Modifier.weight(1f),
+                                            textFieldModifier = Modifier.testTag("web_manual_chapters"),
+                                        )
+                                        LibraryTextField(
+                                            value = manualWordsText,
+                                            onValueChange = {
+                                                manualWordsText = digitsOnly(it)
+                                                formError = null
+                                            },
+                                            label = "Всего слов",
+                                            placeholder = "0",
+                                            numeric = true,
+                                            modifier = Modifier.weight(1f),
+                                            textFieldModifier = Modifier.testTag("web_manual_words"),
+                                        )
+                                    }
                                 }
                             }
 
@@ -770,10 +886,10 @@ fun WizardScreen(
                                 Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
                                     LibraryTextField(
                                         value = totalChaptersText,
-                                        onValueChange = { totalChaptersText = digitsOnly(it) },
+                                        onValueChange = { totalChaptersText = sanitizeDecimalInput(it) },
                                         label = "Всего глав",
                                         placeholder = "Необязательно",
-                                        numeric = true,
+                                        allowDecimal = true,
                                     )
                                 }
                             }
