@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.backup.BackupSerializer
 import com.example.data.backup.ImportedLibraryData
 import com.example.data.backup.UnsupportedVersionException
+import com.example.data.backup.WrongBackupTypeException
 import com.example.data.local.ReadTrackerDatabase
 import com.example.data.model.BookFormat
 import com.example.data.model.BookItem
@@ -533,7 +534,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun mapImportErrorMessage(error: Throwable): String = when (error) {
-        is UnsupportedVersionException -> "Версия файла не поддерживается"
+        is WrongBackupTypeException -> error.message ?: "Выбран другой тип файла"
+        is UnsupportedVersionException -> error.message ?: "Версия файла не поддерживается"
         else -> "Неверный формат файла"
     }
 }

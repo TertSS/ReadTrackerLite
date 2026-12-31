@@ -23,6 +23,7 @@ import kotlin.math.round
 
 class UnsupportedVersionException(message: String) : IllegalArgumentException(message)
 class InvalidBackupFormatException(message: String) : IllegalArgumentException(message)
+class WrongBackupTypeException(message: String) : IllegalArgumentException(message)
 
 data class ImportedLibraryData(
     val titles: List<BookItem>,
@@ -102,10 +103,14 @@ object BackupSerializer {
             throw InvalidBackupFormatException("Неверный формат файла")
         }
 
+        if (root.has("settings") && !root.has("titles") && !root.has("books")) {
+            throw WrongBackupTypeException("Это файл настроек — используйте «Импорт настроек»")
+        }
+
         val version = (root.opt("version") as? Number)?.toInt()
             ?: throw InvalidBackupFormatException("Неверный формат файла")
-        if (version !in 1..3) {
-            throw UnsupportedVersionException("Версия файла не поддерживается")
+        if (version !in 1..6) {
+            throw UnsupportedVersionException("Версия файла ($version) не поддерживается")
         }
 
         return when {
@@ -428,10 +433,14 @@ object BackupSerializer {
             throw InvalidBackupFormatException("Неверный формат файла")
         }
 
+        if ((root.has("titles") || root.has("books")) && !root.has("settings")) {
+            throw WrongBackupTypeException("Это файл библиотеки — используйте «Импорт библиотеки»")
+        }
+
         val version = (root.opt("version") as? Number)?.toInt()
             ?: throw InvalidBackupFormatException("Неверный формат файла")
-        if (version !in 1..4) {
-            throw UnsupportedVersionException("Версия файла не поддерживается")
+        if (version !in 1..6) {
+            throw UnsupportedVersionException("Версия файла ($version) не поддерживается")
         }
 
         val obj = root.optJSONObject("settings") ?: root

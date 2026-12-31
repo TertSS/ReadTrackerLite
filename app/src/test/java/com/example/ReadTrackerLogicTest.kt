@@ -3,6 +3,7 @@ package com.example
 import com.example.data.backup.BackupSerializer
 import com.example.data.backup.InvalidBackupFormatException
 import com.example.data.backup.UnsupportedVersionException
+import com.example.data.backup.WrongBackupTypeException
 import com.example.data.model.BookFormat
 import com.example.data.model.BookItem
 import com.example.data.model.BookStatus
@@ -322,6 +323,14 @@ class ReadTrackerLogicTest {
         assertThrows(UnsupportedVersionException::class.java) {
             BackupSerializer.parseSettingsJson("""{"version": 99, "settings": {}}""", AppSettings())
         }
+        assertThrows(WrongBackupTypeException::class.java) {
+            BackupSerializer.parseLibraryJson("""{"version": 4, "settings": {}}""")
+        }
+        assertThrows(WrongBackupTypeException::class.java) {
+            BackupSerializer.parseSettingsJson("""{"version": 3, "titles": []}""", AppSettings())
+        }
+        val v4Lib = BackupSerializer.parseLibraryJson("""{"version": 4, "titles": []}""")
+        assertEquals(0, v4Lib.titles.size)
     }
 
     @Test
