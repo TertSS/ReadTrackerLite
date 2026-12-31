@@ -40,9 +40,9 @@ enum class ThemeMode(val key: String, val label: String) {
 }
 
 enum class CardStyle(val key: String, val label: String, val subtitle: String) {
-    COZY("cozy", "Уютный", "Контрастная карточка с бейджами, прогрессом и словами"),
-    COMPACT("compact", "Компактный", "Плотное отображение в списке с полосой статуса"),
-    MINIMAL("minimal", "Минимал", "Чистая строка: название, статус и количество слов");
+    COZY("cozy", "Обложка", "Книжка с закладкой, статус и счётчик слов"),
+    COMPACT("compact", "Компактный", "Плотная строка с вертикальной полоской статуса"),
+    MINIMAL("minimal", "Минимальный", "Лаконичная строка в стиле списка чатов");
 
     companion object {
         fun fromKey(raw: String?): CardStyle =
@@ -50,6 +50,19 @@ enum class CardStyle(val key: String, val label: String, val subtitle: String) {
                 it.key.equals(raw?.trim(), ignoreCase = true) ||
                     it.name.equals(raw?.trim(), ignoreCase = true)
             } ?: COZY
+    }
+}
+
+enum class StatusTabStyle(val key: String, val label: String, val subtitle: String) {
+    CHIPS("chips", "Чипы", "Скруглённые капсулы с заливкой"),
+    UNDERLINE("underline", "Линия", "Полоска под названием активного статуса");
+
+    companion object {
+        fun fromKey(raw: String?): StatusTabStyle =
+            entries.firstOrNull {
+                it.key.equals(raw?.trim(), ignoreCase = true) ||
+                    it.name.equals(raw?.trim(), ignoreCase = true)
+            } ?: CHIPS
     }
 }
 
@@ -140,15 +153,15 @@ enum class SummaryMetricKey(
 data class AccentPreset(val name: String, val hex: String)
 
 object AccentPresets {
-    const val DEFAULT_HEX = "#1A73E8"
+    const val DEFAULT_HEX = "#2AABEE"
 
     val all: List<AccentPreset> = listOf(
-        AccentPreset("Google Blue", "#1A73E8"),
-        AccentPreset("Pixel Teal", "#006A6A"),
-        AccentPreset("Android Green", "#146C2E"),
-        AccentPreset("Classic Indigo", "#3F51B5"),
-        AccentPreset("M3 Lavender", "#6750A4"),
-        AccentPreset("Coral Red", "#B3261E"),
+        AccentPreset("Телеграм", "#2AABEE"),
+        AccentPreset("Индиго", "#5C7CFA"),
+        AccentPreset("Изумруд", "#2AB87A"),
+        AccentPreset("Янтарь", "#F5A623"),
+        AccentPreset("Коралл", "#EE5D52"),
+        AccentPreset("Аметист", "#9B6BF2"),
     )
 
     fun normalizeHexOrNull(raw: String): String? {
@@ -159,13 +172,148 @@ object AccentPresets {
     }
 }
 
+enum class ColorRoleGroup(val label: String) {
+    UI("Интерфейс"),
+    STATUSES("Статусы чтения"),
+    FORMATS("Форматы и обложки"),
+}
+
+enum class ColorRole(
+    val key: String,
+    val label: String,
+    val subtitle: String,
+    val group: ColorRoleGroup,
+) {
+    ACCENT("accent", "Акцент", "Кнопки, ссылки, индикаторы", ColorRoleGroup.UI),
+    ON_ACCENT("onAccent", "Текст на акценте", "Подписи и иконки на кнопках", ColorRoleGroup.UI),
+    BACKGROUND("background", "Фон экрана", "Основной фон приложения", ColorRoleGroup.UI),
+    CARD("card", "Карточки и панели", "Блоки, поиск, нижнее меню", ColorRoleGroup.UI),
+    PILL("pill", "Пилюли и треки", "Второстепенные подложки и шкалы", ColorRoleGroup.UI),
+    TEXT("text", "Основной текст", "Заголовки и названия книг", ColorRoleGroup.UI),
+    MUTED_TEXT("mutedText", "Вторичный текст", "Подписи и неактивные элементы", ColorRoleGroup.UI),
+    DIVIDER("divider", "Разделители и рамки", "Линии между строками и контуры", ColorRoleGroup.UI),
+    ERROR("error", "Ошибки и удаление", "Предупреждения и сброс", ColorRoleGroup.UI),
+    STATUS_READING("statusReading", "Читаю", "Индикатор и чип статуса", ColorRoleGroup.STATUSES),
+    STATUS_DONE("statusDone", "Завершено", "Индикатор и чип статуса", ColorRoleGroup.STATUSES),
+    STATUS_PAUSED("statusPaused", "На паузе", "Индикатор и чип статуса", ColorRoleGroup.STATUSES),
+    STATUS_PLANNED("statusPlanned", "В планах", "Индикатор и чип статуса", ColorRoleGroup.STATUSES),
+    STATUS_DROPPED("statusDropped", "Брошено", "Индикатор и чип статуса", ColorRoleGroup.STATUSES),
+    FORMAT_SERIES("formatSeries", "Серия", "Обложка и график форматов", ColorRoleGroup.FORMATS),
+    FORMAT_WEB("formatWeb", "Веб-новелла", "Обложка и график форматов", ColorRoleGroup.FORMATS),
+    FORMAT_SINGLE("formatSingle", "Один том", "Обложка и график форматов", ColorRoleGroup.FORMATS),
+}
+
+@Immutable
+data class CustomColors(
+    val onAccentHex: String? = null,
+    val backgroundHex: String? = null,
+    val cardHex: String? = null,
+    val pillHex: String? = null,
+    val textHex: String? = null,
+    val mutedTextHex: String? = null,
+    val dividerHex: String? = null,
+    val errorHex: String? = null,
+    val statusReadingHex: String? = null,
+    val statusDoneHex: String? = null,
+    val statusPausedHex: String? = null,
+    val statusPlannedHex: String? = null,
+    val statusDroppedHex: String? = null,
+    val formatSeriesHex: String? = null,
+    val formatWebHex: String? = null,
+    val formatSingleHex: String? = null,
+) {
+    fun get(role: ColorRole): String? = when (role) {
+        ColorRole.ACCENT -> null
+        ColorRole.ON_ACCENT -> onAccentHex
+        ColorRole.BACKGROUND -> backgroundHex
+        ColorRole.CARD -> cardHex
+        ColorRole.PILL -> pillHex
+        ColorRole.TEXT -> textHex
+        ColorRole.MUTED_TEXT -> mutedTextHex
+        ColorRole.DIVIDER -> dividerHex
+        ColorRole.ERROR -> errorHex
+        ColorRole.STATUS_READING -> statusReadingHex
+        ColorRole.STATUS_DONE -> statusDoneHex
+        ColorRole.STATUS_PAUSED -> statusPausedHex
+        ColorRole.STATUS_PLANNED -> statusPlannedHex
+        ColorRole.STATUS_DROPPED -> statusDroppedHex
+        ColorRole.FORMAT_SERIES -> formatSeriesHex
+        ColorRole.FORMAT_WEB -> formatWebHex
+        ColorRole.FORMAT_SINGLE -> formatSingleHex
+    }
+
+    fun with(role: ColorRole, rawHex: String?): CustomColors {
+        val hex = rawHex?.let { AccentPresets.normalizeHexOrNull(it) }
+        return when (role) {
+            ColorRole.ACCENT -> this
+            ColorRole.ON_ACCENT -> copy(onAccentHex = hex)
+            ColorRole.BACKGROUND -> copy(backgroundHex = hex)
+            ColorRole.CARD -> copy(cardHex = hex)
+            ColorRole.PILL -> copy(pillHex = hex)
+            ColorRole.TEXT -> copy(textHex = hex)
+            ColorRole.MUTED_TEXT -> copy(mutedTextHex = hex)
+            ColorRole.DIVIDER -> copy(dividerHex = hex)
+            ColorRole.ERROR -> copy(errorHex = hex)
+            ColorRole.STATUS_READING -> copy(statusReadingHex = hex)
+            ColorRole.STATUS_DONE -> copy(statusDoneHex = hex)
+            ColorRole.STATUS_PAUSED -> copy(statusPausedHex = hex)
+            ColorRole.STATUS_PLANNED -> copy(statusPlannedHex = hex)
+            ColorRole.STATUS_DROPPED -> copy(statusDroppedHex = hex)
+            ColorRole.FORMAT_SERIES -> copy(formatSeriesHex = hex)
+            ColorRole.FORMAT_WEB -> copy(formatWebHex = hex)
+            ColorRole.FORMAT_SINGLE -> copy(formatSingleHex = hex)
+        }
+    }
+
+    fun overrideCount(): Int = listOf(
+        onAccentHex, backgroundHex, cardHex, pillHex, textHex, mutedTextHex, dividerHex, errorHex,
+        statusReadingHex, statusDoneHex, statusPausedHex, statusPlannedHex, statusDroppedHex,
+        formatSeriesHex, formatWebHex, formatSingleHex,
+    ).count { it != null }
+
+    fun toJsonObject(): JSONObject = JSONObject().apply {
+        ColorRole.entries.forEach { role ->
+            val v = get(role)
+            if (v != null) put(role.key, v)
+        }
+    }
+
+    fun toJsonString(): String = toJsonObject().toString()
+
+    companion object {
+        fun fromJsonObject(obj: JSONObject?): CustomColors {
+            if (obj == null) return CustomColors()
+            var result = CustomColors()
+            ColorRole.entries.forEach { role ->
+                if (role != ColorRole.ACCENT && obj.has(role.key) && !obj.isNull(role.key)) {
+                    val norm = AccentPresets.normalizeHexOrNull(obj.optString(role.key))
+                    if (norm != null) result = result.with(role, norm)
+                }
+            }
+            return result
+        }
+
+        fun fromJsonString(raw: String?): CustomColors {
+            if (raw.isNullOrBlank()) return CustomColors()
+            return try {
+                fromJsonObject(JSONObject(raw))
+            } catch (_: Exception) {
+                CustomColors()
+            }
+        }
+    }
+}
+
 @Immutable
 data class AppSettings(
-    val theme: ThemeMode = ThemeMode.SYSTEM,
-    val useDynamicColor: Boolean = true,
+    val theme: ThemeMode = ThemeMode.DARK,
+    val useDynamicColor: Boolean = false,
     val accentHex: String = AccentPresets.DEFAULT_HEX,
+    val customColors: CustomColors = CustomColors(),
     val cardStyle: CardStyle = CardStyle.COZY,
+    val statusTabStyle: StatusTabStyle = StatusTabStyle.CHIPS,
     val showSearchBar: Boolean = true,
+    val showAnalyticsBlockTitles: Boolean = true,
     val analyticsBlockOrder: List<AnalyticsBlock> = AnalyticsBlock.DEFAULT_ORDER,
     val enabledAnalyticsBlocks: Set<AnalyticsBlock> = AnalyticsBlock.DEFAULT_ENABLED,
     val summaryMetrics: List<SummaryMetricKey> = SummaryMetricKey.DEFAULT_ENABLED,
@@ -195,13 +343,20 @@ data class GoalsState(
 
 class SettingsRepository(private val context: Context) {
 
+    private companion object {
+        const val CURRENT_SCHEMA_VERSION = 6
+    }
+
     private object Keys {
         val SCHEMA_VERSION = intPreferencesKey("schema_version")
         val THEME = stringPreferencesKey("v4_theme")
         val USE_DYNAMIC_COLOR = booleanPreferencesKey("v4_dynamic_color")
         val ACCENT_HEX = stringPreferencesKey("v4_accent_hex")
+        val CUSTOM_COLORS = stringPreferencesKey("v4_custom_colors_json")
         val CARD_STYLE = stringPreferencesKey("v4_card_style")
+        val STATUS_TAB_STYLE = stringPreferencesKey("v4_status_tab_style")
         val SHOW_SEARCH_BAR = booleanPreferencesKey("v4_show_search_bar")
+        val SHOW_ANALYTICS_TITLES = booleanPreferencesKey("v4_show_analytics_titles")
         val ANALYTICS_ORDER = stringPreferencesKey("v4_analytics_order")
         val ANALYTICS_ENABLED = stringPreferencesKey("v4_analytics_enabled")
         val SUMMARY_METRICS = stringPreferencesKey("v4_summary_metrics")
@@ -222,7 +377,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     fun getCachedThemeMode(): ThemeMode =
-        ThemeMode.fromKey(themeCachePrefs.getString("v4_theme_key", ThemeMode.SYSTEM.key))
+        ThemeMode.fromKey(themeCachePrefs.getString("v4_theme_key", ThemeMode.DARK.key))
 
     private fun cacheTheme(mode: ThemeMode) {
         themeCachePrefs.edit().putString("v4_theme_key", mode.key).apply()
@@ -256,17 +411,20 @@ class SettingsRepository(private val context: Context) {
         val theme = if (prefs.contains(Keys.THEME)) {
             ThemeMode.fromKey(prefs[Keys.THEME])
         } else {
-            ThemeMode.SYSTEM
+            ThemeMode.DARK
         }
-        val useDynamicColor = prefs[Keys.USE_DYNAMIC_COLOR] ?: true
+        val useDynamicColor = prefs[Keys.USE_DYNAMIC_COLOR] ?: false
         val accentHex = AccentPresets.normalizeHexOrNull(prefs[Keys.ACCENT_HEX] ?: "")
             ?: AccentPresets.DEFAULT_HEX
+        val customColors = CustomColors.fromJsonString(prefs[Keys.CUSTOM_COLORS])
         val cardStyle = when {
             prefs.contains(Keys.CARD_STYLE) -> CardStyle.fromKey(prefs[Keys.CARD_STYLE])
             prefs.contains(Keys.V3_CARD_STYLE) -> CardStyle.fromKey(prefs[Keys.V3_CARD_STYLE])
             else -> CardStyle.COZY
         }
+        val statusTabStyle = StatusTabStyle.fromKey(prefs[Keys.STATUS_TAB_STYLE])
         val showSearchBar = prefs[Keys.SHOW_SEARCH_BAR] ?: true
+        val showAnalyticsBlockTitles = prefs[Keys.SHOW_ANALYTICS_TITLES] ?: true
         val order = AnalyticsBlock.parseOrder(prefs[Keys.ANALYTICS_ORDER])
         val enabled = AnalyticsBlock.parseEnabled(prefs[Keys.ANALYTICS_ENABLED])
         val summaryMetrics = SummaryMetricKey.parseList(prefs[Keys.SUMMARY_METRICS])
@@ -274,8 +432,11 @@ class SettingsRepository(private val context: Context) {
             theme = theme,
             useDynamicColor = useDynamicColor,
             accentHex = accentHex,
+            customColors = customColors,
             cardStyle = cardStyle,
+            statusTabStyle = statusTabStyle,
             showSearchBar = showSearchBar,
+            showAnalyticsBlockTitles = showAnalyticsBlockTitles,
             analyticsBlockOrder = order,
             enabledAnalyticsBlocks = enabled,
             summaryMetrics = summaryMetrics,
@@ -292,8 +453,14 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun getInitialPrefs(): InitialAppPrefs {
         val prefs = context.settingsDataStore.data.first()
-        val settings = mapPrefsToSettings(prefs)
-        if ((prefs[Keys.SCHEMA_VERSION] ?: 1) < 4) {
+        var settings = mapPrefsToSettings(prefs)
+        val currentSchema = prefs[Keys.SCHEMA_VERSION] ?: 1
+        if (currentSchema < CURRENT_SCHEMA_VERSION) {
+            settings = settings.copy(
+                theme = ThemeMode.DARK,
+                useDynamicColor = false,
+                accentHex = AccentPresets.DEFAULT_HEX,
+            )
             applySettings(settings)
         }
         cacheTheme(settings.theme)
@@ -313,14 +480,14 @@ class SettingsRepository(private val context: Context) {
     suspend fun updateTheme(mode: ThemeMode) {
         cacheTheme(mode)
         context.settingsDataStore.edit {
-            it[Keys.SCHEMA_VERSION] = 4
+            it[Keys.SCHEMA_VERSION] = CURRENT_SCHEMA_VERSION
             it[Keys.THEME] = mode.key
         }
     }
 
     suspend fun updateUseDynamicColor(enabled: Boolean) {
         context.settingsDataStore.edit {
-            it[Keys.SCHEMA_VERSION] = 4
+            it[Keys.SCHEMA_VERSION] = CURRENT_SCHEMA_VERSION
             it[Keys.USE_DYNAMIC_COLOR] = enabled
         }
     }
@@ -328,29 +495,63 @@ class SettingsRepository(private val context: Context) {
     suspend fun updateAccentHex(hex: String) {
         val norm = AccentPresets.normalizeHexOrNull(hex) ?: AccentPresets.DEFAULT_HEX
         context.settingsDataStore.edit {
-            it[Keys.SCHEMA_VERSION] = 4
+            it[Keys.SCHEMA_VERSION] = CURRENT_SCHEMA_VERSION
             it[Keys.ACCENT_HEX] = norm
             it[Keys.USE_DYNAMIC_COLOR] = false
         }
     }
 
+    suspend fun updateCustomColor(role: ColorRole, hex: String?) {
+        if (role == ColorRole.ACCENT) {
+            updateAccentHex(hex ?: AccentPresets.DEFAULT_HEX)
+            return
+        }
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.SCHEMA_VERSION] = CURRENT_SCHEMA_VERSION
+            val current = CustomColors.fromJsonString(prefs[Keys.CUSTOM_COLORS])
+            prefs[Keys.CUSTOM_COLORS] = current.with(role, hex).toJsonString()
+        }
+    }
+
+    suspend fun resetCustomColors() {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.SCHEMA_VERSION] = CURRENT_SCHEMA_VERSION
+            prefs[Keys.ACCENT_HEX] = AccentPresets.DEFAULT_HEX
+            prefs[Keys.CUSTOM_COLORS] = CustomColors().toJsonString()
+        }
+    }
+
     suspend fun updateCardStyle(style: CardStyle) {
         context.settingsDataStore.edit {
-            it[Keys.SCHEMA_VERSION] = 4
+            it[Keys.SCHEMA_VERSION] = CURRENT_SCHEMA_VERSION
             it[Keys.CARD_STYLE] = style.key
+        }
+    }
+
+    suspend fun updateStatusTabStyle(style: StatusTabStyle) {
+        context.settingsDataStore.edit {
+            it[Keys.SCHEMA_VERSION] = CURRENT_SCHEMA_VERSION
+            it[Keys.STATUS_TAB_STYLE] = style.key
         }
     }
 
     suspend fun updateShowSearchBar(enabled: Boolean) {
         context.settingsDataStore.edit {
-            it[Keys.SCHEMA_VERSION] = 4
+            it[Keys.SCHEMA_VERSION] = CURRENT_SCHEMA_VERSION
             it[Keys.SHOW_SEARCH_BAR] = enabled
+        }
+    }
+
+    suspend fun updateShowAnalyticsBlockTitles(enabled: Boolean) {
+        context.settingsDataStore.edit {
+            it[Keys.SCHEMA_VERSION] = CURRENT_SCHEMA_VERSION
+            it[Keys.SHOW_ANALYTICS_TITLES] = enabled
         }
     }
 
     suspend fun toggleAnalyticsBlock(block: AnalyticsBlock, enabled: Boolean) {
         context.settingsDataStore.edit { prefs ->
-            prefs[Keys.SCHEMA_VERSION] = 4
+            prefs[Keys.SCHEMA_VERSION] = CURRENT_SCHEMA_VERSION
             val cur = AnalyticsBlock.parseEnabled(prefs[Keys.ANALYTICS_ENABLED]).toMutableSet()
             if (enabled) cur.add(block) else cur.remove(block)
             prefs[Keys.ANALYTICS_ENABLED] = AnalyticsBlock.serializeEnabled(cur)
@@ -359,7 +560,7 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun moveAnalyticsBlock(block: AnalyticsBlock, delta: Int) {
         context.settingsDataStore.edit { prefs ->
-            prefs[Keys.SCHEMA_VERSION] = 4
+            prefs[Keys.SCHEMA_VERSION] = CURRENT_SCHEMA_VERSION
             val list = AnalyticsBlock.parseOrder(prefs[Keys.ANALYTICS_ORDER]).toMutableList()
             val index = list.indexOf(block)
             val targetIndex = index + delta
@@ -373,7 +574,7 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun toggleSummaryMetric(metric: SummaryMetricKey, enabled: Boolean) {
         context.settingsDataStore.edit { prefs ->
-            prefs[Keys.SCHEMA_VERSION] = 4
+            prefs[Keys.SCHEMA_VERSION] = CURRENT_SCHEMA_VERSION
             val cur = SummaryMetricKey.parseList(prefs[Keys.SUMMARY_METRICS]).toMutableList()
             if (enabled) {
                 if (metric !in cur) cur.add(metric)
@@ -401,12 +602,15 @@ class SettingsRepository(private val context: Context) {
     suspend fun applySettings(settings: AppSettings) {
         cacheTheme(settings.theme)
         context.settingsDataStore.edit { prefs ->
-            prefs[Keys.SCHEMA_VERSION] = 4
+            prefs[Keys.SCHEMA_VERSION] = CURRENT_SCHEMA_VERSION
             prefs[Keys.THEME] = settings.theme.key
             prefs[Keys.USE_DYNAMIC_COLOR] = settings.useDynamicColor
             prefs[Keys.ACCENT_HEX] = AccentPresets.normalizeHexOrNull(settings.accentHex) ?: AccentPresets.DEFAULT_HEX
+            prefs[Keys.CUSTOM_COLORS] = settings.customColors.toJsonString()
             prefs[Keys.CARD_STYLE] = settings.cardStyle.key
+            prefs[Keys.STATUS_TAB_STYLE] = settings.statusTabStyle.key
             prefs[Keys.SHOW_SEARCH_BAR] = settings.showSearchBar
+            prefs[Keys.SHOW_ANALYTICS_TITLES] = settings.showAnalyticsBlockTitles
             prefs[Keys.ANALYTICS_ORDER] = AnalyticsBlock.serializeOrder(settings.analyticsBlockOrder)
             prefs[Keys.ANALYTICS_ENABLED] = AnalyticsBlock.serializeEnabled(settings.enabledAnalyticsBlocks)
             prefs[Keys.SUMMARY_METRICS] = SummaryMetricKey.serializeList(settings.summaryMetrics)

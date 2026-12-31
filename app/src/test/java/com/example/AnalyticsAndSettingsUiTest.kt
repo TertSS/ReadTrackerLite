@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.room.Room
@@ -104,12 +105,11 @@ class AnalyticsAndSettingsUiTest {
             LibraryAppTheme(settings = settings) {
                 LibraryScreen(
                     allTitlesCount = summaries.size,
+                    totalWordsCount = summaries.sumOf { it.totalWords },
                     booksByTab = grouped,
                     selectedTab = LibraryTab.ALL,
                     settings = settings,
                     onSelectTab = {},
-                    onOpenAnalytics = {},
-                    onOpenSettings = {},
                     onAddTitle = {},
                     onOpenTitle = {},
                     onEditTitle = {},
@@ -131,7 +131,7 @@ class AnalyticsAndSettingsUiTest {
         showSearchState.value = false
         composeRule.waitForIdle()
         assertTrue(composeRule.onAllNodes(hasTestTag("search_input")).fetchSemanticsNodes().isEmpty())
-        composeRule.onNodeWithTag("drawer_menu_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("format_filter_button").assertIsDisplayed()
 
         styleState.value = CardStyle.COMPACT
         composeRule.waitForIdle()
@@ -156,7 +156,6 @@ class AnalyticsAndSettingsUiTest {
                     metrics = metrics,
                     goals = goalsState.value,
                     settings = settingsState.value,
-                    onBack = {},
                     onOpenTitle = {},
                 )
             }
@@ -184,31 +183,31 @@ class AnalyticsAndSettingsUiTest {
     }
 
     @Test
-    fun wizardValidatesNameAndProgressThroughSteps() {
+    fun wizardValidatesNameAndSavesSinglePageForm() {
+        var savedBook: BookItem? = null
         composeRule.setContent {
             LibraryAppTheme(settings = AppSettings()) {
                 WizardScreen(
                     existingBook = null,
                     onCancel = {},
-                    onSave = { _, _ -> },
+                    onSave = { book, _ -> savedBook = book },
                 )
             }
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("Шаг 1 из 3").assertIsDisplayed()
-        composeRule.onNodeWithTag("wizard_next").performClick()
+        composeRule.onNodeWithTag("wizard_save").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Введите название тайтла").assertIsDisplayed()
 
         composeRule.onNodeWithTag("wizard_name_input").performTextInput("Моя книга")
-        composeRule.onNodeWithTag("wizard_next").performClick()
+        composeRule.onNodeWithTag("format_web").performScrollTo().performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Шаг 2 из 3").assertIsDisplayed()
-
-        composeRule.onNodeWithTag("wizard_next").performClick()
+        composeRule.onNodeWithText("ДИАПАЗОН 1").assertExists()
+        composeRule.onNodeWithTag("wizard_save").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Шаг 3 из 3").assertIsDisplayed()
+        assertEquals("Моя книга", savedBook?.name)
+        assertEquals(BookFormat.WEB, savedBook?.format)
     }
 
     @Test
@@ -266,6 +265,7 @@ class AnalyticsAndSettingsUiTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("Повелитель тайн").assertIsDisplayed()
+        composeRule.onNodeWithTag("detail_list").performScrollToNode(hasText("25%"))
         composeRule.onNodeWithText("25%").assertIsDisplayed()
         composeRule.onNodeWithTag("detail_list").performScrollToNode(hasText("Том 1"))
         composeRule.onNodeWithText("Том 1").assertIsDisplayed()

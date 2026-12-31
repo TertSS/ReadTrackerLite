@@ -5,9 +5,10 @@ import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,24 +20,23 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberTopAppBarState
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,37 +47,48 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.backup.ImportedLibraryData
 import com.example.data.model.BookFormat
 import com.example.data.model.BookStatus
 import com.example.data.model.BookSummary
+import com.example.data.model.LibraryTab
 import com.example.data.model.formatWordCount
+import com.example.data.model.pluralRu
 import com.example.data.settings.AccentPresets
 import com.example.data.settings.AnalyticsBlock
 import com.example.data.settings.AppSettings
 import com.example.data.settings.CardStyle
+import com.example.data.settings.ColorRole
 import com.example.data.settings.GoalKey
 import com.example.data.settings.GoalsState
+import com.example.data.settings.StatusTabStyle
 import com.example.data.settings.SummaryMetricKey
 import com.example.data.settings.ThemeMode
 import com.example.ui.MainViewModel
 import com.example.ui.components.AppIcons
 import com.example.ui.components.BookCard
+import com.example.ui.components.LibraryBottomSheet
 import com.example.ui.components.LibraryDialog
 import com.example.ui.components.LibraryListActionItem
-import com.example.ui.components.LibraryMediumTopBar
 import com.example.ui.components.LibraryRadioListItem
-import com.example.ui.components.LibrarySectionHeader
 import com.example.ui.components.LibrarySegmentedRow
 import com.example.ui.components.LibrarySwitchListItem
-import com.example.ui.components.SectionCard
 import com.example.ui.components.SectionDivider
+import com.example.ui.components.TelegramCircleBadge
+import com.example.ui.components.TelegramGroupCard
+import com.example.ui.theme.LocalCustomColors
+import com.example.ui.theme.TelegramPalette
+import com.example.ui.theme.parseHexColorOrNull
+import com.example.ui.theme.relativeLuminance
+import com.example.ui.theme.resolveColorRoleColor
 import com.example.ui.theme.tabular
+import com.example.ui.theme.toHexString
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -87,7 +98,7 @@ import java.util.Locale
 
 private val PreviewBookSample = BookSummary(
     id = "preview_sample",
-    name = "Хроники Светлого Края",
+    name = "Повелитель тайн",
     status = BookStatus.READING,
     format = BookFormat.SERIES,
     countVolumes = true,
@@ -98,21 +109,31 @@ private val PreviewBookSample = BookSummary(
     progressLabel = "5/8 т.",
 )
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+private enum class SettingsSheet {
+    APPEARANCE,
+    CARDS,
+    GOALS,
+    ANALYTICS,
+    BACKUP,
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
     goals: GoalsState,
     titlesCount: Int,
+    totalWordsCount: Int = 0,
     viewModel: MainViewModel,
-    onBack: (() -> Unit)? = null,
+    hasFloatingBottomBar: Boolean = false,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     val dynamicAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
-    var showAccentSheet by remember { mutableStateOf(false) }
+    var activeSheet by remember { mutableStateOf<SettingsSheet?>(null) }
+    var showAllColorsSheet by remember { mutableStateOf(false) }
+    var editingColorRole by remember { mutableStateOf<ColorRole?>(null) }
     var editingGoal by remember { mutableStateOf<GoalKey?>(null) }
     var pendingLibraryImport by remember { mutableStateOf<ImportedLibraryData?>(null) }
     var showResetDialog by remember { mutableStateOf(false) }
@@ -191,448 +212,197 @@ fun SettingsScreen(
         }
     }
 
+    val customColors = LocalCustomColors.current
+    val customOverridesCount = customColors.overrideCount()
+    val accentName = if (settings.useDynamicColor && dynamicAvailable) {
+        "Material You"
+    } else {
+        AccentPresets.all.firstOrNull {
+            it.hex.equals(settings.accentHex, ignoreCase = true)
+        }?.name ?: settings.accentHex
+    }
+    val appearanceSubtitle = if (customOverridesCount > 0) {
+        "${settings.theme.label} · Своя палитра ($customOverridesCount)"
+    } else {
+        "${settings.theme.label} · $accentName"
+    }
+    val activeGoalsCount = GoalKey.entries.count { (goals.valueFor(it) ?: 0) > 0 }
+    val enabledBlocksCount = settings.enabledAnalyticsBlocks.size
+
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.surface,
-        topBar = {
-            LibraryMediumTopBar(
-                title = "Настройки",
-                scrollBehavior = scrollBehavior,
-                leadingIcon = if (onBack != null) AppIcons.ArrowLeft else null,
-                leadingContentDescription = if (onBack != null) "Назад" else null,
-                onLeadingClick = onBack,
-            )
-        },
     ) { innerPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .navigationBarsPadding(),
+                .statusBarsPadding(),
             contentAlignment = Alignment.TopCenter,
         ) {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .widthIn(max = 720.dp)
+                    .widthIn(max = 760.dp)
                     .testTag("settings_list"),
-                contentPadding = PaddingValues(top = 0.dp, bottom = 32.dp),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = 12.dp,
+                    bottom = if (hasFloatingBottomBar) 136.dp else 36.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
+                // Centered Telegram Settings header with circular emblem, title, and library stats
                 item {
-                    LibrarySectionHeader(
-                        title = "Внешний вид",
-                    )
-                    SectionCard(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp, bottom = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Text(
-                                text = "Тема оформления",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            val themes = ThemeMode.entries
-                            LibrarySegmentedRow(
-                                options = themes.map { it.label },
-                                selectedIndex = themes.indexOf(settings.theme).coerceAtLeast(0),
-                                onSelect = { idx -> viewModel.setTheme(themes[idx]) },
-                                showSelectedIcon = false,
-                                modifier = Modifier.testTag("theme_segmented"),
-                            )
-                        }
-                        SectionDivider()
-                        LibrarySwitchListItem(
-                            headline = "Системные цвета (Material You)",
-                            supporting = if (dynamicAvailable) {
-                                "Палитра подстраивается под обои Android"
-                            } else {
-                                "Доступно на Android 12 и выше"
-                            },
-                            checked = settings.useDynamicColor && dynamicAvailable,
-                            enabled = dynamicAvailable,
-                            containerColor = Color.Transparent,
-                            onCheckedChange = { enabled -> viewModel.setUseDynamicColor(enabled) },
-                            modifier = Modifier.testTag("dynamic_color_switch"),
+                        TelegramCircleBadge(
+                            icon = AppIcons.LibraryFilled,
+                            color = MaterialTheme.colorScheme.primary,
+                            iconTint = MaterialTheme.colorScheme.onPrimary,
+                            size = 82.dp,
+                            iconSize = 40.dp,
                         )
-                        SectionDivider()
-                        val accentName = if (settings.useDynamicColor && dynamicAvailable) {
-                            "Системный Material You"
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            text = "ReadTracker",
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        val titleWord = pluralRu(titlesCount, "тайтл", "тайтла", "тайтлов")
+                        val statsLine = if (totalWordsCount > 0) {
+                            "$titlesCount $titleWord · ${formatWordCount(totalWordsCount)} слов"
                         } else {
-                            AccentPresets.all.firstOrNull {
-                                it.hex.equals(settings.accentHex, ignoreCase = true)
-                            }?.name ?: settings.accentHex
+                            "$titlesCount $titleWord в библиотеке"
                         }
-                        LibraryListActionItem(
-                            headline = "Цвет акцента",
-                            supporting = accentName,
-                            leadingIcon = AppIcons.Palette,
-                            leadingTint = MaterialTheme.colorScheme.primary,
-                            containerColor = Color.Transparent,
-                            onClick = { showAccentSheet = true },
-                            modifier = Modifier.testTag("accent_setting_row"),
-                            trailing = {
-                                Box(
-                                    modifier = Modifier
-                                        .size(28.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primary)
-                                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
-                                )
-                            },
+                        Text(
+                            text = statsLine,
+                            style = MaterialTheme.typography.bodyMedium.tabular(),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
 
+                // Single cohesive rounded Telegram Settings card with colorful circular icon badges
                 item {
-                    LibrarySectionHeader(
-                        title = "Библиотека",
-                        modifier = Modifier.padding(top = 12.dp),
-                    )
-                    SectionCard(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    ) {
+                    TelegramGroupCard {
+                        LibraryListActionItem(
+                            headline = "Внешний вид и тема",
+                            supporting = appearanceSubtitle,
+                            leadingIcon = AppIcons.PaletteFilled,
+                            leadingBadgeColor = TelegramPalette.BadgeBlue,
+                            onClick = { activeSheet = SettingsSheet.APPEARANCE },
+                            modifier = Modifier.testTag("settings_open_appearance"),
+                            trailing = {
+                                Icon(
+                                    imageVector = AppIcons.ChevronRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.offset(x = 6.dp),
+                                )
+                            },
+                        )
+                        SectionDivider(insetStart = 68.dp)
+                        LibraryListActionItem(
+                            headline = "Отображение книг",
+                            supporting = "${settings.cardStyle.label} · ${settings.statusTabStyle.label}",
+                            leadingIcon = AppIcons.BadgeLayers,
+                            leadingBadgeColor = TelegramPalette.BadgeOrange,
+                            onClick = { activeSheet = SettingsSheet.CARDS },
+                            modifier = Modifier.testTag("settings_open_cards"),
+                            trailing = {
+                                Icon(
+                                    imageVector = AppIcons.ChevronRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.offset(x = 6.dp),
+                                )
+                            },
+                        )
+                        SectionDivider(insetStart = 68.dp)
+                        LibraryListActionItem(
+                            headline = "Цели чтения",
+                            supporting = if (activeGoalsCount > 0) {
+                                "Активных целей: $activeGoalsCount"
+                            } else {
+                                "Не заданы"
+                            },
+                            leadingIcon = AppIcons.TargetFilled,
+                            leadingBadgeColor = TelegramPalette.BadgeGreen,
+                            onClick = { activeSheet = SettingsSheet.GOALS },
+                            modifier = Modifier.testTag("settings_open_goals"),
+                            trailing = {
+                                Icon(
+                                    imageVector = AppIcons.ChevronRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.offset(x = 6.dp),
+                                )
+                            },
+                        )
+                        SectionDivider(insetStart = 68.dp)
+                        LibraryListActionItem(
+                            headline = "Аналитика и блоки",
+                            supporting = "Показано блоков: $enabledBlocksCount из ${AnalyticsBlock.entries.size}",
+                            leadingIcon = AppIcons.BadgePie,
+                            leadingBadgeColor = TelegramPalette.BadgeRed,
+                            onClick = { activeSheet = SettingsSheet.ANALYTICS },
+                            modifier = Modifier.testTag("settings_open_analytics"),
+                            trailing = {
+                                Icon(
+                                    imageVector = AppIcons.ChevronRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.offset(x = 6.dp),
+                                )
+                            },
+                        )
+                        SectionDivider(insetStart = 68.dp)
                         LibrarySwitchListItem(
-                            headline = "Поиск в библиотеке",
-                            supporting = "Показывать строку поиска над списком тайтлов",
+                            headline = "Поиск в списке",
+                            supporting = "Строка поиска над папками",
+                            leadingIcon = AppIcons.SearchFilled,
+                            leadingBadgeColor = TelegramPalette.BadgePurple,
                             checked = settings.showSearchBar,
-                            containerColor = Color.Transparent,
                             onCheckedChange = { enabled -> viewModel.setShowSearchBar(enabled) },
                             modifier = Modifier.testTag("search_bar_switch"),
                         )
-                        SectionDivider()
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(
-                                text = "Предпросмотр карточки",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = MaterialTheme.shapes.large,
-                                color = MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(
-                                    1.dp,
-                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                                ),
-                            ) {
-                                Box(modifier = Modifier.padding(vertical = 8.dp)) {
-                                    BookCard(
-                                        item = PreviewBookSample,
-                                        cardStyle = settings.cardStyle,
-                                        onClick = {},
-                                        onLongClick = {},
-                                    )
-                                }
-                            }
-                        }
-                        CardStyle.entries.forEachIndexed { idx, style ->
-                            SectionDivider()
-                            LibraryRadioListItem(
-                                headline = style.label,
-                                supporting = style.subtitle,
-                                selected = settings.cardStyle == style,
-                                containerColor = Color.Transparent,
-                                onClick = { viewModel.setCardStyle(style) },
-                                modifier = Modifier.testTag("card_style_${style.key}"),
-                            )
-                        }
-                    }
-                }
-
-                item {
-                    LibrarySectionHeader(
-                        title = "Экран аналитики",
-                        modifier = Modifier.padding(top = 12.dp),
-                    )
-                    SectionCard(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(
-                                text = "Показатели в сводке",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            FlowRow(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                SummaryMetricKey.entries.forEach { metric ->
-                                    val selected = metric in settings.summaryMetrics
-                                    val canToggleOff = !selected || settings.summaryMetrics.size > 1
-                                    FilterChip(
-                                        selected = selected,
-                                        enabled = canToggleOff,
-                                        onClick = { viewModel.toggleSummaryMetric(metric, !selected) },
-                                        modifier = Modifier.testTag("summary_metric_${metric.key}"),
-                                        label = { Text(metric.label) },
-                                        leadingIcon = if (selected) {
-                                            {
-                                                Icon(
-                                                    imageVector = AppIcons.Check,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(18.dp),
-                                                )
-                                            }
-                                        } else {
-                                            null
-                                        },
-                                    )
-                                }
-                            }
-                        }
-
-                        val orderedBlocks = AnalyticsBlock.normalizeOrder(settings.analyticsBlockOrder)
-                        orderedBlocks.forEachIndexed { idx, block ->
-                            val enabled = block in settings.enabledAnalyticsBlocks
-                            SectionDivider()
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                                    ) {
-                                        Text(
-                                            text = block.label,
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            color = if (enabled) {
-                                                MaterialTheme.colorScheme.onSurface
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant
-                                            },
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        Text(
-                                            text = block.subtitle,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                    Switch(
-                                        checked = enabled,
-                                        onCheckedChange = { viewModel.toggleAnalyticsBlock(block, it) },
-                                        modifier = Modifier.testTag("analytics_toggle_${block.key}"),
-                                        thumbContent = if (enabled) {
-                                            {
-                                                Icon(
-                                                    imageVector = AppIcons.Check,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(SwitchDefaults.IconSize),
-                                                )
-                                            }
-                                        } else {
-                                            null
-                                        },
-                                    )
-                                }
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        text = "Позиция ${idx + 1} из ${orderedBlocks.size}",
-                                        style = MaterialTheme.typography.labelSmall.tabular(),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        IconButton(
-                                            onClick = { viewModel.moveAnalyticsBlock(block, -1) },
-                                            enabled = idx > 0,
-                                            modifier = Modifier.testTag("analytics_up_${block.key}"),
-                                        ) {
-                                            Icon(
-                                                imageVector = AppIcons.ArrowUp,
-                                                contentDescription = "Переместить вверх",
-                                            )
-                                        }
-                                        IconButton(
-                                            onClick = { viewModel.moveAnalyticsBlock(block, +1) },
-                                            enabled = idx < orderedBlocks.lastIndex,
-                                            modifier = Modifier.testTag("analytics_down_${block.key}"),
-                                        ) {
-                                            Icon(
-                                                imageVector = AppIcons.ArrowDown,
-                                                contentDescription = "Переместить вниз",
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                item {
-                    LibrarySectionHeader(
-                        title = "Цели чтения",
-                        modifier = Modifier.padding(top = 12.dp),
-                    )
-                    SectionCard(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    ) {
-                        GoalKey.entries.forEachIndexed { idx, goalKey ->
-                            val target = goals.valueFor(goalKey)
-                            LibraryListActionItem(
-                                headline = goalKey.label,
-                                supporting = if (target != null && target > 0) {
-                                    "Отображается в аналитике"
-                                } else {
-                                    "Скрыта в аналитике"
-                                },
-                                containerColor = Color.Transparent,
-                                onClick = { editingGoal = goalKey },
-                                modifier = Modifier.testTag("settings_goal_${goalKey.key}"),
-                                trailing = {
-                                    Text(
-                                        text = if (target != null && target > 0) {
-                                            formatWordCount(target)
-                                        } else {
-                                            "Не задана"
-                                        },
-                                        style = MaterialTheme.typography.titleSmall.tabular(),
-                                        color = if (target != null && target > 0) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
-                                    )
-                                },
-                            )
-                            if (idx < GoalKey.entries.lastIndex) {
-                                SectionDivider()
-                            }
-                        }
-                    }
-                }
-
-                item {
-                    LibrarySectionHeader(
-                        title = "Резервное копирование",
-                        modifier = Modifier.padding(top = 12.dp),
-                    )
-                    SectionCard(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    ) {
+                        SectionDivider(insetStart = 68.dp)
                         LibraryListActionItem(
-                            headline = "Экспорт библиотеки",
-                            supporting = "Сохранить тайтлы ($titlesCount) и цели в JSON",
-                            leadingIcon = AppIcons.Download,
-                            leadingTint = MaterialTheme.colorScheme.primary,
-                            containerColor = Color.Transparent,
-                            onClick = {
-                                exportLibraryLauncher.launch("library_backup_${todayStamp()}.json")
-                            },
-                            modifier = Modifier.testTag("export_library_row"),
+                            headline = "Резервная копия",
+                            supporting = "Экспорт и импорт JSON",
+                            leadingIcon = AppIcons.BadgeBackup,
+                            leadingBadgeColor = TelegramPalette.BadgeCobalt,
+                            onClick = { activeSheet = SettingsSheet.BACKUP },
+                            modifier = Modifier.testTag("settings_open_backup"),
                             trailing = {
                                 Icon(
                                     imageVector = AppIcons.ChevronRight,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            },
-                        )
-                        SectionDivider(insetStart = 56.dp)
-                        LibraryListActionItem(
-                            headline = "Импорт библиотеки",
-                            supporting = "Восстановить коллекцию из JSON-файла",
-                            leadingIcon = AppIcons.Upload,
-                            leadingTint = MaterialTheme.colorScheme.primary,
-                            containerColor = Color.Transparent,
-                            onClick = {
-                                importLibraryLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
-                            },
-                            modifier = Modifier.testTag("import_library_row"),
-                            trailing = {
-                                Icon(
-                                    imageVector = AppIcons.ChevronRight,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            },
-                        )
-                        SectionDivider(insetStart = 56.dp)
-                        LibraryListActionItem(
-                            headline = "Экспорт настроек",
-                            supporting = "Сохранить тему, палитру и оформление",
-                            leadingIcon = AppIcons.Share,
-                            leadingTint = MaterialTheme.colorScheme.primary,
-                            containerColor = Color.Transparent,
-                            onClick = {
-                                exportSettingsLauncher.launch("library_settings_${todayStamp()}.json")
-                            },
-                            modifier = Modifier.testTag("export_settings_row"),
-                            trailing = {
-                                Icon(
-                                    imageVector = AppIcons.ChevronRight,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            },
-                        )
-                        SectionDivider(insetStart = 56.dp)
-                        LibraryListActionItem(
-                            headline = "Импорт настроек",
-                            supporting = "Применить профиль оформления из файла",
-                            leadingIcon = AppIcons.Upload,
-                            leadingTint = MaterialTheme.colorScheme.primary,
-                            containerColor = Color.Transparent,
-                            onClick = {
-                                importSettingsLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
-                            },
-                            modifier = Modifier.testTag("import_settings_row"),
-                            trailing = {
-                                Icon(
-                                    imageVector = AppIcons.ChevronRight,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.offset(x = 6.dp),
                                 )
                             },
                         )
                     }
                 }
 
+                // Separate compact reset card (classic Telegram danger action group)
                 item {
-                    Spacer(Modifier.height(12.dp))
-                    SectionCard(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    ) {
+                    TelegramGroupCard {
                         LibraryListActionItem(
                             headline = "Сбросить настройки",
-                            supporting = "Вернуть системные цвета, тему и вид карточек по умолчанию",
-                            leadingIcon = AppIcons.RotateCcw,
-                            leadingTint = MaterialTheme.colorScheme.error,
+                            supporting = "Книги, слова и цели не удаляются",
+                            leadingIcon = AppIcons.RotateCcwFilled,
+                            leadingBadgeColor = TelegramPalette.BadgeRed,
                             headlineColor = MaterialTheme.colorScheme.error,
-                            containerColor = Color.Transparent,
                             onClick = { showResetDialog = true },
                             modifier = Modifier.testTag("reset_settings_row"),
                         )
@@ -642,13 +412,516 @@ fun SettingsScreen(
         }
     }
 
-    if (showAccentSheet) {
-        AccentColorSheet(
-            currentHex = settings.accentHex,
-            onDismiss = { showAccentSheet = false },
-            onSelectHex = { hex ->
-                viewModel.setAccentHex(hex)
-                showAccentSheet = false
+    // Bottom sheet: Appearance & Theme
+    if (activeSheet == SettingsSheet.APPEARANCE) {
+        LibraryBottomSheet(onDismissRequest = { activeSheet = null }) {
+            Text(
+                text = "Внешний вид и тема",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+            )
+            val themes = ThemeMode.entries
+            Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                LibrarySegmentedRow(
+                    options = themes.map { it.label },
+                    selectedIndex = themes.indexOf(settings.theme).coerceAtLeast(0),
+                    onSelect = { idx -> viewModel.setTheme(themes[idx]) },
+                    modifier = Modifier.testTag("theme_segmented"),
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Цвет акцента",
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                AccentPresets.all.forEach { preset ->
+                    val presetColor = parseHexColorOrNull(preset.hex) ?: MaterialTheme.colorScheme.primary
+                    val isSelected = !settings.useDynamicColor &&
+                        settings.accentHex.equals(preset.hex, ignoreCase = true)
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier
+                            .testTag("accent_inline_${preset.name}")
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(role = Role.RadioButton) {
+                                viewModel.setAccentHex(preset.hex)
+                            }
+                            .padding(horizontal = 4.dp, vertical = 4.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(presetColor)
+                                .border(
+                                    width = if (isSelected) 2.5.dp else 1.dp,
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.onSurface
+                                    } else {
+                                        Color.Transparent
+                                    },
+                                    shape = CircleShape,
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (isSelected) {
+                                Icon(
+                                    imageVector = AppIcons.Check,
+                                    contentDescription = null,
+                                    tint = if (relativeLuminance(presetColor) > 0.4) Color(0xFF0A1620) else Color.White,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                        Text(
+                            text = preset.name,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                            ),
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.onSurface
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+            SectionDivider(insetStart = 20.dp, insetEnd = 20.dp)
+            LibraryListActionItem(
+                headline = "Настроить все цвета",
+                supporting = if (customOverridesCount > 0) {
+                    "Изменено цветов: $customOverridesCount"
+                } else {
+                    "Фон, карточки, тексты, статусы и обложки"
+                },
+                leadingIcon = AppIcons.Palette,
+                leadingTint = MaterialTheme.colorScheme.primary,
+                onClick = { showAllColorsSheet = true },
+                modifier = Modifier.testTag("all_colors_setting_row"),
+                trailing = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(14.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.background)
+                                .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(14.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                                .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(14.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary),
+                        )
+                        Icon(
+                            imageVector = AppIcons.ChevronRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                },
+            )
+            SectionDivider(insetStart = 56.dp, insetEnd = 20.dp)
+            LibrarySwitchListItem(
+                headline = "Material You (обои)",
+                supporting = if (dynamicAvailable) {
+                    "Брать палитру из обоев Android"
+                } else {
+                    "Доступно с Android 12"
+                },
+                checked = settings.useDynamicColor && dynamicAvailable,
+                enabled = dynamicAvailable,
+                onCheckedChange = { enabled -> viewModel.setUseDynamicColor(enabled) },
+                modifier = Modifier.testTag("dynamic_color_switch"),
+            )
+        }
+    }
+
+    // Bottom sheet: Card styles & status tab style with live preview
+    if (activeSheet == SettingsSheet.CARDS) {
+        val tabStyles = StatusTabStyle.entries
+        LibraryBottomSheet(onDismissRequest = { activeSheet = null }) {
+            Text(
+                text = "Отображение книг",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.surface),
+            ) {
+                TelegramFolderTabs(
+                    selectedTab = LibraryTab.ALL,
+                    countsByTab = mapOf(
+                        LibraryTab.ALL to 3,
+                        LibraryTab.READING to 1,
+                        LibraryTab.PLANNED to 2,
+                    ),
+                    style = settings.statusTabStyle,
+                    tabs = listOf(LibraryTab.ALL, LibraryTab.READING, LibraryTab.PLANNED),
+                    onSelectTab = {},
+                    modifier = Modifier.padding(
+                        top = 10.dp,
+                        bottom = if (settings.statusTabStyle == StatusTabStyle.CHIPS) 4.dp else 0.dp,
+                    ),
+                )
+                BookCard(
+                    item = PreviewBookSample,
+                    cardStyle = settings.cardStyle,
+                    onClick = {},
+                    onLongClick = {},
+                )
+            }
+            Text(
+                text = "Вкладки статусов",
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 6.dp),
+            )
+            Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) {
+                LibrarySegmentedRow(
+                    options = tabStyles.map { it.label },
+                    selectedIndex = tabStyles.indexOf(settings.statusTabStyle).coerceAtLeast(0),
+                    onSelect = { idx -> viewModel.setStatusTabStyle(tabStyles[idx]) },
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    modifier = Modifier.testTag("status_tab_style_segmented"),
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            SectionDivider(insetStart = 20.dp, insetEnd = 20.dp)
+            Text(
+                text = "Стиль карточек",
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 2.dp),
+            )
+            CardStyle.entries.forEachIndexed { idx, style ->
+                LibraryRadioListItem(
+                    headline = style.label,
+                    supporting = style.subtitle,
+                    selected = settings.cardStyle == style,
+                    onClick = { viewModel.setCardStyle(style) },
+                    modifier = Modifier.testTag("card_style_${style.key}"),
+                )
+                if (idx < CardStyle.entries.lastIndex) {
+                    SectionDivider(insetStart = 20.dp, insetEnd = 20.dp)
+                }
+            }
+        }
+    }
+
+    // Bottom sheet: Goals
+    if (activeSheet == SettingsSheet.GOALS) {
+        LibraryBottomSheet(onDismissRequest = { activeSheet = null }) {
+            Text(
+                text = "Цели чтения",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+            )
+            GoalKey.entries.forEachIndexed { idx, goalKey ->
+                val target = goals.valueFor(goalKey)
+                LibraryListActionItem(
+                    headline = goalKey.label,
+                    supporting = if (target != null && target > 0) "Показана в аналитике" else "Не задана",
+                    onClick = { editingGoal = goalKey },
+                    modifier = Modifier.testTag("settings_goal_${goalKey.key}"),
+                    trailing = {
+                        Text(
+                            text = if (target != null && target > 0) formatWordCount(target) else "—",
+                            style = MaterialTheme.typography.titleSmall.tabular().copy(
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = if (target != null && target > 0) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
+                    },
+                )
+                if (idx < GoalKey.entries.lastIndex) {
+                    SectionDivider(insetStart = 20.dp, insetEnd = 20.dp)
+                }
+            }
+        }
+    }
+
+    // Bottom sheet: Analytics blocks & summary metrics
+    if (activeSheet == SettingsSheet.ANALYTICS) {
+        LibraryBottomSheet(onDismissRequest = { activeSheet = null }) {
+            Text(
+                text = "Аналитика и блоки",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = "Показатели в сводке",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    SummaryMetricKey.entries.forEach { metric ->
+                        val selected = metric in settings.summaryMetrics
+                        val canToggleOff = !selected || settings.summaryMetrics.size > 1
+                        Box(
+                            modifier = Modifier
+                                .testTag("summary_metric_${metric.key}")
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(50))
+                                .background(
+                                    if (selected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerLow
+                                    },
+                                )
+                                .border(
+                                    width = 1.dp,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.outlineVariant
+                                    },
+                                    shape = RoundedCornerShape(50),
+                                )
+                                .clickable(enabled = canToggleOff, role = Role.Checkbox) {
+                                    viewModel.toggleSummaryMetric(metric, !selected)
+                                }
+                                .padding(horizontal = 13.dp, vertical = 8.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = metric.label,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                ),
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+            SectionDivider(insetStart = 20.dp, insetEnd = 20.dp)
+            LibrarySwitchListItem(
+                headline = "Названия блоков",
+                supporting = "Заголовки блоков",
+                checked = settings.showAnalyticsBlockTitles,
+                onCheckedChange = { viewModel.setShowAnalyticsBlockTitles(it) },
+                modifier = Modifier.testTag("analytics_titles_switch"),
+            )
+            SectionDivider(insetStart = 20.dp, insetEnd = 20.dp)
+            val orderedBlocks = AnalyticsBlock.normalizeOrder(settings.analyticsBlockOrder)
+            orderedBlocks.forEachIndexed { idx, block ->
+                val enabled = block in settings.enabledAnalyticsBlocks
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 20.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = "${idx + 1}. ${block.label}",
+                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                            color = if (enabled) {
+                                MaterialTheme.colorScheme.onSurface
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = block.subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    IconButton(
+                        onClick = { viewModel.moveAnalyticsBlock(block, -1) },
+                        enabled = idx > 0,
+                        modifier = Modifier.testTag("analytics_up_${block.key}"),
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.ArrowUp,
+                            contentDescription = "Переместить вверх",
+                        )
+                    }
+                    IconButton(
+                        onClick = { viewModel.moveAnalyticsBlock(block, +1) },
+                        enabled = idx < orderedBlocks.lastIndex,
+                        modifier = Modifier.testTag("analytics_down_${block.key}"),
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.ArrowDown,
+                            contentDescription = "Переместить вниз",
+                        )
+                    }
+                    Switch(
+                        checked = enabled,
+                        onCheckedChange = { viewModel.toggleAnalyticsBlock(block, it) },
+                        modifier = Modifier
+                            .padding(end = 4.dp)
+                            .testTag("analytics_toggle_${block.key}"),
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                            checkedTrackColor = MaterialTheme.colorScheme.primary,
+                            uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            uncheckedBorderColor = MaterialTheme.colorScheme.outline,
+                        ),
+                    )
+                }
+                if (idx < orderedBlocks.lastIndex) {
+                    SectionDivider(insetStart = 20.dp, insetEnd = 20.dp)
+                }
+            }
+        }
+    }
+
+    // Bottom sheet: Backup & Restore
+    if (activeSheet == SettingsSheet.BACKUP) {
+        LibraryBottomSheet(onDismissRequest = { activeSheet = null }) {
+            Text(
+                text = "Резервная копия",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+            )
+            LibraryListActionItem(
+                headline = "Экспорт библиотеки",
+                supporting = "Тайтлы ($titlesCount) и цели в JSON",
+                leadingIcon = AppIcons.Download,
+                leadingTint = MaterialTheme.colorScheme.primary,
+                onClick = {
+                    activeSheet = null
+                    exportLibraryLauncher.launch("library_backup_${todayStamp()}.json")
+                },
+                modifier = Modifier.testTag("export_library_row"),
+            )
+            SectionDivider(insetStart = 56.dp, insetEnd = 20.dp)
+            LibraryListActionItem(
+                headline = "Импорт библиотеки",
+                supporting = "Восстановить из JSON-файла",
+                leadingIcon = AppIcons.Upload,
+                leadingTint = MaterialTheme.colorScheme.primary,
+                onClick = {
+                    activeSheet = null
+                    importLibraryLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                },
+                modifier = Modifier.testTag("import_library_row"),
+            )
+            SectionDivider(insetStart = 56.dp, insetEnd = 20.dp)
+            LibraryListActionItem(
+                headline = "Экспорт настроек",
+                supporting = "Сохранить тему и оформление",
+                leadingIcon = AppIcons.Share,
+                leadingTint = MaterialTheme.colorScheme.primary,
+                onClick = {
+                    activeSheet = null
+                    exportSettingsLauncher.launch("library_settings_${todayStamp()}.json")
+                },
+                modifier = Modifier.testTag("export_settings_row"),
+            )
+            SectionDivider(insetStart = 56.dp, insetEnd = 20.dp)
+            LibraryListActionItem(
+                headline = "Импорт настроек",
+                supporting = "Применить профиль из файла",
+                leadingIcon = AppIcons.Upload,
+                leadingTint = MaterialTheme.colorScheme.primary,
+                onClick = {
+                    activeSheet = null
+                    importSettingsLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                },
+                modifier = Modifier.testTag("import_settings_row"),
+            )
+        }
+    }
+
+    if (showAllColorsSheet) {
+        AllColorsSheet(
+            settings = settings,
+            onDismiss = { showAllColorsSheet = false },
+            onPickRole = { role -> editingColorRole = role },
+            onResetAllColors = { viewModel.resetCustomColors() },
+        )
+    }
+
+    val activeColorRole = editingColorRole
+    if (activeColorRole != null) {
+        val currentRoleColor = resolveColorRoleColor(activeColorRole, MaterialTheme.colorScheme, customColors)
+        val isRoleOverridden = if (activeColorRole == ColorRole.ACCENT) {
+            !settings.accentHex.equals(AccentPresets.DEFAULT_HEX, ignoreCase = true)
+        } else {
+            customColors.get(activeColorRole) != null
+        }
+        val initialHex = if (activeColorRole == ColorRole.ACCENT) {
+            settings.accentHex
+        } else {
+            customColors.get(activeColorRole) ?: currentRoleColor.toHexString()
+        }
+        ColorPickerSheet(
+            role = activeColorRole,
+            currentHex = initialHex,
+            isOverridden = isRoleOverridden,
+            onDismiss = { editingColorRole = null },
+            onResetRole = {
+                viewModel.setCustomColor(activeColorRole, null)
+                editingColorRole = null
+            },
+            onApplyHex = { hex ->
+                viewModel.setCustomColor(activeColorRole, hex)
+                editingColorRole = null
             },
         )
     }

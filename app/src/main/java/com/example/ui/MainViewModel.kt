@@ -17,9 +17,11 @@ import com.example.data.repository.LibraryRepository
 import com.example.data.settings.AnalyticsBlock
 import com.example.data.settings.AppSettings
 import com.example.data.settings.CardStyle
+import com.example.data.settings.ColorRole
 import com.example.data.settings.GoalKey
 import com.example.data.settings.GoalsState
 import com.example.data.settings.SettingsRepository
+import com.example.data.settings.StatusTabStyle
 import com.example.data.settings.SummaryMetricKey
 import com.example.data.settings.ThemeMode
 import com.example.ui.components.SnackbarMessage
@@ -373,12 +375,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsRepository.updateAccentHex(hex) }
     }
 
+    fun setCustomColor(role: ColorRole, hex: String?) {
+        viewModelScope.launch { settingsRepository.updateCustomColor(role, hex) }
+    }
+
+    fun resetCustomColors() {
+        viewModelScope.launch {
+            settingsRepository.resetCustomColors()
+            showSnackbar("Цвета сброшены")
+        }
+    }
+
     fun setCardStyle(style: CardStyle) {
         viewModelScope.launch { settingsRepository.updateCardStyle(style) }
     }
 
+    fun setStatusTabStyle(style: StatusTabStyle) {
+        viewModelScope.launch { settingsRepository.updateStatusTabStyle(style) }
+    }
+
     fun setShowSearchBar(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.updateShowSearchBar(enabled) }
+    }
+
+    fun setShowAnalyticsBlockTitles(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.updateShowAnalyticsBlockTitles(enabled) }
     }
 
     fun toggleAnalyticsBlock(block: AnalyticsBlock, enabled: Boolean) {

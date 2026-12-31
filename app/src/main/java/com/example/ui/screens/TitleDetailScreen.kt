@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,96 +13,121 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.model.BookFormat
 import com.example.data.model.BookItem
+import com.example.data.model.BookStatus
 import com.example.data.model.formatWordCount
 import com.example.data.model.pluralRu
-import com.example.ui.components.AppBarAction
 import com.example.ui.components.AppIcons
-import com.example.ui.components.FormatLabelChip
+import com.example.ui.components.BookCoverPlate
+import com.example.ui.components.LibraryBottomSheet
 import com.example.ui.components.LibraryDialog
-import com.example.ui.components.LibraryLargeTopBar
 import com.example.ui.components.LibraryProgressBar
-import com.example.ui.components.LibrarySectionHeader
+import com.example.ui.components.LibrarySegmentedRow
+import com.example.ui.components.PrimaryButton
 import com.example.ui.components.SecondaryButton
-import com.example.ui.components.SectionCard
 import com.example.ui.components.SectionDivider
-import com.example.ui.components.StatusBadge
-import com.example.ui.theme.statusColors
+import com.example.ui.components.StatusFilterChips
+import com.example.ui.components.TelegramActionTile
+import com.example.ui.components.TelegramCircleIconButton
+import com.example.ui.components.TelegramGroupCard
+import com.example.ui.theme.rememberStatusColors
 import com.example.ui.theme.tabular
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TitleDetailScreen(
     book: BookItem?,
     onBack: () -> Unit,
     onEdit: (String) -> Unit,
     onDelete: (String) -> Unit,
+    onChangeStatus: ((BookStatus) -> Unit)? = null,
 ) {
     var showDeleteDialog by remember { mutableStateOf(false) }
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    var showStatusSheet by remember { mutableStateOf(false) }
+    var detailTab by remember(book?.id) { mutableIntStateOf(0) }
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
-            LibraryLargeTopBar(
-                title = book?.name ?: "О тайтле",
-                titleMaxLines = 2,
-                scrollBehavior = scrollBehavior,
-                leadingIcon = AppIcons.ArrowLeft,
-                leadingContentDescription = "Назад",
-                onLeadingClick = onBack,
-                actions = if (book != null) {
-                    listOf(
-                        AppBarAction(
-                            icon = AppIcons.Pencil,
-                            contentDescription = "Редактировать",
-                            testTag = "detail_edit_action",
-                            onClick = { onEdit(book.id) },
-                        ),
-                        AppBarAction(
-                            icon = AppIcons.Trash,
-                            contentDescription = "Удалить",
-                            tint = MaterialTheme.colorScheme.error,
-                            testTag = "detail_delete_action",
-                            onClick = { showDeleteDialog = true },
-                        ),
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .statusBarsPadding()
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TelegramCircleIconButton(
+                    icon = AppIcons.ArrowLeft,
+                    contentDescription = "Назад",
+                    onClick = onBack,
+                    modifier = Modifier.testTag("app_bar_back"),
+                )
+                if (book != null) {
+                    TelegramCircleIconButton(
+                        icon = AppIcons.MoreVert,
+                        contentDescription = "Действия",
+                        onClick = { if (onChangeStatus != null) showStatusSheet = true else onEdit(book.id) },
                     )
-                } else {
-                    emptyList()
-                },
-            )
+                }
+            }
+        },
+        bottomBar = {
+            if (book != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
+                        .navigationBarsPadding()
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    PrimaryButton(
+                        text = "Редактировать книгу",
+                        icon = AppIcons.PencilFilled,
+                        onClick = { onEdit(book.id) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 520.dp)
+                            .testTag("detail_edit_cta"),
+                    )
+                }
+            }
         },
     ) { innerPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .navigationBarsPadding(),
+                .padding(innerPadding),
             contentAlignment = Alignment.TopCenter,
         ) {
             if (book == null) {
@@ -124,189 +151,234 @@ fun TitleDetailScreen(
 
             val rawFraction = book.progressFraction()
             val progressText = book.progressLabel()
-            val statusVisual = statusColors(book.status, MaterialTheme.colorScheme)
+            val statusVisual = rememberStatusColors(book.status)
+            val hasBreakdown = when (book.format) {
+                BookFormat.SERIES -> book.countVolumes && book.perVolumeMode && book.volumes.isNotEmpty()
+                BookFormat.WEB -> book.ranges.isNotEmpty()
+                BookFormat.SINGLE -> book.volumes.size > 1
+            }
 
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .widthIn(max = 720.dp)
+                    .widthIn(max = 760.dp)
                     .testTag("detail_list"),
-                contentPadding = PaddingValues(top = 4.dp, bottom = 32.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                // Centered Telegram Profile hero: large book cover, bold title, colored status line
                 item {
-                    SectionCard(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 0.dp, bottom = 2.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                        BookCoverPlate(
+                            title = book.name,
+                            format = book.format,
+                            status = book.status,
+                            hero = true,
+                            modifier = Modifier.size(width = 76.dp, height = 104.dp),
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = book.name,
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                FormatLabelChip(label = book.format.label)
-                                StatusBadge(status = book.status)
-                                if (book.ongoing) {
-                                    Surface(
-                                        shape = MaterialTheme.shapes.small,
-                                        color = MaterialTheme.colorScheme.tertiaryContainer,
-                                    ) {
-                                        Text(
-                                            text = "Онгоинг",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                        )
+                            Text(
+                                text = book.status.label.lowercase(),
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                                color = statusVisual.accent,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .let { mod ->
+                                        if (onChangeStatus != null) {
+                                            mod.clickable(role = Role.Button) { showStatusSheet = true }
+                                        } else mod
                                     }
-                                }
-                            }
-
-                            if (rawFraction != null || progressText.isNotBlank()) {
-                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    if (rawFraction != null) {
-                                        LibraryProgressBar(
-                                            fraction = rawFraction,
-                                            fillColor = statusVisual.accent,
-                                            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                            height = 6.dp,
-                                        )
-                                    }
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                    ) {
-                                        Text(
-                                            text = progressText.ifBlank { "Прогресс" },
-                                            style = MaterialTheme.typography.bodySmall.tabular(),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                        if (rawFraction != null) {
-                                            Text(
-                                                text = "${(rawFraction * 100f).roundToInt()}%",
-                                                style = MaterialTheme.typography.labelLarge.tabular(),
-                                                color = statusVisual.accent,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            SectionDivider(insetStart = 0.dp, insetEnd = 0.dp)
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.Bottom,
-                            ) {
-                                Column {
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                            )
+                            if (book.ongoing) {
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                ) {
                                     Text(
-                                        text = "Прочитано слов",
-                                        style = MaterialTheme.typography.bodySmall,
+                                        text = "онгоинг",
+                                        style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                     )
-                                    Text(
-                                        text = formatWordCount(book.totalWords),
-                                        style = MaterialTheme.typography.displaySmall.tabular(),
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                }
-
-                                val avgInfo: Pair<String, String>? = when (book.format) {
-                                    BookFormat.SERIES -> if (book.countVolumes && book.readVolumes > 0) {
-                                        "В среднем на том" to formatWordCount(book.totalWords / book.readVolumes)
-                                    } else null
-                                    BookFormat.WEB -> if (book.readChapters > 0) {
-                                        "Глав прочитано" to "${book.readChapters}"
-                                    } else null
-                                    BookFormat.SINGLE -> null
-                                }
-
-                                if (avgInfo != null) {
-                                    Column(horizontalAlignment = Alignment.End) {
-                                        Text(
-                                            text = avgInfo.first,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                        Text(
-                                            text = avgInfo.second,
-                                            style = MaterialTheme.typography.headlineSmall.tabular(),
-                                            color = MaterialTheme.colorScheme.primary,
-                                        )
-                                    }
                                 }
                             }
                         }
                     }
                 }
 
-                when (book.format) {
-                    BookFormat.SERIES -> {
-                        if (book.countVolumes && book.perVolumeMode && book.volumes.isNotEmpty()) {
-                            item {
-                                LibrarySectionHeader(
-                                    title = "Тома",
-                                    trailing = "${book.volumes.size}",
-                                    modifier = Modifier.padding(top = 12.dp),
-                                )
-                                SectionCard(
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                // Rounded action tiles row (exact Telegram profile rhythm!)
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        TelegramActionTile(
+                            icon = AppIcons.PencilFilled,
+                            label = "Изменить",
+                            onClick = { onEdit(book.id) },
+                            testTag = "detail_edit_action",
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (onChangeStatus != null) {
+                            TelegramActionTile(
+                                icon = AppIcons.TargetFilled,
+                                label = "Статус",
+                                iconTint = statusVisual.accent,
+                                onClick = { showStatusSheet = true },
+                                testTag = "detail_status_action",
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        if (hasBreakdown) {
+                            TelegramActionTile(
+                                icon = AppIcons.BadgeLayers,
+                                label = "Состав",
+                                onClick = { detailTab = 0 },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        TelegramActionTile(
+                            icon = AppIcons.TrashFilled,
+                            label = "Удалить",
+                            iconTint = MaterialTheme.colorScheme.error,
+                            labelColor = MaterialTheme.colorScheme.error,
+                            onClick = { showDeleteDialog = true },
+                            testTag = "detail_delete_action",
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+
+                // Grouped rounded info card (exact Telegram Phone / Bio / Username card style!)
+                item {
+                    TelegramGroupCard {
+                        ProfileInfoRow(
+                            value = formatWordCount(book.totalWords),
+                            caption = "Прочитано слов",
+                        )
+                        SectionDivider(insetStart = 18.dp, insetEnd = 18.dp)
+                        ProfileInfoRow(
+                            value = book.format.label,
+                            caption = "Формат",
+                        )
+                        if (progressText.isNotBlank() || rawFraction != null) {
+                            SectionDivider(insetStart = 18.dp, insetEnd = 18.dp)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 18.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    book.volumes.forEachIndexed { index, entry ->
-                                        DetailEntryListItem(
-                                            headline = "Том ${entry.volumeNumber}",
-                                            supporting = null,
-                                            words = entry.wordCount,
-                                            showDivider = index < book.volumes.lastIndex,
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            text = progressText.ifBlank { "В процессе" },
+                                            style = MaterialTheme.typography.titleMedium.tabular(),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                        Text(
+                                            text = "Прогресс",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    if (rawFraction != null) {
+                                        Text(
+                                            text = "${(rawFraction * 100f).roundToInt()}%",
+                                            style = MaterialTheme.typography.titleMedium.tabular().copy(
+                                                fontWeight = FontWeight.Bold,
+                                            ),
+                                            color = statusVisual.accent,
                                         )
                                     }
                                 }
-                            }
-                        } else if (!book.countVolumes || !book.perVolumeMode) {
-                            item {
-                                LibrarySectionHeader(
-                                    title = "Детали учёта",
-                                    modifier = Modifier.padding(top = 12.dp),
-                                )
-                                SectionCard(
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                                ) {
-                                    if (book.countVolumes) {
-                                        SummaryMetricListItem("Режим", "Ручной ввод по томам")
-                                        SectionDivider()
-                                        SummaryMetricListItem("Прочитано томов", "${book.manualVolumes}")
-                                        if (!book.ongoing && book.totalVolumes != null && book.totalVolumes > 0) {
-                                            SectionDivider()
-                                            SummaryMetricListItem("Всего томов", "${book.totalVolumes}")
-                                        }
-                                    } else {
-                                        SummaryMetricListItem("Учёт томов", "Отключён")
-                                    }
+                                if (rawFraction != null) {
+                                    LibraryProgressBar(
+                                        fraction = rawFraction,
+                                        fillColor = statusVisual.accent,
+                                        trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        height = 6.dp,
+                                    )
                                 }
                             }
                         }
                     }
+                }
 
-                    BookFormat.WEB -> {
-                        if (book.ranges.isNotEmpty()) {
-                            item {
-                                LibrarySectionHeader(
-                                    title = "Диапазоны глав",
-                                    trailing = "${book.ranges.size}",
-                                    modifier = Modifier.padding(top = 12.dp),
-                                )
-                                SectionCard(
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                                ) {
+                // Segmented capsule toggle for Состав / Сводка (matches Telegram "Подарки | Общие материалы")
+                if (hasBreakdown) {
+                    item {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp),
+                        ) {
+                            LibrarySegmentedRow(
+                                options = listOf("Состав", "Сводка"),
+                                selectedIndex = detailTab,
+                                onSelect = { detailTab = it },
+                            )
+                        }
+                    }
+                }
+
+                if (hasBreakdown && detailTab == 0) {
+                    item {
+                        TelegramGroupCard {
+                            when (book.format) {
+                                BookFormat.SERIES, BookFormat.SINGLE -> {
+                                    val maxWords = book.volumes.maxOf { it.wordCount }.coerceAtLeast(1)
+                                    book.volumes.forEachIndexed { index, entry ->
+                                        BreakdownCardRow(
+                                            indexLabel = "${entry.volumeNumber}",
+                                            title = "Том ${entry.volumeNumber}",
+                                            subtitle = null,
+                                            words = entry.wordCount,
+                                            relativeFraction = entry.wordCount.toFloat() / maxWords.toFloat(),
+                                            barColor = statusVisual.accent,
+                                            showDivider = index < book.volumes.lastIndex,
+                                        )
+                                    }
+                                }
+
+                                BookFormat.WEB -> {
+                                    val maxWords = book.ranges.maxOf { it.wordCount }.coerceAtLeast(1)
                                     book.ranges.forEachIndexed { index, range ->
                                         val count = range.chapterCount
                                         val unit = pluralRu(count, "глава", "главы", "глав")
-                                        DetailEntryListItem(
-                                            headline = range.title(),
-                                            supporting = "$count $unit",
+                                        BreakdownCardRow(
+                                            indexLabel = "${index + 1}",
+                                            title = range.title(),
+                                            subtitle = "$count $unit",
                                             words = range.wordCount,
+                                            relativeFraction = range.wordCount.toFloat() / maxWords.toFloat(),
+                                            barColor = statusVisual.accent,
                                             showDivider = index < book.ranges.lastIndex,
                                         )
                                     }
@@ -314,33 +386,74 @@ fun TitleDetailScreen(
                             }
                         }
                     }
-
-                    BookFormat.SINGLE -> {
-                        if (book.volumes.size > 1) {
-                            item {
-                                LibrarySectionHeader(
-                                    title = "Тома",
-                                    trailing = "${book.volumes.size}",
-                                    modifier = Modifier.padding(top = 12.dp),
-                                )
-                                SectionCard(
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                                ) {
-                                    book.volumes.forEachIndexed { index, entry ->
-                                        DetailEntryListItem(
-                                            headline = "Том ${entry.volumeNumber}",
-                                            supporting = null,
-                                            words = entry.wordCount,
-                                            showDivider = index < book.volumes.lastIndex,
-                                        )
-                                    }
+                } else if (hasBreakdown && detailTab == 1) {
+                    item {
+                        TelegramGroupCard {
+                            when (book.format) {
+                                BookFormat.SERIES, BookFormat.SINGLE -> {
+                                    val count = book.volumes.size
+                                    val avg = if (count > 0) book.totalWords / count else 0
+                                    val maxV = book.volumes.maxOfOrNull { it.wordCount } ?: 0
+                                    val minV = book.volumes.minOfOrNull { it.wordCount } ?: 0
+                                    ProfileInfoRow(value = formatWordCount(avg), caption = "В среднем на том")
+                                    SectionDivider(insetStart = 18.dp, insetEnd = 18.dp)
+                                    ProfileInfoRow(value = formatWordCount(maxV), caption = "Самый объёмный том")
+                                    SectionDivider(insetStart = 18.dp, insetEnd = 18.dp)
+                                    ProfileInfoRow(value = formatWordCount(minV), caption = "Самый короткий том")
+                                }
+                                BookFormat.WEB -> {
+                                    val ch = book.readChapters
+                                    val avg = if (ch > 0) book.totalWords / ch else 0
+                                    ProfileInfoRow(value = "$ch", caption = "Глав прочитано")
+                                    SectionDivider(insetStart = 18.dp, insetEnd = 18.dp)
+                                    ProfileInfoRow(value = formatWordCount(avg), caption = "В среднем на главу")
+                                    SectionDivider(insetStart = 18.dp, insetEnd = 18.dp)
+                                    ProfileInfoRow(value = "${book.ranges.size}", caption = "Диапазонов записано")
                                 }
                             }
                         }
                     }
+                } else if (book.format == BookFormat.SERIES && (!book.countVolumes || !book.perVolumeMode)) {
+                    item {
+                        TelegramGroupCard {
+                            if (book.countVolumes) {
+                                ProfileInfoRow(value = "Ручной ввод", caption = "Режим учёта")
+                                SectionDivider(insetStart = 18.dp, insetEnd = 18.dp)
+                                ProfileInfoRow(value = "${book.manualVolumes}", caption = "Прочитано томов")
+                                if (!book.ongoing && book.totalVolumes != null && book.totalVolumes > 0) {
+                                    SectionDivider(insetStart = 18.dp, insetEnd = 18.dp)
+                                    ProfileInfoRow(value = "${book.totalVolumes}", caption = "Всего томов")
+                                }
+                            } else {
+                                ProfileInfoRow(value = "Отключён", caption = "Учёт томов")
+                            }
+                        }
+                    }
                 }
+            }
+        }
+    }
 
-                item { Spacer(Modifier.height(16.dp)) }
+    if (showStatusSheet && book != null && onChangeStatus != null) {
+        LibraryBottomSheet(onDismissRequest = { showStatusSheet = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = "Сменить статус",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                StatusFilterChips(
+                    selectedStatus = book.status,
+                    onSelect = { newStatus ->
+                        onChangeStatus(newStatus)
+                        showStatusSheet = false
+                    },
+                )
             }
         }
     }
@@ -348,7 +461,7 @@ fun TitleDetailScreen(
     if (showDeleteDialog && book != null) {
         LibraryDialog(
             title = "Удалить «${book.name}»?",
-            body = "Тайтл и весь его прогресс чтения будут удалены. Отменить удаление можно в течение 5 секунд.",
+            body = "Тайтл и весь его прогресс чтения будут удалены. Отменить удаление можно сразу после.",
             confirmText = "Удалить",
             isDestructive = true,
             onConfirm = {
@@ -361,57 +474,115 @@ fun TitleDetailScreen(
 }
 
 @Composable
-private fun DetailEntryListItem(
-    headline: String,
-    supporting: String?,
-    words: Int,
-    showDivider: Boolean,
+private fun ProfileInfoRow(
+    value: String,
+    caption: String,
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        ListItem(
-            headlineContent = { Text(text = headline) },
-            supportingContent = if (!supporting.isNullOrBlank()) {
-                {
-                    Text(
-                        text = supporting,
-                        style = MaterialTheme.typography.bodySmall.tabular(),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            } else {
-                null
-            },
-            trailingContent = {
-                Text(
-                    text = "${formatWordCount(words)} слов",
-                    style = MaterialTheme.typography.titleSmall.tabular(),
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            },
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 18.dp, vertical = 9.dp),
+        verticalArrangement = Arrangement.spacedBy(1.dp),
+    ) {
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyLarge.tabular().copy(
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium,
+            ),
+            color = MaterialTheme.colorScheme.onSurface,
         )
-        if (showDivider) {
-            SectionDivider()
-        }
+        Text(
+            text = caption,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
 @Composable
-private fun SummaryMetricListItem(label: String, value: String) {
-    ListItem(
-        headlineContent = {
-            Text(
-                text = label,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+private fun BreakdownCardRow(
+    indexLabel: String,
+    title: String,
+    subtitle: String?,
+    words: Int,
+    relativeFraction: Float,
+    barColor: Color,
+    showDivider: Boolean,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(barColor.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = indexLabel,
+                    style = MaterialTheme.typography.labelSmall.tabular().copy(
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    color = barColor,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                fontWeight = FontWeight.Medium,
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        if (!subtitle.isNullOrBlank()) {
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.bodySmall.tabular(),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    Text(
+                        text = "${formatWordCount(words)} слов",
+                        style = MaterialTheme.typography.labelLarge.tabular().copy(
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+                LibraryProgressBar(
+                    fraction = relativeFraction,
+                    fillColor = barColor,
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    height = 4.dp,
+                )
+            }
+        }
+        if (showDivider) {
+            HorizontalDivider(
+                modifier = Modifier.padding(start = 58.dp, end = 16.dp),
+                thickness = 0.5.dp,
+                color = MaterialTheme.colorScheme.outlineVariant,
             )
-        },
-        trailingContent = {
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleMedium.tabular(),
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    )
+        }
+    }
 }

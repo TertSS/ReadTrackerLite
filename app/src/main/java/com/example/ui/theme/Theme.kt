@@ -13,6 +13,7 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -24,12 +25,16 @@ import com.example.data.settings.ThemeMode
 
 val EaseOutStandard = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)
 
+/**
+ * Modern Telegram Android rounded shapes:
+ * smooth 20dp grouped cards, 14dp action tiles, and full capsules for nav & CTAs.
+ */
 val LibraryShapes = Shapes(
-    extraSmall = RoundedCornerShape(4.dp),
-    small = RoundedCornerShape(8.dp),
-    medium = RoundedCornerShape(12.dp),
-    large = RoundedCornerShape(16.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(26.dp),
 )
 
 @Composable
@@ -47,7 +52,7 @@ fun LibraryAppTheme(
     val context = LocalContext.current
     val dynamicAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
-    val colorScheme: ColorScheme = if (settings.useDynamicColor && dynamicAvailable) {
+    val baseScheme: ColorScheme = if (settings.useDynamicColor && dynamicAvailable) {
         val dynamic = if (isDark) {
             dynamicDarkColorScheme(context)
         } else {
@@ -58,11 +63,11 @@ fun LibraryAppTheme(
                 background = Color.Black,
                 surface = Color.Black,
                 surfaceDim = Color.Black,
-                surfaceContainerLowest = Color.Black,
-                surfaceContainerLow = Color(0xFF0E0F12),
-                surfaceContainer = Color(0xFF14161A),
-                surfaceContainerHigh = Color(0xFF1B1D22),
-                surfaceContainerHighest = Color(0xFF23262C),
+                surfaceContainerLowest = Color(0xFF11161C),
+                surfaceContainerLow = Color(0xFF0B0F14),
+                surfaceContainer = Color(0xFF161E27),
+                surfaceContainerHigh = Color(0xFF1F2A36),
+                surfaceContainerHighest = Color(0xFF263340),
             )
         } else {
             dynamic
@@ -75,23 +80,28 @@ fun LibraryAppTheme(
         )
     }
 
+    val colorScheme = applyCustomColorOverrides(baseScheme, settings.customColors)
+    val effectiveIsDark = relativeLuminance(colorScheme.surface) < 0.35
+
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
             val window = view.context.findActivity()?.window ?: return@SideEffect
             WindowCompat.getInsetsController(window, view).apply {
-                isAppearanceLightStatusBars = !isDark
-                isAppearanceLightNavigationBars = !isDark
+                isAppearanceLightStatusBars = !effectiveIsDark
+                isAppearanceLightNavigationBars = !effectiveIsDark
             }
         }
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = LibraryTypography,
-        shapes = LibraryShapes,
-        content = content,
-    )
+    CompositionLocalProvider(LocalCustomColors provides settings.customColors) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = LibraryTypography,
+            shapes = LibraryShapes,
+            content = content,
+        )
+    }
 }
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {

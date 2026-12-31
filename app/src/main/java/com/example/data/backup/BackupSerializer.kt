@@ -8,8 +8,10 @@ import com.example.data.model.VolumeEntry
 import com.example.data.settings.AccentPresets
 import com.example.data.settings.AppSettings
 import com.example.data.settings.CardStyle
+import com.example.data.settings.CustomColors
 import com.example.data.settings.GoalKey
 import com.example.data.settings.GoalsState
+import com.example.data.settings.StatusTabStyle
 import com.example.data.settings.ThemeMode
 import org.json.JSONArray
 import org.json.JSONObject
@@ -357,8 +359,11 @@ object BackupSerializer {
         settingsObj.put("theme", s.theme.key)
         settingsObj.put("useDynamicColor", s.useDynamicColor)
         settingsObj.put("accentHex", s.accentHex)
+        settingsObj.put("customColors", s.customColors.toJsonObject())
         settingsObj.put("cardStyle", s.cardStyle.key)
+        settingsObj.put("statusTabStyle", s.statusTabStyle.key)
         settingsObj.put("showSearchBar", s.showSearchBar)
+        settingsObj.put("showAnalyticsBlockTitles", s.showAnalyticsBlockTitles)
         settingsObj.put(
             "analyticsBlockOrder",
             JSONArray(com.example.data.settings.AnalyticsBlock.normalizeOrder(s.analyticsBlockOrder).map { it.key }),
@@ -413,6 +418,12 @@ object BackupSerializer {
             current.accentHex
         }
 
+        val customColors = if (obj.has("customColors")) {
+            CustomColors.fromJsonObject(obj.optJSONObject("customColors"))
+        } else {
+            current.customColors
+        }
+
         val cardStyle = if (obj.has("cardStyle")) {
             val raw = (obj.opt("cardStyle") as? String) ?: throw InvalidBackupFormatException("Неверный формат файла")
             CardStyle.fromKey(raw)
@@ -420,10 +431,23 @@ object BackupSerializer {
             current.cardStyle
         }
 
+        val statusTabStyle = if (obj.has("statusTabStyle")) {
+            val raw = obj.opt("statusTabStyle") as? String
+            if (raw != null) StatusTabStyle.fromKey(raw) else current.statusTabStyle
+        } else {
+            current.statusTabStyle
+        }
+
         val showSearchBar = if (obj.has("showSearchBar")) {
             (obj.opt("showSearchBar") as? Boolean) ?: current.showSearchBar
         } else {
             current.showSearchBar
+        }
+
+        val showAnalyticsBlockTitles = if (obj.has("showAnalyticsBlockTitles")) {
+            (obj.opt("showAnalyticsBlockTitles") as? Boolean) ?: current.showAnalyticsBlockTitles
+        } else {
+            current.showAnalyticsBlockTitles
         }
 
         val blockOrder = obj.optJSONArray("analyticsBlockOrder")?.let { arr ->
@@ -450,8 +474,11 @@ object BackupSerializer {
             theme = theme,
             useDynamicColor = useDynamicColor,
             accentHex = accentHex,
+            customColors = customColors,
             cardStyle = cardStyle,
+            statusTabStyle = statusTabStyle,
             showSearchBar = showSearchBar,
+            showAnalyticsBlockTitles = showAnalyticsBlockTitles,
             analyticsBlockOrder = blockOrder,
             enabledAnalyticsBlocks = enabledBlocks,
             summaryMetrics = summaryMetrics,

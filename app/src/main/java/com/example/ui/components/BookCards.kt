@@ -1,6 +1,5 @@
 package com.example.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -8,15 +7,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -24,15 +22,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.model.BookFormat
+import com.example.data.model.BookStatus
 import com.example.data.model.BookSummary
 import com.example.data.settings.CardStyle
-import com.example.ui.theme.statusColors
+import com.example.ui.theme.rememberStatusColors
 import com.example.ui.theme.tabular
 
 private fun BookSummary.progressFractionOrNull(): Float? = when (format) {
@@ -61,19 +61,19 @@ fun BookCard(
     modifier: Modifier = Modifier,
 ) {
     when (cardStyle) {
-        CardStyle.COZY -> CozyBookCard(
+        CardStyle.COZY -> TelegramBookRow(
             item = item,
             onClick = onClick,
             onLongClick = onLongClick,
             modifier = modifier,
         )
-        CardStyle.COMPACT -> CompactBookListItem(
+        CardStyle.COMPACT -> CompactBookRow(
             item = item,
             onClick = onClick,
             onLongClick = onLongClick,
             modifier = modifier,
         )
-        CardStyle.MINIMAL -> MinimalBookListItem(
+        CardStyle.MINIMAL -> MinimalBookRow(
             item = item,
             onClick = onClick,
             onLongClick = onLongClick,
@@ -82,148 +82,193 @@ fun BookCard(
     }
 }
 
+/**
+ * Default "Обложка" row matching modern Telegram chat list rhythm:
+ * rounded book cover with ribbon bookmark on the left, bold grotesque title + muted preview,
+ * right-aligned word count + pill badge counter, and inset hairline divider.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun CozyBookCard(
+private fun TelegramBookRow(
     item: BookSummary,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val visual = statusColors(item.status, MaterialTheme.colorScheme)
+    val scheme = MaterialTheme.colorScheme
+    val visual = rememberStatusColors(item.status)
     val fraction = item.progressFractionOrNull()
 
-    Card(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 3.dp)
-            .clip(MaterialTheme.shapes.large)
             .combinedClickable(
                 role = Role.Button,
                 onClick = onClick,
                 onLongClick = onLongClick,
             )
             .testTag("book_card_${item.id}"),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = item.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                StatusBadge(
-                    status = item.status,
-                    compact = true,
-                )
-            }
+            BookCoverPlate(
+                title = item.name,
+                format = item.format,
+                status = item.status,
+                hero = false,
+                modifier = Modifier.size(width = 42.dp, height = 56.dp),
+            )
 
-            if (fraction != null) {
-                LibraryProgressBar(
-                    fraction = fraction,
-                    fillColor = visual.accent,
-                    height = 4.dp,
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom,
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = item.formattedWords,
-                        style = MaterialTheme.typography.titleMedium.tabular(),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.alignByBaseline(),
+                        text = item.name,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = scheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp),
                     )
                     Text(
-                        text = "слов",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.alignByBaseline(),
+                        text = item.formattedWords,
+                        style = MaterialTheme.typography.bodySmall.tabular().copy(
+                            fontWeight = FontWeight.Medium,
+                        ),
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
                     )
                 }
 
-                val metaText = if (item.progressLabel.isNotBlank()) {
-                    "${item.format.label} · ${item.progressLabel}"
-                } else {
-                    item.format.label
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    val subtitle = buildString {
+                        append(item.format.label)
+                        append(" · ")
+                        append(item.status.label)
+                    }
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(visual.accent),
+                        )
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = scheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+
+                    if (item.progressLabel.isNotBlank()) {
+                        val highlight = item.status == BookStatus.READING || item.status == BookStatus.DONE
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = if (highlight) visual.container else scheme.surfaceContainerHigh,
+                        ) {
+                            Text(
+                                text = item.progressLabel,
+                                style = MaterialTheme.typography.labelSmall.tabular().copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 11.sp,
+                                ),
+                                color = if (highlight) visual.onContainer else scheme.onSurfaceVariant,
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
                 }
-                Text(
-                    text = metaText,
-                    style = MaterialTheme.typography.labelMedium.tabular(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+
+                if (fraction != null) {
+                    LibraryProgressBar(
+                        fraction = fraction,
+                        fillColor = visual.accent,
+                        trackColor = scheme.surfaceContainerHigh,
+                        height = 3.dp,
+                    )
+                }
             }
         }
     }
 }
 
+/**
+ * "Компактный": dense Telegram list row with vertical status accent strip.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun CompactBookListItem(
+private fun CompactBookRow(
     item: BookSummary,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val visual = statusColors(item.status, MaterialTheme.colorScheme)
-    Column(modifier = modifier.fillMaxWidth()) {
-        ListItem(
+    val scheme = MaterialTheme.colorScheme
+    val visual = rememberStatusColors(item.status)
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                role = Role.Button,
+                onClick = onClick,
+                onLongClick = onLongClick,
+            )
+            .testTag("book_card_${item.id}"),
+    ) {
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .combinedClickable(
-                    role = Role.Button,
-                    onClick = onClick,
-                    onLongClick = onLongClick,
-                )
-                .testTag("book_card_${item.id}"),
-            leadingContent = {
-                Surface(
-                    shape = CircleShape,
-                    color = visual.container,
-                    modifier = Modifier.size(36.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Box(
-                            modifier = Modifier
-                                .size(10.dp)
-                                .clip(CircleShape)
-                                .background(visual.accent),
-                        )
-                    }
-                }
-            },
-            headlineContent = {
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(4.dp)
+                    .height(36.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(visual.accent),
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
                 Text(
                     text = item.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = scheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-            },
-            supportingContent = {
                 val meta = buildString {
                     append(item.format.label)
                     append(" · ")
@@ -236,80 +281,81 @@ private fun CompactBookListItem(
                 Text(
                     text = meta,
                     style = MaterialTheme.typography.bodySmall.tabular(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = scheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-            },
-            trailingContent = {
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        text = item.formattedWords,
-                        style = MaterialTheme.typography.titleMedium.tabular(),
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = "слов",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            },
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        )
-        HorizontalDivider(
-            modifier = Modifier.padding(start = 68.dp, end = 16.dp),
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
-        )
+            }
+            Spacer(Modifier.width(12.dp))
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = scheme.surfaceContainerLowest,
+            ) {
+                Text(
+                    text = item.formattedWords,
+                    style = MaterialTheme.typography.labelMedium.tabular().copy(
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = scheme.onSurface,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
+        }
     }
 }
 
+/**
+ * "Минимальный": ultra-clean chat-style row with dot status, title, and word count.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun MinimalBookListItem(
+private fun MinimalBookRow(
     item: BookSummary,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val visual = statusColors(item.status, MaterialTheme.colorScheme)
-    Column(modifier = modifier.fillMaxWidth()) {
-        ListItem(
+    val scheme = MaterialTheme.colorScheme
+    val visual = rememberStatusColors(item.status)
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                role = Role.Button,
+                onClick = onClick,
+                onLongClick = onLongClick,
+            )
+            .testTag("book_card_${item.id}"),
+    ) {
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .combinedClickable(
-                    role = Role.Button,
-                    onClick = onClick,
-                    onLongClick = onLongClick,
-                )
-                .testTag("book_card_${item.id}"),
-            leadingContent = {
-                Box(
-                    modifier = Modifier
-                        .size(10.dp)
-                        .clip(CircleShape)
-                        .background(visual.accent),
-                )
-            },
-            headlineContent = {
-                Text(
-                    text = item.name,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            },
-            trailingContent = {
-                Text(
-                    text = "${item.formattedWords} слов",
-                    style = MaterialTheme.typography.bodyMedium.tabular(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            },
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        )
-        HorizontalDivider(
-            modifier = Modifier.padding(horizontal = 16.dp),
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
-        )
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(visual.accent),
+            )
+            Text(
+                text = item.name,
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                color = scheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = "${item.formattedWords} слов",
+                style = MaterialTheme.typography.bodySmall.tabular(),
+                color = scheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
     }
 }

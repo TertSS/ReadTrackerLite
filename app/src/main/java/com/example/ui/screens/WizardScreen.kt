@@ -1,11 +1,9 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,36 +15,39 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.model.BookFormat
 import com.example.data.model.BookItem
 import com.example.data.model.BookStatus
@@ -54,6 +55,7 @@ import com.example.data.model.ChapterRange
 import com.example.data.model.VolumeEntry
 import com.example.data.model.formatWordCount
 import com.example.ui.components.AppIcons
+import com.example.ui.components.EditorialSectionHeader
 import com.example.ui.components.LibraryDialog
 import com.example.ui.components.LibrarySegmentedRow
 import com.example.ui.components.LibrarySwitchListItem
@@ -61,11 +63,12 @@ import com.example.ui.components.LibraryTextField
 import com.example.ui.components.LibraryTopBar
 import com.example.ui.components.PrimaryButton
 import com.example.ui.components.SecondaryButton
-import com.example.ui.components.SectionCard
 import com.example.ui.components.SectionDivider
 import com.example.ui.components.StatusFilterChips
+import com.example.ui.components.TelegramGroupCard
 import com.example.ui.components.TonalButton
 import com.example.ui.theme.tabular
+import kotlinx.coroutines.launch
 import java.util.UUID
 
 private data class DraftVolume(
@@ -81,6 +84,7 @@ private data class DraftRange(
     val words: String,
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WizardScreen(
     existingBook: BookItem?,
@@ -88,6 +92,8 @@ fun WizardScreen(
     onSave: (BookItem, isEdit: Boolean) -> Unit,
 ) {
     val isEdit = existingBook != null
+    val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
 
     val initialName = existingBook?.name ?: ""
     val initialStatus = existingBook?.status ?: BookStatus.READING
@@ -127,11 +133,10 @@ fun WizardScreen(
                 )
             }
         } else {
-            listOf(Triple("1", "", ""))
+            listOf(Triple("", "", ""))
         }
     }
 
-    var step by remember(existingBook?.id) { mutableIntStateOf(1) }
     var name by remember(existingBook?.id) { mutableStateOf(initialName) }
     var status by remember(existingBook?.id) { mutableStateOf(initialStatus) }
     var format by remember(existingBook?.id) { mutableStateOf(initialFormat) }
@@ -160,7 +165,7 @@ fun WizardScreen(
     }
 
     var nameError by remember { mutableStateOf<String?>(null) }
-    var step3Error by remember { mutableStateOf<String?>(null) }
+    var formError by remember { mutableStateOf<String?>(null) }
     var showDiscardDialog by remember { mutableStateOf(false) }
 
     val hasUnsavedChanges by remember(existingBook?.id) {
@@ -182,18 +187,15 @@ fun WizardScreen(
         }
     }
 
-    val handleBack: () -> Unit = {
-        if (step > 1) {
-            step -= 1
-            step3Error = null
-        } else if (hasUnsavedChanges) {
+    val handleCancel: () -> Unit = {
+        if (hasUnsavedChanges) {
             showDiscardDialog = true
         } else {
             onCancel()
         }
     }
 
-    BackHandler(onBack = handleBack)
+    BackHandler(onBack = handleCancel)
 
     fun digitsOnly(raw: String): String = raw.filter { it.isDigit() }.take(9)
 
@@ -323,102 +325,97 @@ fun WizardScreen(
         }
     }
 
+    val previewWords = when (format) {
+        BookFormat.SERIES -> if (countVolumes && perVolumeMode) {
+            volumeDrafts.sumOf { it.words.toIntOrNull() ?: 0 }
+        } else {
+            manualWordsText.toIntOrNull() ?: 0
+        }
+        BookFormat.WEB -> rangeDrafts.sumOf { it.words.toIntOrNull() ?: 0 }
+        BookFormat.SINGLE -> manualWordsText.toIntOrNull() ?: 0
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
-            Column {
-                LibraryTopBar(
-                    title = if (isEdit) "Редактирование" else "Новый тайтл",
-                    leadingIcon = if (step > 1) AppIcons.ArrowLeft else AppIcons.Close,
-                    leadingContentDescription = if (step > 1) "Предыдущий шаг" else "Закрыть",
-                    onLeadingClick = handleBack,
-                )
-                LinearProgressIndicator(
-                    progress = { step / 3f },
-                    modifier = Modifier.fillMaxWidth(),
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            LibraryTopBar(
+                title = if (isEdit) "Редактирование" else "Новая книга",
+                leadingIcon = AppIcons.Close,
+                leadingContentDescription = "Закрыть",
+                onLeadingClick = handleCancel,
+            )
+        },
+        bottomBar = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                    .navigationBarsPadding()
+                    .imePadding(),
+            ) {
+                HorizontalDivider(
+                    thickness = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant,
                 )
                 Box(
                     modifier = Modifier.fillMaxWidth(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .widthIn(max = 720.dp)
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = when (step) {
-                                1 -> "Основная информация"
-                                2 -> "Формат тайтла"
-                                else -> "Прогресс и слова"
-                            },
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        Text(
-                            text = "Шаг $step из 3",
-                            style = MaterialTheme.typography.labelMedium.tabular(),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        },
-        bottomBar = {
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                tonalElevation = 0.dp,
-            ) {
-                Column(modifier = Modifier.navigationBarsPadding().imePadding()) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    Box(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentAlignment = Alignment.Center,
+                            .widthIn(max = 760.dp)
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .widthIn(max = 720.dp)
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Итого слов",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = formatWordCount(previewWords),
+                                style = MaterialTheme.typography.titleLarge.tabular().copy(
+                                    fontWeight = FontWeight.Bold,
+                                ),
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             SecondaryButton(
-                                text = if (step == 1) "Отмена" else "Назад",
-                                onClick = handleBack,
-                                modifier = Modifier.weight(1f),
+                                text = "Отмена",
+                                onClick = handleCancel,
+                                modifier = Modifier.weight(0.9f),
                             )
                             PrimaryButton(
-                                text = if (step < 3) "Далее" else "Сохранить",
+                                text = "Сохранить",
                                 onClick = {
-                                    when (step) {
-                                        1 -> {
-                                            if (name.trim().isEmpty()) {
-                                                nameError = "Введите название тайтла"
-                                            } else {
-                                                nameError = null
-                                                step = 2
-                                            }
-                                        }
-                                        2 -> step = 3
-                                        else -> {
-                                            val (built, err) = buildBookOrError()
-                                            if (err != null || built == null) {
-                                                step3Error = err ?: "Проверьте введённые данные"
-                                            } else {
-                                                step3Error = null
-                                                onSave(built, isEdit)
-                                            }
-                                        }
+                                    if (name.trim().isEmpty()) {
+                                        nameError = "Введите название тайтла"
+                                        formError = null
+                                        scope.launch { scrollState.animateScrollTo(0) }
+                                        return@PrimaryButton
+                                    }
+                                    nameError = null
+                                    val (built, err) = buildBookOrError()
+                                    if (err != null || built == null) {
+                                        formError = err ?: "Проверьте введённые данные"
+                                    } else {
+                                        formError = null
+                                        onSave(built, isEdit)
                                     }
                                 },
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .testTag(if (step < 3) "wizard_next" else "wizard_save"),
+                                    .weight(1.4f)
+                                    .testTag("wizard_save"),
                             )
                         }
                     }
@@ -432,415 +429,405 @@ fun WizardScreen(
                 .padding(innerPadding),
             contentAlignment = Alignment.TopCenter,
         ) {
-            AnimatedContent(
-                targetState = step,
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
-                label = "wizardStep",
-            ) { currentStep ->
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .widthIn(max = 720.dp)
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .widthIn(max = 760.dp)
+                    .verticalScroll(scrollState)
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+            ) {
+                EditorialSectionHeader(
+                    title = "Основное",
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+                TelegramGroupCard {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        LibraryTextField(
+                            value = name,
+                            onValueChange = {
+                                name = it
+                                if (nameError != null && it.isNotBlank()) nameError = null
+                            },
+                            label = "Название",
+                            placeholder = "Например: Повелитель тайн",
+                            error = nameError,
+                            imeAction = ImeAction.Done,
+                            textFieldModifier = Modifier.testTag("wizard_name_input"),
+                        )
+
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "Статус",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            StatusFilterChips(
+                                selectedStatus = status,
+                                onSelect = { status = it },
+                            )
+                        }
+                    }
+                }
+
+                EditorialSectionHeader(
+                    title = "Формат",
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    when (currentStep) {
-                        1 -> {
-                            Text(
-                                text = "Укажите название тайтла и текущий статус чтения.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    FormatPickerTile(
+                        title = "Серия",
+                        subtitle = "Тома",
+                        icon = AppIcons.FormatSeries,
+                        selected = format == BookFormat.SERIES,
+                        onClick = {
+                            format = BookFormat.SERIES
+                            formError = null
+                        },
+                        testTag = "format_series",
+                        modifier = Modifier.weight(1f),
+                    )
+                    FormatPickerTile(
+                        title = "Веб",
+                        subtitle = "Главы",
+                        icon = AppIcons.FormatWeb,
+                        selected = format == BookFormat.WEB,
+                        onClick = {
+                            format = BookFormat.WEB
+                            formError = null
+                        },
+                        testTag = "format_web",
+                        modifier = Modifier.weight(1f),
+                    )
+                    FormatPickerTile(
+                        title = "Один том",
+                        subtitle = "Книга",
+                        icon = AppIcons.FormatSingle,
+                        selected = format == BookFormat.SINGLE,
+                        onClick = {
+                            format = BookFormat.SINGLE
+                            formError = null
+                        },
+                        testTag = "format_single",
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+
+                EditorialSectionHeader(
+                    title = "Прогресс и слова",
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+                TelegramGroupCard {
+                    when (format) {
+                        BookFormat.SERIES -> {
+                            LibrarySwitchListItem(
+                                headline = "Учитывать тома",
+                                supporting = "Отслеживать прогресс по количеству томов",
+                                checked = countVolumes,
+                                onCheckedChange = { countVolumes = it },
                             )
 
-                            SectionCard {
-                                Column(
-                                    modifier = Modifier.padding(16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    LibraryTextField(
-                                        value = name,
-                                        onValueChange = {
-                                            name = it
-                                            if (nameError != null && it.isNotBlank()) nameError = null
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 14.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                if (countVolumes) {
+                                    LibrarySegmentedRow(
+                                        options = listOf("По томам", "Вручную"),
+                                        selectedIndex = if (perVolumeMode) 0 else 1,
+                                        onSelect = { idx ->
+                                            perVolumeMode = (idx == 0)
+                                            formError = null
                                         },
-                                        label = "Название",
-                                        placeholder = "Например: Властелин тайн",
-                                        error = nameError,
-                                        imeAction = ImeAction.Done,
-                                        textFieldModifier = Modifier.testTag("wizard_name_input"),
+                                        containerColor = MaterialTheme.colorScheme.surface,
                                     )
 
-                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(
-                                            text = "Статус",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = MaterialTheme.colorScheme.primary,
-                                        )
-                                        StatusFilterChips(
-                                            selectedStatus = status,
-                                            onSelect = { status = it },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        2 -> {
-                            Text(
-                                text = "Выберите, как отслеживать прогресс чтения.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                FormatOptionCard(
-                                    title = "Серия книг",
-                                    description = "Учёт по томам или общим объёмом слов",
-                                    selected = format == BookFormat.SERIES,
-                                    onClick = { format = BookFormat.SERIES },
-                                    testTag = "format_series",
-                                )
-                                FormatOptionCard(
-                                    title = "Веб-новелла",
-                                    description = "Учёт диапазонами прочитанных глав и слов",
-                                    selected = format == BookFormat.WEB,
-                                    onClick = { format = BookFormat.WEB },
-                                    testTag = "format_web",
-                                )
-                                FormatOptionCard(
-                                    title = "Одиночный том",
-                                    description = "Одна законченная книга или повесть",
-                                    selected = format == BookFormat.SINGLE,
-                                    onClick = { format = BookFormat.SINGLE },
-                                    testTag = "format_single",
-                                )
-                            }
-
-                            if (format == BookFormat.SERIES) {
-                                SectionCard {
-                                    LibrarySwitchListItem(
-                                        headline = "Учитывать тома",
-                                        supporting = "Отслеживать прогресс по количеству томов",
-                                        checked = countVolumes,
-                                        containerColor = Color.Transparent,
-                                        onCheckedChange = { countVolumes = it },
-                                    )
-                                }
-                            }
-                        }
-
-                        3 -> {
-                            Text(
-                                text = "Добавьте прочитанные тома, главы или количество слов.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-
-                            when (format) {
-                                BookFormat.SERIES -> {
-                                    if (countVolumes) {
-                                        LibrarySegmentedRow(
-                                            options = listOf("По томам", "Вручную"),
-                                            selectedIndex = if (perVolumeMode) 0 else 1,
-                                            onSelect = { idx ->
-                                                perVolumeMode = (idx == 0)
-                                                step3Error = null
-                                            },
-                                        )
-
-                                        if (perVolumeMode) {
+                                    if (perVolumeMode) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                             volumeDrafts.forEachIndexed { idx, draft ->
-                                                SectionCard {
-                                                    Row(
-                                                        modifier = Modifier
-                                                            .fillMaxWidth()
-                                                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                                    ) {
-                                                        Text(
-                                                            text = "Том ${idx + 1}",
-                                                            style = MaterialTheme.typography.titleMedium,
-                                                            color = MaterialTheme.colorScheme.onSurface,
-                                                            modifier = Modifier.width(68.dp),
-                                                        )
-                                                        LibraryTextField(
-                                                            value = draft.words,
-                                                            onValueChange = { raw ->
-                                                                volumeDrafts[idx] = draft.copy(words = digitsOnly(raw))
-                                                                step3Error = null
-                                                            },
-                                                            label = "Слов",
-                                                            numeric = true,
-                                                            imeAction = ImeAction.Next,
-                                                            modifier = Modifier.weight(1f),
-                                                        )
-                                                        if (volumeDrafts.size > 1) {
-                                                            IconButton(
-                                                                onClick = { volumeDrafts.removeAt(idx) },
-                                                            ) {
-                                                                Icon(
-                                                                    imageVector = AppIcons.Trash,
-                                                                    contentDescription = "Удалить том",
-                                                                    tint = MaterialTheme.colorScheme.error,
-                                                                )
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                            TonalButton(
-                                                text = "Добавить том",
-                                                icon = AppIcons.Plus,
-                                                onClick = {
-                                                    volumeDrafts.add(
-                                                        DraftVolume(number = volumeDrafts.size + 1, words = ""),
-                                                    )
-                                                },
-                                                modifier = Modifier.fillMaxWidth(),
-                                            )
-                                        } else {
-                                            SectionCard {
-                                                Column(
-                                                    modifier = Modifier.padding(16.dp),
-                                                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                                                ) {
-                                                    LibraryTextField(
-                                                        value = manualVolumesText,
-                                                        onValueChange = { manualVolumesText = digitsOnly(it) },
-                                                        label = "Прочитано томов",
-                                                        placeholder = "0",
-                                                        numeric = true,
-                                                    )
-                                                    LibraryTextField(
-                                                        value = manualWordsText,
-                                                        onValueChange = { manualWordsText = digitsOnly(it) },
-                                                        label = "Прочитано слов",
-                                                        placeholder = "0",
-                                                        numeric = true,
-                                                    )
-                                                }
-                                            }
-                                        }
-
-                                        SectionCard {
-                                            LibrarySwitchListItem(
-                                                headline = "Онгоинг",
-                                                supporting = "Серия ещё выходит, общее число томов неизвестно",
-                                                checked = ongoing,
-                                                containerColor = Color.Transparent,
-                                                onCheckedChange = { ongoing = it },
-                                            )
-                                            if (!ongoing) {
-                                                SectionDivider()
-                                                Box(modifier = Modifier.padding(16.dp)) {
-                                                    LibraryTextField(
-                                                        value = totalVolumesText,
-                                                        onValueChange = { totalVolumesText = digitsOnly(it) },
-                                                        label = "Всего томов в серии",
-                                                        placeholder = "Необязательно",
-                                                        numeric = true,
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    } else {
-                                        SectionCard {
-                                            Box(modifier = Modifier.padding(16.dp)) {
-                                                LibraryTextField(
-                                                    value = manualWordsText,
-                                                    onValueChange = { manualWordsText = digitsOnly(it) },
-                                                    label = "Прочитано слов",
-                                                    placeholder = "0",
-                                                    numeric = true,
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-
-                                BookFormat.WEB -> {
-                                    rangeDrafts.forEachIndexed { idx, draft ->
-                                        SectionCard {
-                                            Column(
-                                                modifier = Modifier.padding(14.dp),
-                                                verticalArrangement = Arrangement.spacedBy(10.dp),
-                                            ) {
                                                 Row(
                                                     modifier = Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.SpaceBetween,
                                                     verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                                                 ) {
                                                     Text(
-                                                        text = "Диапазон ${idx + 1}",
-                                                        style = MaterialTheme.typography.titleSmall,
-                                                        color = MaterialTheme.colorScheme.primary,
+                                                        text = "Том ${idx + 1}",
+                                                        style = MaterialTheme.typography.titleSmall.tabular().copy(
+                                                            fontWeight = FontWeight.SemiBold,
+                                                        ),
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        maxLines = 1,
+                                                        modifier = Modifier.width(68.dp),
                                                     )
-                                                    if (rangeDrafts.size > 1) {
+                                                    LibraryTextField(
+                                                        value = draft.words,
+                                                        onValueChange = { raw ->
+                                                            volumeDrafts[idx] = draft.copy(words = digitsOnly(raw))
+                                                            formError = null
+                                                        },
+                                                        label = "Слов",
+                                                        numeric = true,
+                                                        imeAction = ImeAction.Next,
+                                                        modifier = Modifier.weight(1f),
+                                                    )
+                                                    if (volumeDrafts.size > 1) {
                                                         IconButton(
-                                                            onClick = { rangeDrafts.removeAt(idx) },
+                                                            onClick = { volumeDrafts.removeAt(idx) },
                                                         ) {
                                                             Icon(
                                                                 imageVector = AppIcons.Trash,
-                                                                contentDescription = "Удалить диапазон",
+                                                                contentDescription = "Удалить том",
                                                                 tint = MaterialTheme.colorScheme.error,
+                                                                modifier = Modifier.size(20.dp),
                                                             )
                                                         }
                                                     }
                                                 }
-                                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                                    LibraryTextField(
-                                                        value = draft.from,
-                                                        onValueChange = { raw ->
-                                                            rangeDrafts[idx] = draft.copy(from = digitsOnly(raw))
-                                                            step3Error = null
-                                                        },
-                                                        label = "От гл.",
-                                                        numeric = true,
-                                                        modifier = Modifier.weight(1f),
-                                                    )
-                                                    LibraryTextField(
-                                                        value = draft.to,
-                                                        onValueChange = { raw ->
-                                                            rangeDrafts[idx] = draft.copy(to = digitsOnly(raw))
-                                                            step3Error = null
-                                                        },
-                                                        label = "До гл.",
-                                                        numeric = true,
-                                                        modifier = Modifier.weight(1f),
-                                                    )
-                                                }
-                                                LibraryTextField(
-                                                    value = draft.words,
-                                                    onValueChange = { raw ->
-                                                        rangeDrafts[idx] = draft.copy(words = digitsOnly(raw))
-                                                        step3Error = null
-                                                    },
-                                                    label = "Прочитано слов",
-                                                    placeholder = "0",
-                                                    numeric = true,
-                                                )
                                             }
                                         }
-                                    }
-
-                                    TonalButton(
-                                        text = "Добавить диапазон",
-                                        icon = AppIcons.Plus,
-                                        onClick = {
-                                            val lastTo = rangeDrafts.lastOrNull()?.to?.toIntOrNull()
-                                            val nextFrom = if (lastTo != null && lastTo > 0) (lastTo + 1).toString() else ""
-                                            rangeDrafts.add(DraftRange(from = nextFrom, to = "", words = ""))
-                                        },
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
-
-                                    val pairs = rangeDrafts.mapNotNull {
-                                        val f = it.from.toIntOrNull()
-                                        val t = it.to.toIntOrNull()
-                                        if (f != null && t != null && f > 0 && t >= f) f to t else null
-                                    }
-                                    if (BookItem.hasOverlappingRanges(pairs)) {
-                                        Text(
-                                            text = "Некоторые диапазоны глав пересекаются",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.tertiary,
-                                        )
-                                    }
-
-                                    SectionCard {
-                                        LibrarySwitchListItem(
-                                            headline = "Онгоинг",
-                                            supporting = "Новые главы ещё выходят",
-                                            checked = ongoing,
-                                            containerColor = Color.Transparent,
-                                            onCheckedChange = { ongoing = it },
-                                        )
-                                        if (!ongoing) {
-                                            SectionDivider()
-                                            Box(modifier = Modifier.padding(16.dp)) {
-                                                LibraryTextField(
-                                                    value = totalChaptersText,
-                                                    onValueChange = { totalChaptersText = digitsOnly(it) },
-                                                    label = "Всего глав",
-                                                    placeholder = "Необязательно",
-                                                    numeric = true,
+                                        TonalButton(
+                                            text = "Добавить том",
+                                            icon = AppIcons.Plus,
+                                            onClick = {
+                                                volumeDrafts.add(
+                                                    DraftVolume(number = volumeDrafts.size + 1, words = ""),
                                                 )
-                                            }
-                                        }
-                                    }
-                                }
-
-                                BookFormat.SINGLE -> {
-                                    SectionCard {
-                                        Box(modifier = Modifier.padding(16.dp)) {
+                                            },
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                    } else {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        ) {
+                                            LibraryTextField(
+                                                value = manualVolumesText,
+                                                onValueChange = { manualVolumesText = digitsOnly(it) },
+                                                label = "Томов прочитано",
+                                                placeholder = "0",
+                                                numeric = true,
+                                                modifier = Modifier.weight(1f),
+                                            )
                                             LibraryTextField(
                                                 value = manualWordsText,
                                                 onValueChange = { manualWordsText = digitsOnly(it) },
-                                                label = "Прочитано слов",
-                                                placeholder = "Например: 120000",
+                                                label = "Всего слов",
+                                                placeholder = "0",
                                                 numeric = true,
+                                                modifier = Modifier.weight(1f),
                                             )
                                         }
                                     }
-                                }
-                            }
-
-                            if (!step3Error.isNullOrBlank()) {
-                                Surface(
-                                    shape = MaterialTheme.shapes.medium,
-                                    color = MaterialTheme.colorScheme.errorContainer,
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Text(
-                                        text = step3Error.orEmpty(),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onErrorContainer,
-                                        modifier = Modifier.padding(14.dp),
-                                    )
-                                }
-                            }
-
-                            val previewWords = when (format) {
-                                BookFormat.SERIES -> if (countVolumes && perVolumeMode) {
-                                    volumeDrafts.sumOf { it.words.toIntOrNull() ?: 0 }
                                 } else {
-                                    manualWordsText.toIntOrNull() ?: 0
-                                }
-                                BookFormat.WEB -> rangeDrafts.sumOf { it.words.toIntOrNull() ?: 0 }
-                                BookFormat.SINGLE -> manualWordsText.toIntOrNull() ?: 0
-                            }
-                            Surface(
-                                shape = MaterialTheme.shapes.large,
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(16.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        text = "Итого слов",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    LibraryTextField(
+                                        value = manualWordsText,
+                                        onValueChange = { manualWordsText = digitsOnly(it) },
+                                        label = "Прочитано слов",
+                                        placeholder = "0",
+                                        numeric = true,
                                     )
+                                }
+                            }
+
+                            if (countVolumes) {
+                                SectionDivider(insetStart = 16.dp, insetEnd = 16.dp)
+                                LibrarySwitchListItem(
+                                    headline = "Онгоинг",
+                                    supporting = "Серия ещё выходит, число томов не задано",
+                                    checked = ongoing,
+                                    onCheckedChange = { ongoing = it },
+                                )
+                                if (!ongoing) {
+                                    Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
+                                        LibraryTextField(
+                                            value = totalVolumesText,
+                                            onValueChange = { totalVolumesText = digitsOnly(it) },
+                                            label = "Всего томов в серии",
+                                            placeholder = "Необязательно",
+                                            numeric = true,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        BookFormat.WEB -> {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                rangeDrafts.forEachIndexed { idx, draft ->
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Text(
+                                                text = "ДИАПАЗОН ${idx + 1}",
+                                                style = MaterialTheme.typography.labelSmall.tabular().copy(
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    letterSpacing = 0.6.sp,
+                                                ),
+                                                color = MaterialTheme.colorScheme.primary,
+                                            )
+                                            if (rangeDrafts.size > 1) {
+                                                IconButton(
+                                                    onClick = { rangeDrafts.removeAt(idx) },
+                                                ) {
+                                                    Icon(
+                                                        imageVector = AppIcons.Trash,
+                                                        contentDescription = "Удалить диапазон",
+                                                        tint = MaterialTheme.colorScheme.error,
+                                                        modifier = Modifier.size(20.dp),
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            LibraryTextField(
+                                                value = draft.from,
+                                                onValueChange = { raw ->
+                                                    rangeDrafts[idx] = draft.copy(from = digitsOnly(raw))
+                                                    formError = null
+                                                },
+                                                label = "От гл.",
+                                                placeholder = "1",
+                                                numeric = true,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                            LibraryTextField(
+                                                value = draft.to,
+                                                onValueChange = { raw ->
+                                                    rangeDrafts[idx] = draft.copy(to = digitsOnly(raw))
+                                                    formError = null
+                                                },
+                                                label = "До гл.",
+                                                numeric = true,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                        }
+                                        LibraryTextField(
+                                            value = draft.words,
+                                            onValueChange = { raw ->
+                                                rangeDrafts[idx] = draft.copy(words = digitsOnly(raw))
+                                                formError = null
+                                            },
+                                            label = "Прочитано слов",
+                                            placeholder = "0",
+                                            numeric = true,
+                                        )
+                                    }
+                                    if (idx < rangeDrafts.lastIndex) {
+                                        SectionDivider(insetStart = 0.dp, insetEnd = 0.dp)
+                                    }
+                                }
+
+                                TonalButton(
+                                    text = "Добавить диапазон",
+                                    icon = AppIcons.Plus,
+                                    onClick = {
+                                        val lastTo = rangeDrafts.lastOrNull()?.to?.toIntOrNull()
+                                        val nextFrom = if (lastTo != null && lastTo > 0) (lastTo + 1).toString() else ""
+                                        rangeDrafts.add(DraftRange(from = nextFrom, to = "", words = ""))
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+
+                                val pairs = rangeDrafts.mapNotNull {
+                                    val f = it.from.toIntOrNull()
+                                    val t = it.to.toIntOrNull()
+                                    if (f != null && t != null && f > 0 && t >= f) f to t else null
+                                }
+                                if (BookItem.hasOverlappingRanges(pairs)) {
                                     Text(
-                                        text = formatWordCount(previewWords),
-                                        style = MaterialTheme.typography.headlineSmall.tabular(),
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        text = "Внимание: некоторые диапазоны глав пересекаются",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.tertiary,
+                                    )
+                                }
+                            }
+
+                            SectionDivider(insetStart = 16.dp, insetEnd = 16.dp)
+                            LibrarySwitchListItem(
+                                headline = "Онгоинг",
+                                supporting = "Новые главы ещё выходят",
+                                checked = ongoing,
+                                onCheckedChange = { ongoing = it },
+                            )
+                            if (!ongoing) {
+                                Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
+                                    LibraryTextField(
+                                        value = totalChaptersText,
+                                        onValueChange = { totalChaptersText = digitsOnly(it) },
+                                        label = "Всего глав",
+                                        placeholder = "Необязательно",
+                                        numeric = true,
                                     )
                                 }
                             }
                         }
-                    }
 
-                    Spacer(Modifier.height(16.dp))
+                        BookFormat.SINGLE -> {
+                            Box(modifier = Modifier.padding(16.dp)) {
+                                LibraryTextField(
+                                    value = manualWordsText,
+                                    onValueChange = { manualWordsText = digitsOnly(it) },
+                                    label = "Прочитано слов",
+                                    placeholder = "Например: 120000",
+                                    numeric = true,
+                                )
+                            }
+                        }
+                    }
                 }
+
+                if (!formError.isNullOrBlank()) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 12.dp),
+                    ) {
+                        Text(
+                            text = formError.orEmpty(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.padding(14.dp),
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(28.dp))
             }
+            // Soft fade edge above the pinned bottom bar so content never clips harshly
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(20.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                MaterialTheme.colorScheme.surface,
+                            ),
+                        ),
+                    ),
+            )
         }
     }
 
@@ -860,78 +847,73 @@ fun WizardScreen(
 }
 
 @Composable
-private fun FormatOptionCard(
+private fun FormatPickerTile(
     title: String,
-    description: String,
+    subtitle: String,
+    icon: ImageVector,
     selected: Boolean,
     onClick: () -> Unit,
     testTag: String,
+    modifier: Modifier = Modifier,
 ) {
-    val content: @Composable () -> Unit = {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
-                )
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                )
-            }
-            RadioButton(
-                selected = selected,
-                onClick = null,
-            )
-        }
+    val shape = RoundedCornerShape(16.dp)
+    val bg by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLowest
+        },
+        label = "fmtBg",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.outlineVariant
+        },
+        label = "fmtBorder",
+    )
+    val contentColor = if (selected) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurface
     }
 
-    if (selected) {
-        Card(
-            onClick = onClick,
-            shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-            ),
-            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
+    Surface(
+        onClick = onClick,
+        shape = shape,
+        color = bg,
+        border = BorderStroke(width = if (selected) 1.5.dp else 0.75.dp, color = borderColor),
+        modifier = modifier.testTag(testTag),
+    ) {
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .testTag(testTag),
+                .padding(horizontal = 10.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            content()
-        }
-    } else {
-        OutlinedCard(
-            onClick = onClick,
-            shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.outlinedCardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            ),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag(testTag),
-        ) {
-            content()
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(22.dp),
+            )
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                ),
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = contentColor.copy(alpha = 0.74f),
+                maxLines = 1,
+            )
         }
     }
 }

@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -32,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.example.data.model.BookStatus
@@ -71,7 +72,7 @@ fun QuickActionsSheet(
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = book.name,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
@@ -90,9 +91,9 @@ fun QuickActionsSheet(
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Сменить статус",
+                    text = "Статус",
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 StatusFilterChips(
                     selectedStatus = book.status,
@@ -108,7 +109,6 @@ fun QuickActionsSheet(
             headline = "Редактировать",
             leadingIcon = AppIcons.Pencil,
             leadingTint = MaterialTheme.colorScheme.primary,
-            containerColor = Color.Transparent,
             onClick = onEdit,
         )
         LibraryListActionItem(
@@ -116,7 +116,6 @@ fun QuickActionsSheet(
             leadingIcon = AppIcons.Trash,
             leadingTint = MaterialTheme.colorScheme.error,
             headlineColor = MaterialTheme.colorScheme.error,
-            containerColor = Color.Transparent,
             onClick = onDelete,
         )
     }
@@ -150,7 +149,7 @@ fun AccentColorSheet(
                 color = MaterialTheme.colorScheme.onSurface,
             )
 
-            val isDarkSurface = relativeLuminance(MaterialTheme.colorScheme.surface) < 0.5
+            val isDarkSurface = relativeLuminance(MaterialTheme.colorScheme.surface) < 0.35
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -167,14 +166,14 @@ fun AccentColorSheet(
                         }
                     }
                     Surface(
-                        shape = MaterialTheme.shapes.medium,
+                        shape = RoundedCornerShape(50),
                         color = if (isSelected) {
                             presetScheme.primaryContainer
                         } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
+                            MaterialTheme.colorScheme.surfaceContainerLow
                         },
                         border = BorderStroke(
-                            width = if (isSelected) 1.5.dp else 1.dp,
+                            width = if (isSelected) 1.5.dp else 0.75.dp,
                             color = if (isSelected) {
                                 presetScheme.primary
                             } else {
@@ -182,11 +181,11 @@ fun AccentColorSheet(
                             },
                         ),
                         modifier = Modifier
-                            .clip(MaterialTheme.shapes.medium)
+                            .testTag("accent_preset_${preset.name}")
+                            .clip(RoundedCornerShape(50))
                             .clickable(role = Role.RadioButton) {
                                 hexInput = preset.hex
-                            }
-                            .testTag("accent_preset_${preset.name}"),
+                            },
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -195,24 +194,25 @@ fun AccentColorSheet(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(20.dp)
-                                    .clip(CircleShape)
-                                    .background(presetColor)
-                                    .border(1.dp, Color.Black.copy(alpha = 0.14f), CircleShape),
+                                    .size(18.dp)
+                                    .clip(androidx.compose.foundation.shape.CircleShape)
+                                    .background(presetColor),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 if (isSelected) {
                                     Icon(
                                         imageVector = AppIcons.Check,
                                         contentDescription = null,
-                                        tint = Color.White,
+                                        tint = if (relativeLuminance(presetColor) > 0.4) Color(0xFF0A1620) else Color.White,
                                         modifier = Modifier.size(12.dp),
                                     )
                                 }
                             }
                             Text(
                                 text = preset.name,
-                                style = MaterialTheme.typography.labelLarge,
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                ),
                                 color = if (isSelected) {
                                     presetScheme.onPrimaryContainer
                                 } else {
@@ -232,10 +232,10 @@ fun AccentColorSheet(
                 Box(
                     modifier = Modifier
                         .padding(top = 8.dp)
-                        .size(44.dp)
-                        .clip(MaterialTheme.shapes.medium)
+                        .size(48.dp)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
                         .background(previewColor)
-                        .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.medium),
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, androidx.compose.foundation.shape.CircleShape),
                 )
                 LibraryTextField(
                     value = hexInput,
@@ -246,9 +246,9 @@ fun AccentColorSheet(
                         hexInput = cleaned
                     },
                     label = "Свой HEX",
-                    placeholder = "#1A73E8",
+                    placeholder = "#2AABEE",
                     error = if (isHexInvalid) "Формат: #RRGGBB" else null,
-                    helper = "Палитра Material You создаётся автоматически",
+                    helper = "Контраст подбирается автоматически",
                     imeAction = ImeAction.Done,
                     modifier = Modifier.weight(1f),
                 )
@@ -256,7 +256,7 @@ fun AccentColorSheet(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 SecondaryButton(
                     text = "Отмена",
@@ -292,7 +292,7 @@ fun GoalDialog(
 
     LibraryDialog(
         title = goalKey.label,
-        body = "Задайте целевое значение или оставьте поле пустым, чтобы отключить цель.",
+        body = "Укажите целевое значение или оставьте поле пустым, чтобы скрыть цель.",
         onDismissRequest = onDismiss,
         content = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
