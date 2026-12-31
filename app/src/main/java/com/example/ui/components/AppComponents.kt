@@ -91,7 +91,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.BookFormat
 import com.example.data.model.BookStatus
-import com.example.ui.theme.GolosTextFontFamily
 import com.example.ui.theme.contrastRatio
 import com.example.ui.theme.relativeLuminance
 import com.example.ui.theme.rememberFormatSpineColor
@@ -488,7 +487,7 @@ fun BookCoverPlate(
         ) {
             Text(
                 text = initial,
-                fontFamily = GolosTextFontFamily,
+                fontFamily = MaterialTheme.typography.titleLarge.fontFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = if (hero) 36.sp else 18.sp,
                 lineHeight = if (hero) 40.sp else 20.sp,

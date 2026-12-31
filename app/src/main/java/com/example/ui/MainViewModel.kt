@@ -15,6 +15,7 @@ import com.example.data.model.BookSummary
 import com.example.data.model.LibraryTab
 import com.example.data.repository.LibraryRepository
 import com.example.data.settings.AnalyticsBlock
+import com.example.data.settings.AppFontOption
 import com.example.data.settings.AppSettings
 import com.example.data.settings.CardStyle
 import com.example.data.settings.ColorRole
@@ -383,6 +384,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             settingsRepository.resetCustomColors()
             showSnackbar("Цвета сброшены")
+        }
+    }
+
+    fun setFontOption(option: AppFontOption) {
+        viewModelScope.launch { settingsRepository.updateFontOption(option) }
+    }
+
+    fun setCustomFont(name: String, path: String) {
+        viewModelScope.launch {
+            settingsRepository.saveCustomFont(name, path)
+            showSnackbar("Шрифт «$name» применён")
+        }
+    }
+
+    fun clearCustomFont() {
+        viewModelScope.launch {
+            settingsRepository.clearCustomFont()
+            showSnackbar("Свой шрифт удалён")
         }
     }
 

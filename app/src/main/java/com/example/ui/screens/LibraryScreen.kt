@@ -239,10 +239,10 @@ fun LibraryScreen(
             // Iconic Telegram stacked FABs: secondary circular filter button over main blue + button
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .navigationBarsPadding()
-                    .padding(bottom = if (hasFloatingBottomBar) 82.dp else 4.dp),
+                    .padding(bottom = if (hasFloatingBottomBar) 68.dp else 0.dp),
             ) {
                 TelegramCircleIconButton(
                     icon = if (selectedFormat != null) AppIcons.FilterFilled else AppIcons.Filter,

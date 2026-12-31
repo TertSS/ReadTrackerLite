@@ -66,6 +66,23 @@ enum class StatusTabStyle(val key: String, val label: String, val subtitle: Stri
     }
 }
 
+enum class AppFontOption(val key: String, val label: String, val subtitle: String) {
+    DEFAULT("golos", "Golos Text", "Шрифт приложения по умолчанию"),
+    SYSTEM_SANS("sans", "Системный (Sans)", "Стандартный шрифт Android"),
+    SYSTEM_SERIF("serif", "С засечками (Serif)", "Книжный системный шрифт"),
+    SYSTEM_MONO("mono", "Моноширинный", "Шрифт фиксированной ширины"),
+    SYSTEM_CURSIVE("cursive", "Рукописный", "Декоративный системный шрифт"),
+    CUSTOM("custom", "Свой файл", "Загруженный шрифт .ttf / .otf");
+
+    companion object {
+        fun fromKey(raw: String?): AppFontOption =
+            entries.firstOrNull {
+                it.key.equals(raw?.trim(), ignoreCase = true) ||
+                    it.name.equals(raw?.trim(), ignoreCase = true)
+            } ?: DEFAULT
+    }
+}
+
 enum class GoalKey(val key: String, val label: String) {
     WORDS("words", "Слов прочитать"),
     VOLUMES("volumes", "Томов прочитать"),
@@ -310,6 +327,9 @@ data class AppSettings(
     val useDynamicColor: Boolean = false,
     val accentHex: String = AccentPresets.DEFAULT_HEX,
     val customColors: CustomColors = CustomColors(),
+    val fontOption: AppFontOption = AppFontOption.DEFAULT,
+    val customFontName: String? = null,
+    val customFontPath: String? = null,
     val cardStyle: CardStyle = CardStyle.COZY,
     val statusTabStyle: StatusTabStyle = StatusTabStyle.CHIPS,
     val showSearchBar: Boolean = true,
@@ -353,6 +373,9 @@ class SettingsRepository(private val context: Context) {
         val USE_DYNAMIC_COLOR = booleanPreferencesKey("v4_dynamic_color")
         val ACCENT_HEX = stringPreferencesKey("v4_accent_hex")
         val CUSTOM_COLORS = stringPreferencesKey("v4_custom_colors_json")
+        val FONT_OPTION = stringPreferencesKey("v4_font_option")
+        val CUSTOM_FONT_NAME = stringPreferencesKey("v4_custom_font_name")
+        val CUSTOM_FONT_PATH = stringPreferencesKey("v4_custom_font_path")
         val CARD_STYLE = stringPreferencesKey("v4_card_style")
         val STATUS_TAB_STYLE = stringPreferencesKey("v4_status_tab_style")
         val SHOW_SEARCH_BAR = booleanPreferencesKey("v4_show_search_bar")
@@ -417,6 +440,14 @@ class SettingsRepository(private val context: Context) {
         val accentHex = AccentPresets.normalizeHexOrNull(prefs[Keys.ACCENT_HEX] ?: "")
             ?: AccentPresets.DEFAULT_HEX
         val customColors = CustomColors.fromJsonString(prefs[Keys.CUSTOM_COLORS])
+        val customFontName = prefs[Keys.CUSTOM_FONT_NAME]?.takeIf { it.isNotBlank() }
+        val customFontPath = prefs[Keys.CUSTOM_FONT_PATH]?.takeIf { it.isNotBlank() }
+        val rawFontOption = AppFontOption.fromKey(prefs[Keys.FONT_OPTION])
+        val fontOption = if (rawFontOption == AppFontOption.CUSTOM && customFontPath == null) {
+            AppFontOption.DEFAULT
+        } else {
+            rawFontOption
+        }
         val cardStyle = when {
             prefs.contains(Keys.CARD_STYLE) -> CardStyle.fromKey(prefs[Keys.CARD_STYLE])
             prefs.contains(Keys.V3_CARD_STYLE) -> CardStyle.fromKey(prefs[Keys.V3_CARD_STYLE])
@@ -433,6 +464,9 @@ class SettingsRepository(private val context: Context) {
             useDynamicColor = useDynamicColor,
             accentHex = accentHex,
             customColors = customColors,
+            fontOption = fontOption,
+            customFontName = customFontName,
+            customFontPath = customFontPath,
             cardStyle = cardStyle,
             statusTabStyle = statusTabStyle,
             showSearchBar = showSearchBar,
@@ -518,6 +552,42 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.SCHEMA_VERSION] = CURRENT_SCHEMA_VERSION
             prefs[Keys.ACCENT_HEX] = AccentPresets.DEFAULT_HEX
             prefs[Keys.CUSTOM_COLORS] = CustomColors().toJsonString()
+        }
+    }
+
+    suspend fun updateFontOption(option: AppFontOption) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.SCHEMA_VERSION] = CURRENT_SCHEMA_VERSION
+            val hasCustom = !prefs[Keys.CUSTOM_FONT_PATH].isNullOrBlank()
+            prefs[Keys.FONT_OPTION] = if (option == AppFontOption.CUSTOM && !hasCustom) {
+                AppFontOption.DEFAULT.key
+            } else {
+                option.key
+            }
+        }
+    }
+
+    suspend fun saveCustomFont(name: String, path: String) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.SCHEMA_VERSION] = CURRENT_SCHEMA_VERSION
+            prefs[Keys.FONT_OPTION] = AppFontOption.CUSTOM.key
+            prefs[Keys.CUSTOM_FONT_NAME] = name
+            prefs[Keys.CUSTOM_FONT_PATH] = path
+        }
+    }
+
+    suspend fun clearCustomFont() {
+        runCatching {
+            val dir = java.io.File(context.filesDir, "custom_fonts")
+            if (dir.exists()) dir.deleteRecursively()
+        }
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.SCHEMA_VERSION] = CURRENT_SCHEMA_VERSION
+            prefs.remove(Keys.CUSTOM_FONT_NAME)
+            prefs.remove(Keys.CUSTOM_FONT_PATH)
+            if (AppFontOption.fromKey(prefs[Keys.FONT_OPTION]) == AppFontOption.CUSTOM) {
+                prefs[Keys.FONT_OPTION] = AppFontOption.DEFAULT.key
+            }
         }
     }
 
@@ -607,6 +677,17 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.USE_DYNAMIC_COLOR] = settings.useDynamicColor
             prefs[Keys.ACCENT_HEX] = AccentPresets.normalizeHexOrNull(settings.accentHex) ?: AccentPresets.DEFAULT_HEX
             prefs[Keys.CUSTOM_COLORS] = settings.customColors.toJsonString()
+            prefs[Keys.FONT_OPTION] = settings.fontOption.key
+            if (!settings.customFontName.isNullOrBlank()) {
+                prefs[Keys.CUSTOM_FONT_NAME] = settings.customFontName
+            } else {
+                prefs.remove(Keys.CUSTOM_FONT_NAME)
+            }
+            if (!settings.customFontPath.isNullOrBlank()) {
+                prefs[Keys.CUSTOM_FONT_PATH] = settings.customFontPath
+            } else {
+                prefs.remove(Keys.CUSTOM_FONT_PATH)
+            }
             prefs[Keys.CARD_STYLE] = settings.cardStyle.key
             prefs[Keys.STATUS_TAB_STYLE] = settings.statusTabStyle.key
             prefs[Keys.SHOW_SEARCH_BAR] = settings.showSearchBar
@@ -618,6 +699,10 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun resetAllSettings() {
+        runCatching {
+            val dir = java.io.File(context.filesDir, "custom_fonts")
+            if (dir.exists()) dir.deleteRecursively()
+        }
         applySettings(AppSettings())
     }
 }

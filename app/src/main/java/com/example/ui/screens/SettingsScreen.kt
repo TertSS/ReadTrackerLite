@@ -62,6 +62,7 @@ import com.example.data.model.formatWordCount
 import com.example.data.model.pluralRu
 import com.example.data.settings.AccentPresets
 import com.example.data.settings.AnalyticsBlock
+import com.example.data.settings.AppFontOption
 import com.example.data.settings.AppSettings
 import com.example.data.settings.CardStyle
 import com.example.data.settings.ColorRole
@@ -133,6 +134,7 @@ fun SettingsScreen(
 
     var activeSheet by remember { mutableStateOf<SettingsSheet?>(null) }
     var showAllColorsSheet by remember { mutableStateOf(false) }
+    var showFontSheet by remember { mutableStateOf(false) }
     var editingColorRole by remember { mutableStateOf<ColorRole?>(null) }
     var editingGoal by remember { mutableStateOf<GoalKey?>(null) }
     var pendingLibraryImport by remember { mutableStateOf<ImportedLibraryData?>(null) }
@@ -547,6 +549,27 @@ fun SettingsScreen(
                 },
             )
             SectionDivider(insetStart = 56.dp, insetEnd = 20.dp)
+            LibraryListActionItem(
+                headline = "Шрифт",
+                supporting = if (settings.fontOption == AppFontOption.CUSTOM) {
+                    settings.customFontName ?: "Свой файл"
+                } else {
+                    settings.fontOption.label
+                },
+                leadingIcon = AppIcons.Font,
+                leadingTint = MaterialTheme.colorScheme.primary,
+                onClick = { showFontSheet = true },
+                modifier = Modifier.testTag("font_setting_row"),
+                trailing = {
+                    Icon(
+                        imageVector = AppIcons.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                },
+            )
+            SectionDivider(insetStart = 56.dp, insetEnd = 20.dp)
             LibrarySwitchListItem(
                 headline = "Material You (обои)",
                 supporting = if (dynamicAvailable) {
@@ -923,6 +946,17 @@ fun SettingsScreen(
                 viewModel.setCustomColor(activeColorRole, hex)
                 editingColorRole = null
             },
+        )
+    }
+
+    if (showFontSheet) {
+        FontPickerSheet(
+            settings = settings,
+            onDismiss = { showFontSheet = false },
+            onSelectOption = { option -> viewModel.setFontOption(option) },
+            onCustomFontImported = { name, path -> viewModel.setCustomFont(name, path) },
+            onRemoveCustomFont = { viewModel.clearCustomFont() },
+            onImportError = { msg -> viewModel.showSnackbar(msg, isError = true) },
         )
     }
 

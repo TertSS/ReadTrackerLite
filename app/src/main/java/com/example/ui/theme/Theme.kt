@@ -15,6 +15,7 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -94,10 +95,17 @@ fun LibraryAppTheme(
         }
     }
 
+    val fontFamily = remember(settings.fontOption, settings.customFontPath) {
+        resolveFontFamily(settings.fontOption, settings.customFontPath)
+    }
+    val typography = remember(fontFamily) {
+        if (fontFamily === GolosTextFontFamily) LibraryTypography else buildLibraryTypography(fontFamily)
+    }
+
     CompositionLocalProvider(LocalCustomColors provides settings.customColors) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = LibraryTypography,
+            typography = typography,
             shapes = LibraryShapes,
             content = content,
         )

@@ -360,6 +360,7 @@ object BackupSerializer {
         settingsObj.put("useDynamicColor", s.useDynamicColor)
         settingsObj.put("accentHex", s.accentHex)
         settingsObj.put("customColors", s.customColors.toJsonObject())
+        settingsObj.put("fontOption", s.fontOption.key)
         settingsObj.put("cardStyle", s.cardStyle.key)
         settingsObj.put("statusTabStyle", s.statusTabStyle.key)
         settingsObj.put("showSearchBar", s.showSearchBar)
@@ -424,6 +425,22 @@ object BackupSerializer {
             current.customColors
         }
 
+        val fontOption = if (obj.has("fontOption")) {
+            val raw = obj.opt("fontOption") as? String
+            val parsed = if (raw != null) {
+                com.example.data.settings.AppFontOption.fromKey(raw)
+            } else {
+                current.fontOption
+            }
+            if (parsed == com.example.data.settings.AppFontOption.CUSTOM && current.customFontPath.isNullOrBlank()) {
+                com.example.data.settings.AppFontOption.DEFAULT
+            } else {
+                parsed
+            }
+        } else {
+            current.fontOption
+        }
+
         val cardStyle = if (obj.has("cardStyle")) {
             val raw = (obj.opt("cardStyle") as? String) ?: throw InvalidBackupFormatException("Неверный формат файла")
             CardStyle.fromKey(raw)
@@ -475,6 +492,9 @@ object BackupSerializer {
             useDynamicColor = useDynamicColor,
             accentHex = accentHex,
             customColors = customColors,
+            fontOption = fontOption,
+            customFontName = current.customFontName,
+            customFontPath = current.customFontPath,
             cardStyle = cardStyle,
             statusTabStyle = statusTabStyle,
             showSearchBar = showSearchBar,

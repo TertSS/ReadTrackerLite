@@ -43,6 +43,7 @@ import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.ui.graphics.vector.ImageVector
 
@@ -95,4 +96,5 @@ object AppIcons {
     val BadgeTune: ImageVector get() = Icons.Rounded.Tune
     val BadgeBackup: ImageVector get() = Icons.Rounded.Save
     val BadgeLayers: ImageVector get() = Icons.Rounded.Layers
+    val Font: ImageVector get() = Icons.Rounded.TextFields
 }
